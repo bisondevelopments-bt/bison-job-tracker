@@ -660,7 +660,34 @@ const TOOLS: Tool[] = [
       const rows = await tx`select company, contact, email, phone, area, types, role, notes from public.vendors order by company`;
       const n = String(a.search || "").toLowerCase(), t = String(a.type || "").toLowerCase();
       const list = rows.filter((r: Row) => (!n || JSON.stringify(r).toLowerCase().includes(n)) && (!t || (r.types || []).some((x: string) => x.toLowerCase().includes(t)) || String(r.role || "").toLowerCase().includes(t)));
-      return { count: list.length, contacts: list.slice(0, 100).map((r: Row) => Object.fromEntries(Object.entries(r).filter(([, v]) => !blank(v) && !(Array.isArray(v) && !v.length)))) };
+      return { count: list.length, contacts: list.slice(0, 250).map((r: Row) => Object.fromEntries(Object.entries(r).filter(([, v]) => !blank(v) && !(Array.isArray(v) && !v.length)))) };
+    }),
+  },
+  {
+    name: "update_contact", title: "Update a contact",
+    description: "Fill in or correct one contact's phone, email or contact person, and add a line to its notes. Give the company exactly as list_contacts shows it. Only the fields you pass change.",
+    inputSchema: { type: "object", required: ["company"], properties: {
+      company: str("The company exactly as list_contacts shows it."),
+      phone: str("New phone number."), email: str("New email address."), contact: str("Contact person's name."),
+      note: str("A line to add to the end of the notes."),
+    } },
+    run: async (a, { me }) => asPerson(me, async (tx) => {
+      const name = String(a.company || "").trim();
+      if (!name) fail("Give the company.");
+      const hit = await tx`select id, company from public.vendors where lower(company) = lower(${name})`;
+      if (hit.length !== 1) {
+        const like = await tx`select company from public.vendors where company ilike ${"%" + name + "%"} order by company limit 8`;
+        fail(hit.length ? `More than one contact is called "${name}".` : `No contact called "${name}".` + (like.length ? " Close matches: " + like.map((r: Row) => r.company).join("; ") : ""));
+      }
+      const clean = (v: unknown) => blank(v) ? null : String(v).trim();
+      const phone = clean(a.phone), email = clean(a.email), contact = clean(a.contact), note = clean(a.note);
+      if (!phone && !email && !contact && !note) fail("Nothing to change.");
+      const r = (await tx`update public.vendors set
+          phone = coalesce(${phone}, phone), email = coalesce(${email}, email), contact = coalesce(${contact}, contact),
+          notes = case when ${note}::text is null then notes when coalesce(notes, '') = '' then ${note}::text else notes || ' · ' || ${note}::text end,
+          updated_at = now()
+        where id = ${hit[0].id} returning company, contact, phone, email, notes`)[0];
+      return { updated: r };
     }),
   },
   {

@@ -148,12 +148,7 @@
         MENU.push({ go: "people", label: "People & sign-ins", hint: "Add people, set roles, send sign-in invites",
           icon: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M21.5 20a6.5 6.5 0 0 0-4-6"/></svg>` });
       }
-      // Project managers approve the invoices for their homes in BuildTrack (same sign-in); only they get this item.
-      if (hub.role === "project_manager" && typeof MENU !== "undefined" && !MENU.some((x) => x.go === "invoices")) {
-        MENU.unshift({ go: "invoices", label: "Approve invoices", hint: "Invoices for your homes, waiting on you",
-          icon: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 14l2 2 4-4"/></svg>` });
-        invoiceCount();
-      }
+      syncInvoiceItem();
       if (typeof MENU !== "undefined" && !MENU.some((x) => x.go === "connect")) {
         MENU.push({ go: "connect", label: "Connect Claude or Grok", hint: "Your private link for AI assistants",
           icon: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 7H7a5 5 0 0 0 0 10h2M15 7h2a5 5 0 0 1 0 10h-2M8 12h8"/></svg>` });
@@ -165,11 +160,12 @@
     };
     add(); setTimeout(add, 500);
     document.addEventListener("click", (e) => {
+      syncInvoiceItem(); // the "who you are" picker may have changed; the menu is drawn after this
       const g = e.target.closest && e.target.closest("[data-menugo]");
       if (!g) return;
       if (g.dataset.menugo === "people") { e.stopImmediatePropagation(); location.href = "people.html"; }
       if (g.dataset.menugo === "signout") { e.stopImmediatePropagation(); hub.signOut(); }
-      if (g.dataset.menugo === "invoices") { e.stopImmediatePropagation(); location.href = BT_INVOICES; }
+      if (g.dataset.menugo === "invoices") { e.stopImmediatePropagation(); const pm = viewAsPM(); location.href = BT_INVOICES + (pm && hub.role !== "project_manager" ? "&as=" + encodeURIComponent(pm.id) : ""); }
       if (g.dataset.menugo === "connect") { e.stopImmediatePropagation(); location.href = "connect.html"; }
     }, true);
     if (hub.role === "accounting") {
@@ -181,12 +177,34 @@
   }
 
   const BT_INVOICES = "https://bisondevelopments-bt.github.io/Construction-invoice-processor/?view=pm";
-  // How many invoices for this PM's homes are waiting (the database only shows a PM their own homes).
-  async function invoiceCount() {
+  // "Approve invoices" is for project managers. An admin sees it too when the "who you are" picker (bottom left)
+  // is set to a project manager, and it opens BuildTrack showing what that PM sees.
+  function viewAsPM() {
+    if (hub.role === "project_manager") return hub.me;
+    if (hub.role !== "admin") return null;
+    let n = ""; try { n = typeof me === "string" ? me : ""; } catch (_) {}
+    if (!n) return null;
+    for (const p of T.people.values()) if (p.name === n && p.role === "project_manager") return p;
+    return null;
+  }
+  let invFor = null;
+  function syncInvoiceItem() {
+    if (typeof MENU === "undefined" || !hub.me) return;
+    const pm = viewAsPM(), i = MENU.findIndex((x) => x.go === "invoices");
+    if (!pm) { if (i >= 0) MENU.splice(i, 1); invFor = null; return; }
+    const viewing = hub.role !== "project_manager";
+    if (i < 0) MENU.unshift({ go: "invoices", label: "Approve invoices", hint: "",
+      icon: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 14l2 2 4-4"/></svg>` });
+    const it = MENU.find((x) => x.go === "invoices");
+    if (invFor !== pm.id) { invFor = pm.id; it.label = "Approve invoices"; it.hint = viewing ? `See what ${pm.name} sees` : "Invoices for your homes, waiting on you"; invoiceCount(pm, it, viewing); }
+  }
+  // How many invoices for this PM's homes are waiting.
+  async function invoiceCount(pm, it, viewing) {
     try {
-      const { count } = await sb.from("bt_inbox_queue").select("id", { count: "exact", head: true }).eq("status", "queued").not("job_id", "is", null);
-      const it = MENU.find((x) => x.go === "invoices");
-      if (it && count) { it.label = `Approve invoices (${count})`; it.hint = `${count} invoice${count === 1 ? "" : "s"} for your homes waiting on you`; }
+      const ids = [...T.jobs.values()].filter((j) => j.pm_id === pm.id).map((j) => j.id);
+      if (!ids.length) return;
+      const { count } = await sb.from("bt_inbox_queue").select("id", { count: "exact", head: true }).eq("status", "queued").in("job_id", ids);
+      if (count && invFor === pm.id) { it.label = `Approve invoices (${count})`; it.hint = viewing ? `See what ${pm.name} sees · ${count} waiting on them` : `${count} invoice${count === 1 ? "" : "s"} for your homes waiting on you`; }
     } catch (_) {}
   }
 

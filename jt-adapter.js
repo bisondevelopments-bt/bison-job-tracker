@@ -160,7 +160,7 @@
     add(); setTimeout(add, 500);
     document.addEventListener("click", (e) => {
       const inv = e.target.closest && e.target.closest("[data-btinv]");
-      if (inv) { e.stopImmediatePropagation(); const pm = viewAsPM(); if (pm) location.href = BT_INVOICES + (hub.role !== "project_manager" ? "&as=" + encodeURIComponent(pm.id) : ""); return; }
+      if (inv) { e.stopImmediatePropagation(); const pm = viewAsPM(); if (pm) location.href = BT_INVOICES + (hub.role !== "project_manager" ? "&as=" + encodeURIComponent(pm.id) : ""); else if (adminAll()) location.href = BT_INVOICES.replace("?view=pm", "?view=queue"); return; }
       const g = e.target.closest && e.target.closest("[data-menugo]");
       if (!g) return;
       if (g.dataset.menugo === "people") { e.stopImmediatePropagation(); location.href = "people.html"; }
@@ -191,20 +191,35 @@
   }
   let invFor = null, invCount = 0;
   // The app's sidebar asks for this link each time it draws (under Contacts).
+  // Admins see it in every view except a field supervisor's: picked as a PM it shows that PM's invoices,
+  // otherwise ("Everyone", Operations) it opens the full Invoice Processor queue.
+  function adminAll() {
+    if (hub.role !== "admin") return false;
+    let n = ""; try { n = typeof me === "string" ? me : ""; } catch (_) {}
+    if (!n) return true;
+    let t = null; try { t = (typeof team !== "undefined" ? team : []).find((x) => x.name === n); } catch (_) {}
+    return !!t && t.role === "Operations";
+  }
   window.jtInvoiceNav = function () {
     let pm = null; try { pm = hub.me ? viewAsPM() : null; } catch (_) {}
-    if (!pm) { invFor = null; return ""; }
-    if (invFor !== pm.id) { invFor = pm.id; invCount = 0; invoiceCount(pm); }
-    const who = hub.role === "project_manager" ? "" : ` title="See what ${pm.name.replace(/"/g, "")} sees"`;
+    const all = !pm && adminAll();
+    if (!pm && !all) { invFor = null; return ""; }
+    const key = pm ? pm.id : "all";
+    if (invFor !== key) { invFor = key; invCount = 0; invoiceCount(pm); }
+    const who = pm && hub.role !== "project_manager" ? ` title="See what ${pm.name.replace(/"/g, "")} sees"` : all ? ` title="All invoices waiting in BuildTrack"` : "";
     return `<button type="button" data-btinv="1"${who}>Approve invoices<span class="count">${invCount || ""}</span></button>`;
   };
-  // How many invoices for this PM's homes are waiting.
   async function invoiceCount(pm) {
     try {
-      const ids = [...T.jobs.values()].filter((j) => j.pm_id === pm.id).map((j) => j.id);
-      if (!ids.length) return;
-      const { count } = await sb.from("bt_inbox_queue").select("id", { count: "exact", head: true }).eq("status", "queued").in("job_id", ids);
-      if (invFor === pm.id && count !== invCount) { invCount = count || 0; try { if (typeof renderSide === "function") renderSide(); } catch (_) {} }
+      const key = pm ? pm.id : "all";
+      let q = sb.from("bt_inbox_queue").select("id", { count: "exact", head: true }).eq("status", "queued");
+      if (pm) {
+        const ids = [...T.jobs.values()].filter((j) => j.pm_id === pm.id).map((j) => j.id);
+        if (!ids.length) return;
+        q = q.in("job_id", ids);
+      }
+      const { count } = await q;
+      if (invFor === key && (count || 0) !== invCount) { invCount = count || 0; try { if (typeof renderSide === "function") renderSide(); } catch (_) {} }
     } catch (_) {}
   }
 

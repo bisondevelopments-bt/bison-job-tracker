@@ -184,7 +184,10 @@
     if (hub.role !== "admin") return null;
     let n = ""; try { n = typeof me === "string" ? me : ""; } catch (_) {}
     if (!n) return null;
-    for (const p of T.people.values()) if (p.name === n && p.role === "project_manager") return p;
+    // same rule the app uses for the picker: the person's role on the team is Project manager
+    let t = null; try { t = (typeof team !== "undefined" ? team : []).find((x) => x.name === n); } catch (_) {}
+    if (!t || (t.role || "Project manager") !== "Project manager") return null;
+    for (const p of T.people.values()) if (p.name === n) return p;
     return null;
   }
   let invFor = null;

@@ -18,8 +18,8 @@ a{color:var(--ink)}
 </style></head><body>
 <main>
   <h1>Import from the old tracker</h1>
-  <p>Drop the export file (<b>job-tracker-export.zip</b>) here. Everything in it is copied into the hub: your team (as People), homes, checklists, contacts, pipeline, notes and uploaded files. Admins only. Running it again is safe; it updates rather than duplicates. You can also drop a <b>document pack</b> here: it only adds files to homes already in the tracker.</p>
-  <label class="drop" id="drop">Drop the .zip here, or tap to choose it<input type="file" id="pick" accept=".zip" hidden></label>
+  <p>Drop the export file (<b>job-tracker-export.zip</b>) here. Everything in it is copied into the hub: your team (as People), homes, checklists, contacts, pipeline, notes and uploaded files. Admins only. Running it again is safe; it updates rather than duplicates. You can also drop a <b>document pack</b> here (it only adds files to homes already in the tracker), or a <b>contacts file</b> (it only fills in blank phones, emails and contact names, and adds a note).</p>
+  <label class="drop" id="drop">Drop the .zip here, or tap to choose it<input type="file" id="pick" accept=".zip,.json" hidden></label>
   <div class="bar"><i id="bar"></i></div>
   <div id="log">Signing in…</div>
   <p style="margin-top:16px"><a href="./">← Back to the Job Tracker</a></p>
@@ -42,9 +42,15 @@ a{color:var(--ink)}
     try {
       const hub = window.jtHub;
       if (hub.role !== "admin") throw new Error("Only an admin can run the import.");
+      if (/\.json$/i.test(file.name)) {
+        const m = JSON.parse(await file.text());
+        if (m.contacts) return await fillContacts(m.contacts);
+        throw new Error("That file has nothing this page knows how to import.");
+      }
       const zip = await JSZip.loadAsync(file);
       const manifest = JSON.parse(await zip.file("data.json").async("string"));
       if (manifest.add) return await addDocs(manifest, zip, hub);
+      if (manifest.contacts) return await fillContacts(manifest.contacts);
       const C = manifest.collections || {};
       const files = Object.entries(manifest.files || {});
       // Order matters: people first (homes refer to them), then vendors, pipeline lots, homes, then the rest.
@@ -89,6 +95,33 @@ a{color:var(--ink)}
     } catch (e) {
       log("Import stopped: " + (e.message || e), "err");
     } finally { busy = false; }
+  }
+
+  // A contacts file: fills in phone, email and contact person where the app has them blank, and adds a note.
+  // Running it again is safe: blanks already filled are left alone and the same note is not added twice.
+  async function fillContacts(list) {
+    let done = 0, changed = 0, missing = 0, failed = 0;
+    log(`<b>${list.length} contacts to fill in.</b>`);
+    const { data: all, error: e0 } = await sb.from("vendors").select("id, company, contact, phone, email, notes");
+    if (e0) throw new Error(e0.message);
+    const blank = (v) => v == null || String(v).trim() === "";
+    for (const c of list) {
+      try {
+        const row = all.find((r) => String(r.company || "").toLowerCase() === String(c.company).toLowerCase());
+        if (!row) { missing++; log(`Not in the app: ${c.company}`, "err"); continue; }
+        const set = {};
+        if (c.phone && (blank(row.phone) || c.replacePhone)) set.phone = c.phone;
+        if (c.email && blank(row.email)) set.email = c.email;
+        if (c.contact && blank(row.contact)) set.contact = c.contact;
+        if (c.note && !String(row.notes || "").includes(c.note)) set.notes = blank(row.notes) ? c.note : row.notes + " · " + c.note;
+        if (!Object.keys(set).length) continue;
+        const { error } = await sb.from("vendors").update(set).eq("id", row.id);
+        if (error) throw new Error(error.message);
+        changed++;
+      } catch (e) { failed++; log(`Couldn't update ${c.company}: ${e.message || e}`, "err"); }
+      finally { bar.style.width = Math.round(100 * ++done / list.length) + "%"; }
+    }
+    log(failed || missing ? `<b>Done: ${changed} contacts updated, ${missing} not found, ${failed} failed.</b>` : `<b>All done.</b> ${changed} contacts updated. Open Contacts to see them.`, failed || missing ? "err" : "");
   }
 
   // A document pack (for example files pulled from Google Drive): adds files to homes that already exist.

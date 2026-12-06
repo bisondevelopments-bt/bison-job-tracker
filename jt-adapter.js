@@ -148,7 +148,6 @@
         MENU.push({ go: "people", label: "People & sign-ins", hint: "Add people, set roles, send sign-in invites",
           icon: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M21.5 20a6.5 6.5 0 0 0-4-6"/></svg>` });
       }
-      syncInvoiceItem();
       if (typeof MENU !== "undefined" && !MENU.some((x) => x.go === "connect")) {
         MENU.push({ go: "connect", label: "Connect Claude or Grok", hint: "Your private link for AI assistants",
           icon: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 7H7a5 5 0 0 0 0 10h2M15 7h2a5 5 0 0 1 0 10h-2M8 12h8"/></svg>` });
@@ -160,12 +159,12 @@
     };
     add(); setTimeout(add, 500);
     document.addEventListener("click", (e) => {
-      syncInvoiceItem(); // the "who you are" picker may have changed; the menu is drawn after this
+      const inv = e.target.closest && e.target.closest("[data-btinv]");
+      if (inv) { e.stopImmediatePropagation(); const pm = viewAsPM(); if (pm) location.href = BT_INVOICES + (hub.role !== "project_manager" ? "&as=" + encodeURIComponent(pm.id) : ""); return; }
       const g = e.target.closest && e.target.closest("[data-menugo]");
       if (!g) return;
       if (g.dataset.menugo === "people") { e.stopImmediatePropagation(); location.href = "people.html"; }
       if (g.dataset.menugo === "signout") { e.stopImmediatePropagation(); hub.signOut(); }
-      if (g.dataset.menugo === "invoices") { e.stopImmediatePropagation(); const pm = viewAsPM(); location.href = BT_INVOICES + (pm && hub.role !== "project_manager" ? "&as=" + encodeURIComponent(pm.id) : ""); }
       if (g.dataset.menugo === "connect") { e.stopImmediatePropagation(); location.href = "connect.html"; }
     }, true);
     if (hub.role === "accounting") {
@@ -190,24 +189,22 @@
     for (const p of T.people.values()) if (p.name === n) return p;
     return null;
   }
-  let invFor = null;
-  function syncInvoiceItem() {
-    if (typeof MENU === "undefined" || !hub.me) return;
-    const pm = viewAsPM(), i = MENU.findIndex((x) => x.go === "invoices");
-    if (!pm) { if (i >= 0) MENU.splice(i, 1); invFor = null; return; }
-    const viewing = hub.role !== "project_manager";
-    if (i < 0) MENU.unshift({ go: "invoices", label: "Approve invoices", hint: "",
-      icon: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 14l2 2 4-4"/></svg>` });
-    const it = MENU.find((x) => x.go === "invoices");
-    if (invFor !== pm.id) { invFor = pm.id; it.label = "Approve invoices"; it.hint = viewing ? `See what ${pm.name} sees` : "Invoices for your homes, waiting on you"; invoiceCount(pm, it, viewing); }
-  }
+  let invFor = null, invCount = 0;
+  // The app's sidebar asks for this link each time it draws (under Contacts).
+  window.jtInvoiceNav = function () {
+    let pm = null; try { pm = hub.me ? viewAsPM() : null; } catch (_) {}
+    if (!pm) { invFor = null; return ""; }
+    if (invFor !== pm.id) { invFor = pm.id; invCount = 0; invoiceCount(pm); }
+    const who = hub.role === "project_manager" ? "" : ` title="See what ${pm.name.replace(/"/g, "")} sees"`;
+    return `<button type="button" data-btinv="1"${who}>Approve invoices<span class="count">${invCount || ""}</span></button>`;
+  };
   // How many invoices for this PM's homes are waiting.
-  async function invoiceCount(pm, it, viewing) {
+  async function invoiceCount(pm) {
     try {
       const ids = [...T.jobs.values()].filter((j) => j.pm_id === pm.id).map((j) => j.id);
       if (!ids.length) return;
       const { count } = await sb.from("bt_inbox_queue").select("id", { count: "exact", head: true }).eq("status", "queued").in("job_id", ids);
-      if (count && invFor === pm.id) { it.label = `Approve invoices (${count})`; it.hint = viewing ? `See what ${pm.name} sees · ${count} waiting on them` : `${count} invoice${count === 1 ? "" : "s"} for your homes waiting on you`; }
+      if (invFor === pm.id && count !== invCount) { invCount = count || 0; try { if (typeof renderSide === "function") renderSide(); } catch (_) {} }
     } catch (_) {}
   }
 

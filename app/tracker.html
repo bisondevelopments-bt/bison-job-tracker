@@ -1564,7 +1564,7 @@ function renderSide(){
     <button data-go="home" class="${view.mode==="home"?"on":""}">Home</button>
     ${!isOps(me)?"":`<button data-go="ops" class="${view.mode==="ops"?"on":""}">Ops queue<span class="count ${opsCount().late?"bad":""}">${opsCount().open||""}</span></button>`}
     <button data-go="pipeline" class="${view.mode==="pipeline"?"on":""}">Pipeline<span class="count">${pipeline.length||""}</span></button>
-    <button data-go="contacts" class="${view.mode==="contacts"||view.mode==="areas"?"on":""}">Contacts<span class="count">${allContacts().length||""}</span></button></div>`;
+    <button data-go="contacts" class="${view.mode==="contacts"||view.mode==="areas"?"on":""}">Contacts<span class="count">${allContacts().length||""}</span></button>${typeof jtInvoiceNav==="function"?jtInvoiceNav():""}</div>`;
   for(const[sub,list]of Object.entries(groups)){
     const shut=collapsedSubs.has(sub)&&!(view.mode==="job"&&list.some(j=>j.id===view.jobId));
     const worst=list.some(j=>homeStatus(j).v==="behind")?"behind":list.some(j=>homeStatus(j).v==="risk")?"risk":"";

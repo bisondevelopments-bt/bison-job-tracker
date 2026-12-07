@@ -159,6 +159,7 @@
     };
     add(); setTimeout(add, 500);
     document.addEventListener("click", (e) => {
+      if (e.target.closest && e.target.closest("[data-btreceipt]")) { e.stopImmediatePropagation(); openReceipt(); return; }
       const inv = e.target.closest && e.target.closest("[data-btinv]");
       if (inv) { e.stopImmediatePropagation(); const pm = viewAsPM(); if (pm) location.href = BT_INVOICES + (hub.role !== "project_manager" ? "&as=" + encodeURIComponent(pm.id) : ""); else if (adminAll()) location.href = BT_INVOICES.replace("?view=pm", "?view=queue"); return; }
       const g = e.target.closest && e.target.closest("[data-menugo]");
@@ -209,6 +210,34 @@
     const who = pm && hub.role !== "project_manager" ? ` title="See what ${pm.name.replace(/"/g, "")} sees"` : all ? ` title="All invoices waiting in BuildTrack"` : "";
     return `<button type="button" data-btinv="1"${who}>Approve invoices<span class="count">${invCount || ""}</span></button>`;
   };
+  // "Send a receipt": PMs and field people open their own receipt link (debit-card receipts → BuildTrack's queue).
+  // An admin with the picker set to one of them opens that person's link, to see what they see.
+  const BT_RECEIPT = "https://bisondevelopments-bt.github.io/Construction-invoice-processor/receipt.html?t=";
+  function receiptPerson() {
+    const field = (r) => ["Project manager", "Field supervisor", "Excavation field supervisor"].includes(r || "");
+    if (hub.role === "project_manager" || hub.role === "field_supervisor") return hub.me;
+    if (hub.role !== "admin") return null;
+    let n = ""; try { n = typeof me === "string" ? me : ""; } catch (_) {}
+    if (!n) return null;
+    let t = null; try { t = (typeof team !== "undefined" ? team : []).find((x) => x.name === n); } catch (_) {}
+    if (!t || !field(t.role || "Project manager")) return null;
+    for (const p of T.people.values()) if (p.name === n) return p;
+    return null;
+  }
+  window.jtReceiptBtn = function () {
+    let p = null; try { p = hub.me ? receiptPerson() : null; } catch (_) {}
+    return p ? `<button class="btn ghost-dark" type="button" data-btreceipt="1">Send a receipt</button>` : "";
+  };
+  async function openReceipt() {
+    const p = receiptPerson(); if (!p) return;
+    const w = window.open("", "_blank"); // open now (before the wait) so phones don't block it
+    try {
+      const { data, error } = await sb.rpc("bt_receipt_link_for", { p_person: p.id });
+      if (error) throw error;
+      if (!data) throw new Error(`${p.name} doesn't have a receipt link turned on. Operations can turn it on in BuildTrack → Receipt links.`);
+      if (w) w.location.href = BT_RECEIPT + data; else location.href = BT_RECEIPT + data;
+    } catch (e) { if (w) w.close(); alert(e.message || String(e)); }
+  }
   async function invoiceCount(pm) {
     try {
       const key = pm ? pm.id : "all";

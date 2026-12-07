@@ -1573,7 +1573,7 @@ function renderSide(){
     for(const j of list){const p=stats(j).pct;h+=`<button class="jobbtn ${view.mode==="job"&&view.jobId===j.id?"on":""}" data-job="${j.id}"><span class="nm">${esc(j.name)}</span><span title="${p}% done" style="margin-left:auto"></span>${lightsHTML(j)}</button>`}
     h+=`</div>`;
   }
-  h+=`<div class="side-foot"><button class="btn primary" data-act="newjob">+ New home</button><button class="btn ghost-dark" data-act="addpipe">+ Add to pipeline</button>
+  h+=`<div class="side-foot">${typeof jtReceiptBtn==="function"?jtReceiptBtn():""}<button class="btn primary" data-act="newjob">+ New home</button><button class="btn ghost-dark" data-act="addpipe">+ Add to pipeline</button>
    <div class="who">${whoOpen?`<div class="whomenu" role="menu" aria-label="Switch person">
      <div class="whoh">Switch to</div>
      ${team.length?team.map(p=>`<button type="button" role="menuitemradio" aria-checked="${p.name===me}" data-pickme="${esc(p.name)}">${avatar(p.name)}<span class="wn"><b>${esc(p.name)}</b><small>${esc(p.role||"Project manager")}</small></span>${p.name===me?`<span class="whock" aria-hidden="true">✓</span>`:""}</button>`).join(""):`<p class="whoe">No one added yet.</p>`}

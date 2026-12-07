@@ -936,6 +936,7 @@ td .bar{height:7px}
 .wn{display:grid;min-width:0;line-height:1.2}.wn b{font-weight:600;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.wn small{font-size:12px;color:#9FB0BE}
 .av{width:30px;height:30px;border-radius:50%;flex:none;display:grid;place-items:center;font:700 12px var(--font);color:#1D2733}
 .av.all{background:rgba(255,255,255,.16);color:#E9EDF0;font-size:10px}.av.add{background:none;border:1.5px dashed #6F8291;color:#C9D3DB;font-size:17px;font-weight:500}
+.addproj{position:relative;display:grid}.addproj>.btn{width:100%}.addmenu[hidden]{display:none}.addmenu button{font-size:15px;padding:10px 12px}
 .whomenu{position:absolute;left:0;right:0;bottom:calc(100% + 6px);background:#26323F;border:1px solid rgba(255,255,255,.14);border-radius:10px;box-shadow:0 -12px 30px rgba(0,0,0,.4);padding:6px;display:grid;gap:2px;max-height:60vh;overflow:auto;z-index:5}
 .whomenu button{display:flex;align-items:center;gap:10px;width:100%;background:none;border:0;border-radius:6px;padding:6px 8px;color:#E9EDF0;text-align:left}
 .whomenu button:hover,.whomenu button:focus-visible{background:rgba(255,255,255,.09)}
@@ -1573,7 +1574,7 @@ function renderSide(){
     for(const j of list){const p=stats(j).pct;h+=`<button class="jobbtn ${view.mode==="job"&&view.jobId===j.id?"on":""}" data-job="${j.id}"><span class="nm">${esc(j.name)}</span><span title="${p}% done" style="margin-left:auto"></span>${lightsHTML(j)}</button>`}
     h+=`</div>`;
   }
-  h+=`<div class="side-foot">${typeof jtReceiptBtn==="function"?jtReceiptBtn():""}<button class="btn primary" data-act="newjob">+ New home</button><button class="btn ghost-dark" data-act="addpipe">+ Add to pipeline</button>
+  h+=`<div class="side-foot">${typeof jtReceiptBtn==="function"?jtReceiptBtn():""}<div class="addproj"><button class="btn primary" type="button" data-addproj aria-haspopup="menu" aria-expanded="false">+ Add project</button><div class="whomenu addmenu" role="menu" aria-label="Add project" hidden><button type="button" role="menuitem" data-act="newjob">Add a new home</button><button type="button" role="menuitem" data-act="addpipe">Add to pipeline</button></div></div>
    <div class="who">${whoOpen?`<div class="whomenu" role="menu" aria-label="Switch person">
      <div class="whoh">Switch to</div>
      ${team.length?team.map(p=>`<button type="button" role="menuitemradio" aria-checked="${p.name===me}" data-pickme="${esc(p.name)}">${avatar(p.name)}<span class="wn"><b>${esc(p.name)}</b><small>${esc(p.role||"Project manager")}</small></span>${p.name===me?`<span class="whock" aria-hidden="true">✓</span>`:""}</button>`).join(""):`<p class="whoe">No one added yet.</p>`}
@@ -4190,5 +4191,14 @@ document.addEventListener("click",async e=>{const g=e.target.closest&&e.target.c
     else if((e.key==="Enter"||e.key===" ")&&e.target.closest&&e.target.closest(".brand .mark")){e.preventDefault();open();}
   });
 }
+</script>
+<script>
+/* Add project: one yellow button in the sidebar that offers "Add a new home" or "Add to pipeline". */
+document.addEventListener("click",e=>{
+  const b=e.target.closest("[data-addproj]"),m=b&&b.nextElementSibling,wasOpen=!!(m&&!m.hidden);
+  document.querySelectorAll(".addmenu").forEach(x=>{x.hidden=true;x.previousElementSibling.setAttribute("aria-expanded","false")});
+  if(b&&m&&!wasOpen){m.hidden=false;b.setAttribute("aria-expanded","true");m.querySelector("button").focus()}
+},true);
+document.addEventListener("keydown",e=>{if(e.key==="Escape")document.querySelectorAll(".addmenu").forEach(m=>{if(!m.hidden){m.hidden=true;m.previousElementSibling.setAttribute("aria-expanded","false");m.previousElementSibling.focus()}})});
 </script>
 </body></html>

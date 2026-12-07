@@ -297,6 +297,8 @@
 
   /* ---------- the hub's tables, kept in memory and live ---------- */
   const T = { jobs: new Map(), details: new Map(), docs: new Map(), vendors: new Map(), people: new Map(), jt: new Map() };
+  // BuildTrack's "Administrative (not a home)" bucket for office/overhead invoices lives in jobs but isn't a home.
+  const ADMIN_JOB = "admin";
   const TABLES = { jobs: "jobs", details: "jt_job_details", docs: "documents", vendors: "vendors", people: "people", jt: "jt_docs" };
   const keyOf = (t, r) => (t === "details" ? r.job_id : t === "jt" ? r.coll + "/" + r.id : r.id);
   async function fetchAll(t) {
@@ -436,7 +438,7 @@
   const isPipeStage = (s) => s === "under_contract" || s === "lead";
   function collDocs(coll) {
     const out = [];
-    if (coll === "jobs") { for (const r of T.jobs.values()) if (!isPipeStage(r.stage)) out.push([r.id, toJob(r)]); }
+    if (coll === "jobs") { for (const r of T.jobs.values()) if (!isPipeStage(r.stage) && r.id !== ADMIN_JOB) out.push([r.id, toJob(r)]); }
     else if (coll === "pipeline") { for (const r of T.jobs.values()) if (isPipeStage(r.stage)) out.push([r.id, toPipe(r)]); }
     else if (coll === "contacts") { for (const r of T.vendors.values()) out.push([r.id, toContact(r)]); }
     else {
@@ -450,7 +452,7 @@
     return { members };
   }
   function oneDoc(coll, id) {
-    if (coll === "jobs") { const r = T.jobs.get(id); return r && !isPipeStage(r.stage) ? toJob(r) : undefined; }
+    if (coll === "jobs") { const r = T.jobs.get(id); return r && !isPipeStage(r.stage) && r.id !== ADMIN_JOB ? toJob(r) : undefined; }
     if (coll === "pipeline") { const r = T.jobs.get(id); return r && isPipeStage(r.stage) ? toPipe(r) : undefined; }
     if (coll === "contacts") { const r = T.vendors.get(id); return r ? toContact(r) : undefined; }
     if (coll === "config" && id === "team") return teamDoc();

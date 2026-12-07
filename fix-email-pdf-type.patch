@@ -1,0 +1,23 @@
+diff --git a/supabase/functions/jt-mcp/index.ts b/supabase/functions/jt-mcp/index.ts
+index ed9da45..0ca039a 100644
+--- a/supabase/functions/jt-mcp/index.ts
++++ b/supabase/functions/jt-mcp/index.ts
+@@ -143,7 +143,8 @@ async function pdfText(bytes: Uint8Array, maxChars = 12000) {
+   } catch { return ""; }
+ }
+ function guessType(name: string, t?: string) {
+-  if (t && t !== "application/octet-stream") return t;
++  // some senders (e.g. the state septic system) send broken types like "application/docx/.pdf": only trust a clean type/subtype
++  if (t && t !== "application/octet-stream" && /^[\w.+-]+\/[\w.+-]+$/.test(t)) return t;
+   const e = (name.split(".").pop() || "").toLowerCase();
+   return ({ pdf: "application/pdf", jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", heic: "image/heic", webp: "image/webp", gif: "image/gif" } as Record<string, string>)[e] || t || "application/octet-stream";
+ }
+@@ -447,7 +448,7 @@ const TOOLS: Tool[] = [
+         const w = String(a.from_email.attachment || "").trim();
+         const x = !w && att.length === 1 ? att[0] : att.find((t) => String(t.index) === w || t.filename.toLowerCase() === w.toLowerCase()) || att.find((t) => w && t.filename.toLowerCase().includes(w.toLowerCase()));
+         if (!x) fail(`Say which attachment: ${att.map((t) => `${t.index}. ${t.filename}`).join("; ")}.`);
+-        bytes = x!.bytes; type = x!.type;
++        bytes = x!.bytes; type = a.mime_type ? guessType(x!.filename, a.mime_type) : x!.type;
+         src = { ...src, via: "email", emailFrom: parsed.from ? (parsed.from.name || parsed.from.address) : "", emailSubject: parsed.subject || "", gmailUrl: `https://mail.google.com/mail/?authuser=${encodeURIComponent(Deno.env.get("GMAIL_USER") || "")}#all/${id}`, fileName: x!.filename };
+       } else if (a.content_base64) {
+         bytes = b64ToBytes(a.content_base64); type = guessType(a.filename || "", a.mime_type); if (a.filename) src.fileName = a.filename;

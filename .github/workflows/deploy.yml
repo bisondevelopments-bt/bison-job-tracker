@@ -72,11 +72,11 @@ jobs:
         run: |
           set -e
           jq -n --arg site "$SITE" --arg user "$GMAIL_USER" --arg pass "$GMAIL_APP_PASSWORD" '
-            {site_url:$site, uri_allow_list:($site+"**"), disable_signup:true,
-             mailer_subjects_invite:"You are invited to the Bison Job Tracker",
-             mailer_templates_invite_content:"<p>Hi,</p><p>You have been added to the Bison Job Tracker. Tap the button to choose your password:</p><p><a href=\"{{ .ConfirmationURL }}\" style=\"background:#F5B700;color:#1D2733;padding:10px 18px;border-radius:6px;font-weight:700;text-decoration:none\">Set my password</a></p><p>The link works once. If it has expired, ask an admin to resend it.</p><p>Bison Developments</p>",
-             mailer_subjects_recovery:"Set your Bison Job Tracker password",
-             mailer_templates_recovery_content:"<p>Tap the button to choose a new password for the Bison Job Tracker:</p><p><a href=\"{{ .ConfirmationURL }}\" style=\"background:#F5B700;color:#1D2733;padding:10px 18px;border-radius:6px;font-weight:700;text-decoration:none\">Set my password</a></p><p>If you did not ask for this, you can ignore this email.</p><p>Bison Developments</p>"}
+            {site_url:$site, uri_allow_list:($site+"**,https://bisondevelopments-bt.github.io/bison-lead-gen/**"), disable_signup:true,
+             mailer_subjects_invite:"You are invited to Bison Developments",
+             mailer_templates_invite_content:"<p>Hi,</p><p>You have been added to a Bison Developments app (Job Tracker or Lot Pipeline). Tap the button to choose your password:</p><p><a href=\"{{ .ConfirmationURL }}\" style=\"background:#F5B700;color:#1D2733;padding:10px 18px;border-radius:6px;font-weight:700;text-decoration:none\">Set my password</a></p><p>The link works once. If it has expired, ask an admin to resend it.</p><p>Bison Developments</p>",
+             mailer_subjects_recovery:"Set your Bison Developments password",
+             mailer_templates_recovery_content:"<p>Tap the button to choose a new password for your Bison Developments sign-in:</p><p><a href=\"{{ .ConfirmationURL }}\" style=\"background:#F5B700;color:#1D2733;padding:10px 18px;border-radius:6px;font-weight:700;text-decoration:none\">Set my password</a></p><p>If you did not ask for this, you can ignore this email.</p><p>Bison Developments</p>"}
             + (if $pass != "" and $user != "" then {smtp_admin_email:$user, smtp_host:"smtp.gmail.com", smtp_port:"465", smtp_user:$user, smtp_pass:$pass, smtp_sender_name:"Bison Developments", rate_limit_email_sent:30} else {} end)' > /tmp/auth.json
           code=$(curl -sS -o /tmp/out.json -w '%{http_code}' -X PATCH "https://api.supabase.com/v1/projects/$REF/config/auth" \
             -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" --data-binary @/tmp/auth.json)

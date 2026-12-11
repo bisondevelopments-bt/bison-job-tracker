@@ -30,6 +30,15 @@ function model(tier: string) {
   if (!m) throw new Error(`Set AI_MODEL_DEFAULT for provider "${PROVIDER}"`);
   return m;
 }
+// Supabase checks the token's signature before this function runs; here we only read its claims.
+function lgSignIn(req: Request): boolean {
+  const part = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "").split(".")[1];
+  if (!part) return false;
+  try {
+    const c = JSON.parse(atob(part.replace(/-/g, "+").replace(/_/g, "/").padEnd(Math.ceil(part.length / 4) * 4, "=")));
+    return c.role === "authenticated" && (!c.exp || c.exp * 1000 > Date.now()) && c.app_metadata?.lg === true;
+  } catch { return false; }
+}
 const JSON_RULE = "\n\nReply with only the JSON value requested: no explanation, no code fences.";
 
 async function anthropic(msgs: Msg[], tools: Tool[], tier: string, wantJson: boolean) {
@@ -99,7 +108,8 @@ async function openaiStyle(base: string, key: string, msgs: Msg[], tools: Tool[]
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
-  if (!(await requirePerson(req))) return json({ code: "not_granted", message: "Sign in to the Job Tracker first." }, 401);
+  // Hub team members, or Lot Pipeline sign-ins (the Lead Gen login and sales reps: app_metadata.lg = true).
+  if (!(await requirePerson(req)) && !lgSignIn(req)) return json({ code: "not_granted", message: "Sign in to the Job Tracker first." }, 401);
   try {
     const { messages, tools = [], tier = "default", json: wantJson = false } = await req.json();
     if (!Array.isArray(messages) || !messages.length) return json({ code: "invalid_request", message: "No messages" }, 400);

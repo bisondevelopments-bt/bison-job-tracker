@@ -464,7 +464,7 @@ const TOOLS: Tool[] = [
     description: "Open an email in the Bison Gmail by its Gmail message id and list its attachments, with the first part of each PDF's text, so you can decide which home it belongs to. Then use add_document with from_email to file one.",
     inputSchema: { type: "object", required: ["gmail_message_id"], properties: { gmail_message_id: str("The Gmail message id (from the Gmail connector).") } },
     run: async (a) => {
-      const { parsed } = await emailMessage(a.gmail_message_id, (l) => l.filter((x) => /pdf/.test(x.type) && x.size < 15e6).slice(0, 6));
+      const { parsed } = await emailMessage(a.gmail_message_id, (l) => l.filter((x) => /pdf/.test(x.type) && x.size < 6e6).slice(0, 6));
       const att = attachmentsOf(parsed);
       const out = [];
       for (const x of att) out.push({ index: x.index, filename: x.filename, type: x.type, size_kb: Math.round(x.size / 1024), text_start: /pdf/.test(x.type) ? (x.bytes.length ? (await pdfText(x.bytes, 1500, 2)) || "(no text; probably a scan)" : "(large file; text not read here)") : undefined });

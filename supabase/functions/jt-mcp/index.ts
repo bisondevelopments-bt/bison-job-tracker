@@ -776,6 +776,46 @@ const TOOLS: Tool[] = [
     inputSchema: { type: "object", properties: {} },
     run: async (_a, { me }) => asPerson(me, async (tx) => ({ people: (await tx`select name, role, work_role from public.people where active order by name`).map((p: Row) => ({ name: p.name, access: p.role, work_role: p.work_role || undefined })) })),
   },
+  /* ---------------- BuildTrack ---------------- */
+  {
+    name: "buildtrack_load_bank_feed", title: "BuildTrack: load QuickBooks uncategorized",
+    description: "Replace BuildTrack's 'QuickBooks uncategorized' list with the bank and card rows waiting For review in QuickBooks " +
+      "(read them with the QuickBooks connector's bank_feed tools first). Rows that are no longer For review drop off. Operations and accounting only. " +
+      "Each row: id (the feed row id), account_id, account_name, txn_date (YYYY-MM-DD), amount (signed, negative = money out), description, " +
+      "original_description, merchant, suggested_category, suggested_payee. Send all the rows in one call (up to 2000).",
+    inputSchema: { type: "object", required: ["rows"], properties: {
+      rows: { type: "array", maxItems: 2000, items: { type: "object", required: ["id", "txn_date", "amount"], properties: {
+        id: str("Feed row id"), account_id: str("Account id"), account_name: str("Account name, e.g. 'L. MANNING *3487'"), txn_date: str("YYYY-MM-DD"),
+        amount: { type: "number", description: "Signed; negative = money out" }, description: str(""), original_description: str(""), merchant: str(""),
+        suggested_category: str(""), suggested_payee: str("") } } } } },
+    run: async (a, { me }) => {
+      if (!["admin", "accounting"].includes(me.role)) fail("Only Operations and accounting can load QuickBooks activity into BuildTrack.");
+      const clip = (v: unknown, n: number) => v == null ? null : String(v).slice(0, n);
+      const rows = (Array.isArray(a.rows) ? a.rows : []).map((r: Row) => ({
+        id: String(r.id || "").slice(0, 80), account_id: clip(r.account_id, 40), account_name: clip(r.account_name, 120),
+        txn_date: /^\d{4}-\d{2}-\d{2}$/.test(String(r.txn_date || "")) ? String(r.txn_date) : null,
+        amount: Number.isFinite(Number(r.amount)) ? Math.round(Number(r.amount) * 100) / 100 : null,
+        description: clip(r.description, 300), original_description: clip(r.original_description, 300), merchant: clip(r.merchant, 160),
+        suggested_category: clip(r.suggested_category, 160), suggested_payee: clip(r.suggested_payee, 160) })).filter((r: Row) => r.id && r.txn_date && r.amount != null);
+      return asPerson(me, async (tx) => {
+        for (const r of rows) {
+          await tx`insert into public.bt_bank_feed (id, account_id, account_name, txn_date, amount, description, original_description, merchant, suggested_category, suggested_payee, loaded_at)
+            values (${r.id}, ${r.account_id}, ${r.account_name}, ${r.txn_date}, ${r.amount}, ${r.description}, ${r.original_description}, ${r.merchant}, ${r.suggested_category}, ${r.suggested_payee}, now())
+            on conflict (id) do update set account_id = excluded.account_id, account_name = excluded.account_name, txn_date = excluded.txn_date, amount = excluded.amount,
+              description = excluded.description, original_description = excluded.original_description, merchant = excluded.merchant,
+              suggested_category = excluded.suggested_category, suggested_payee = excluded.suggested_payee, loaded_at = now()`;
+        }
+        const keep = rows.map((r: Row) => r.id);
+        const gone = keep.length ? await tx`delete from public.bt_bank_feed where not (id = any(${keep})) returning id` : await tx`delete from public.bt_bank_feed returning id`;
+        await tx`insert into public.bt_ap_settings (id, feed_refreshed_at) values ('main', now()) on conflict (id) do update set feed_refreshed_at = now()`;
+        const [m] = await tx`select count(*)::int as n from public.bt_bank_feed f where exists (select 1 from public.bt_inbox_queue q
+          where q.status <> 'rejected' and abs(coalesce(q.amount,0) - abs(f.amount)) <= 0.01
+            and abs(coalesce(q.invoice_date, q.received_at::date) - f.txn_date) <= 7)`;
+        return { loaded: rows.length, dropped_off: gone.length, match_a_receipt: m.n, no_receipt_yet: rows.length - m.n,
+          message: `Loaded ${rows.length} uncategorized bank and card transactions into BuildTrack; ${m.n} match a receipt or invoice, ${rows.length - m.n} don't yet. ${gone.length} dropped off since the last pull.` };
+      });
+    },
+  },
   /* ---------------- Lot Pipeline (Lead Gen) ----------------
      Same rules as the Lot Pipeline app: only people allowed in Lead Gen (hub admins, the Lead Gen login) see anything.
      Deals and offers are the app's own records (lg_docs); lots come from the morning sheet sync (lg_leads); deal files sit in "lg-files". */

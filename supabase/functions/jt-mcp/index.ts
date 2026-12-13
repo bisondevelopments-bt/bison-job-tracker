@@ -191,7 +191,11 @@ async function dropFileIfUnused(asset: string): Promise<boolean> {
 
 /* ---------------- Gmail (the shared Bison inbox) ---------------- */
 // The Gmail connector's message id (hex) is Gmail's X-GM-MSGID, so the same email can be opened here over IMAP.
-async function emailMessage(gmailId: string) {
+// Opens one email over IMAP without downloading the whole message: it reads the email's outline first,
+// then downloads only the attachments `pick` asks for. (Parsing a whole large email ran past the
+// server's time limit, so emails with big surveys or drawing sets failed with "Service Unavailable".)
+type Meta = { index: number; filename: string; type: string; size: number; part: string; content?: Uint8Array };
+async function emailMessage(gmailId: string, pick: (list: Meta[]) => Meta[] = () => []) {
   const id = String(gmailId || "").trim().replace(/^.*[#/]/, "");
   if (!/^[0-9a-f]{10,20}$/i.test(id)) fail("Give the Gmail message id (the 16-character id the Gmail connector shows).");
   const pass = Deno.env.get("GMAIL_APP_PASSWORD"); if (!pass) fail("Email access isn't set up on the server (no Gmail app password).");
@@ -202,16 +206,41 @@ async function emailMessage(gmailId: string) {
     try {
       const uids = await client.search({ emailId: BigInt("0x" + id).toString() }, { uid: true });
       if (!uids || !uids.length) fail("That email isn't in the Bison Gmail.");
-      const msg = await client.fetchOne(String(uids![0]), { source: true }, { uid: true });
-      const parsed = await PostalMime.parse((msg as Row).source);
+      const uid = String(uids![0]);
+      const msg = await client.fetchOne(uid, { envelope: true, bodyStructure: true }, { uid: true }) as Row;
+      const list: Meta[] = [];
+      const walk = (n: Row) => {
+        if (!n) return;
+        if (Array.isArray(n.childNodes) && n.childNodes.length) { n.childNodes.forEach(walk); return; }
+        const fname = n.dispositionParameters?.filename || n.parameters?.name || "";
+        const type = guessType(fname, String(n.type || "").toLowerCase());
+        const isAtt = n.disposition === "attachment" || (fname && (n.disposition !== "inline" || /pdf/.test(type)));
+        if (!isAtt || /^multipart\//.test(type)) return;
+        const enc = String(n.encoding || "").toLowerCase();
+        list.push({ index: list.length + 1, filename: fname || `attachment ${list.length + 1}`, type, part: n.part || "1", size: Math.round((n.size || 0) * (enc === "base64" ? 0.74 : 1)) });
+      };
+      walk(msg.bodyStructure);
+      for (const m of pick(list)) {
+        const { content } = await client.download(uid, m.part, { uid: true });
+        const chunks: Uint8Array[] = []; let len = 0;
+        for await (const c of content as AsyncIterable<Uint8Array>) { chunks.push(c); len += c.length; }
+        const out = new Uint8Array(len); let o = 0; for (const c of chunks) { out.set(c, o); o += c.length; }
+        m.content = out; m.size = len;
+      }
+      const e = msg.envelope || {}, f = (e.from || [])[0];
+      const parsed = { from: f ? { name: f.name || "", address: f.address || "" } : null, subject: e.subject || "", date: e.date ? new Date(e.date).toISOString() : "", attachments: list };
       return { id, parsed };
     } finally { lock.release(); }
   } finally { await client.logout().catch(() => {}); }
 }
 type Att = { index: number; filename: string; type: string; bytes: Uint8Array; size: number };
 function attachmentsOf(parsed: Row): Att[] {
-  return (parsed.attachments || []).filter((a: Row) => a.disposition !== "inline" || /pdf/i.test(a.mimeType || ""))
-    .map((a: Row, i: number) => ({ index: i + 1, filename: a.filename || `attachment ${i + 1}`, type: guessType(a.filename || "", a.mimeType), bytes: new Uint8Array(a.content), size: (a.content as ArrayBuffer).byteLength }));
+  return (parsed.attachments || []).map((a: Meta) => ({ index: a.index, filename: a.filename, type: a.type, bytes: a.content || new Uint8Array(0), size: a.size }));
+}
+// The attachment someone named (by number or file name), or the only one.
+function chooseAtt<T extends { index: number; filename: string }>(list: T[], which: unknown): T | undefined {
+  const w = String(which || "").trim().toLowerCase();
+  return !w && list.length === 1 ? list[0] : list.find((t) => String(t.index) === w || t.filename.toLowerCase() === w) || list.find((t) => !!w && t.filename.toLowerCase().includes(w));
 }
 
 /* ---------------- tools ---------------- */
@@ -435,10 +464,10 @@ const TOOLS: Tool[] = [
     description: "Open an email in the Bison Gmail by its Gmail message id and list its attachments, with the first part of each PDF's text, so you can decide which home it belongs to. Then use add_document with from_email to file one.",
     inputSchema: { type: "object", required: ["gmail_message_id"], properties: { gmail_message_id: str("The Gmail message id (from the Gmail connector).") } },
     run: async (a) => {
-      const { parsed } = await emailMessage(a.gmail_message_id);
+      const { parsed } = await emailMessage(a.gmail_message_id, (l) => l.filter((x) => /pdf/.test(x.type) && x.size < 15e6).slice(0, 6));
       const att = attachmentsOf(parsed);
       const out = [];
-      for (const x of att) out.push({ index: x.index, filename: x.filename, type: x.type, size_kb: Math.round(x.size / 1024), text_start: /pdf/.test(x.type) ? (await pdfText(x.bytes, 1500, 2)) || "(no text; probably a scan)" : undefined });
+      for (const x of att) out.push({ index: x.index, filename: x.filename, type: x.type, size_kb: Math.round(x.size / 1024), text_start: /pdf/.test(x.type) ? (x.bytes.length ? (await pdfText(x.bytes, 1500, 2)) || "(no text; probably a scan)" : "(large file; text not read here)") : undefined });
       return { from: parsed.from ? `${parsed.from.name || ""} <${parsed.from.address || ""}>`.trim() : "", subject: parsed.subject || "", date: parsed.date || "", attachments: out };
     },
   },
@@ -456,7 +485,7 @@ const TOOLS: Tool[] = [
       const name = String(a.name || "").trim(); if (!name) fail("Give the document a name.");
       let bytes: Uint8Array, type: string, src: Row = { via: "connector", addedBy: me.name };
       if (a.from_email) {
-        const { id, parsed } = await emailMessage(a.from_email.gmail_message_id);
+        const { id, parsed } = await emailMessage(a.from_email.gmail_message_id, (l) => { const c = chooseAtt(l, a.from_email.attachment); return c ? [c] : []; });
         const att = attachmentsOf(parsed); if (!att.length) fail("That email has no attachments.");
         const w = String(a.from_email.attachment || "").trim();
         const x = !w && att.length === 1 ? att[0] : att.find((t) => String(t.index) === w || t.filename.toLowerCase() === w.toLowerCase()) || att.find((t) => w && t.filename.toLowerCase().includes(w.toLowerCase()));
@@ -515,7 +544,8 @@ const TOOLS: Tool[] = [
     run: async (a, { me, today }) => {
       let files: { bytes: Uint8Array; type: string; name: string }[] = [];
       if (a.from_email) {
-        const { parsed } = await emailMessage(a.from_email.gmail_message_id);
+        const wImg = String(a.from_email.attachment || "").trim().toLowerCase();
+        const { parsed } = await emailMessage(a.from_email.gmail_message_id, (l) => l.filter((t) => /^image\//.test(t.type)).filter((t) => !wImg || wImg === "all" || String(t.index) === wImg || t.filename.toLowerCase() === wImg || t.filename.toLowerCase().includes(wImg)).slice(0, 30));
         const imgs = attachmentsOf(parsed).filter((x) => /^image\//.test(x.type));
         if (!imgs.length) fail("That email has no photos attached.");
         const w = String(a.from_email.attachment || "").trim().toLowerCase();
@@ -860,7 +890,7 @@ const TOOLS: Tool[] = [
       const slot = String(a.slot || "").trim().toLowerCase().replace(/[^a-z0-9_]/g, ""); if (!slot) fail("Say which Docs item (slot) it is.");
       let bytes: Uint8Array, type: string, fname: string;
       if (a.from_email) {
-        const { parsed } = await emailMessage(a.from_email.gmail_message_id);
+        const { parsed } = await emailMessage(a.from_email.gmail_message_id, (l) => { const c = chooseAtt(l, a.from_email.attachment); return c ? [c] : []; });
         const att = attachmentsOf(parsed); if (!att.length) fail("That email has no attachments.");
         const w = String(a.from_email.attachment || "").trim();
         const x = !w && att.length === 1 ? att[0] : att.find((t) => String(t.index) === w || t.filename.toLowerCase() === w.toLowerCase()) || att.find((t) => w && t.filename.toLowerCase().includes(w.toLowerCase()));

@@ -11,7 +11,7 @@
 import postgres from "npm:postgres@3.4.5";
 import { ImapFlow } from "npm:imapflow@1.0.171";
 import PostalMime from "npm:postal-mime@2.4.4";
-import { extractText, getDocumentProxy } from "npm:unpdf@0.12.1";
+import { getDocumentProxy } from "npm:unpdf@0.12.1";
 import { admin, cors } from "../_shared/auth.ts";
 import * as SCH from "../_shared/schedule.js";
 
@@ -135,11 +135,21 @@ function summary(j: Row) {
 }
 
 /* ---------------- files ---------------- */
-async function pdfText(bytes: Uint8Array, maxChars = 12000) {
+// Reads only the first pages, stopping once it has enough text: large drawing sets and surveys
+// otherwise run past the server's time limit (the call then fails with "Service Unavailable").
+async function pdfText(bytes: Uint8Array, maxChars = 12000, maxPages = 20) {
   try {
+    if (bytes.length > 25 * 1024 * 1024) return "";
     const pdf = await getDocumentProxy(new Uint8Array(bytes));
-    const { text } = await extractText(pdf, { mergePages: true });
-    return String(text || "").replace(/[ \t]+/g, " ").replace(/\n{3,}/g, "\n\n").trim().slice(0, maxChars);
+    const out: string[] = []; let n = 0;
+    for (let i = 1; i <= Math.min(pdf.numPages, maxPages) && n < maxChars; i++) {
+      const page = await pdf.getPage(i);
+      const tc = await page.getTextContent();
+      const t = tc.items.map((it: any) => ("str" in it ? it.str : "") + (it.hasEOL ? "\n" : " ")).join("");
+      out.push(t); n += t.length;
+      page.cleanup?.();
+    }
+    return out.join("\n").replace(/[ \t]+/g, " ").replace(/\n{3,}/g, "\n\n").trim().slice(0, maxChars);
   } catch { return ""; }
 }
 function guessType(name: string, t?: string) {
@@ -428,7 +438,7 @@ const TOOLS: Tool[] = [
       const { parsed } = await emailMessage(a.gmail_message_id);
       const att = attachmentsOf(parsed);
       const out = [];
-      for (const x of att) out.push({ index: x.index, filename: x.filename, type: x.type, size_kb: Math.round(x.size / 1024), text_start: /pdf/.test(x.type) ? (await pdfText(x.bytes, 1500)) || "(no text; probably a scan)" : undefined });
+      for (const x of att) out.push({ index: x.index, filename: x.filename, type: x.type, size_kb: Math.round(x.size / 1024), text_start: /pdf/.test(x.type) ? (await pdfText(x.bytes, 1500, 2)) || "(no text; probably a scan)" : undefined });
       return { from: parsed.from ? `${parsed.from.name || ""} <${parsed.from.address || ""}>`.trim() : "", subject: parsed.subject || "", date: parsed.date || "", attachments: out };
     },
   },

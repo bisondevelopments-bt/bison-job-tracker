@@ -871,8 +871,7 @@ table td:nth-child(n+2),table th:nth-child(n+2){border-left:1px solid var(--line
 .ttable tr.insprow>td:first-child{background:var(--insp-soft)!important;box-shadow:inset 2px 2px 0 var(--insp-dark),inset 0 -2px 0 var(--insp-dark)}
 .ttable tr.insprow>td:nth-child(2){background:var(--insp-soft)!important;box-shadow:inset -2px 2px 0 var(--insp-dark),inset 0 -2px 0 var(--insp-dark)}
 @media (max-width:640px){.ttable tr.insprow>td:nth-child(-n+2){border:0!important;background:none!important;box-shadow:none!important}.ttable tr.insprow>td.tn{background:var(--insp-soft)!important;border:2px solid var(--insp-dark)!important;border-radius:6px;padding:3px 8px 3px 30px!important}.ttable tr.insprow .tn::before{display:none}}
-.insprow>td.tn{padding-left:8px!important}
-.inspcall{display:inline-flex;align-items:center;gap:7px;border:0;border-radius:8px;padding:7px 14px;font-size:14px;font-weight:700;cursor:pointer;background:var(--insp-dark);color:#fff;white-space:nowrap}
+.inspcall{display:inline-flex;align-items:center;gap:7px;border:0;border-radius:8px;padding:7px 14px;font-size:14px;font-weight:700;cursor:pointer;background:var(--red);color:#fff;white-space:nowrap}
 .inspcall:hover{filter:brightness(1.07)}
 .inspcall.st1{background:var(--yellow);color:#1D2733}
 .inspcall.st2{background:var(--blue);color:#fff}
@@ -3181,7 +3180,7 @@ function subRowHTML(j,t,s){
   const box=`<label class="cbox sm"><input type="checkbox" data-j="${j.id}" data-k="${s.key}" data-f="done" ${x.done?"checked":""} aria-label="${esc(s.name)}"></label>`;
   const res=isInsp?pf(j,s.key):done?`<span class="st done">Done</span>`:"";
   const name=isInsp?inspCallBtn(j,s):`<span class="subwrap">${box}<span>${esc(s.name)}${noteIcon(x)}</span></span>`;
-  return`<tr class="subtr ${done?"done":""} ${isInsp?"insprow":""}" data-open="${j.id}|${t.key}">
+  return`<tr class="subtr ${done?"done":""} ${isInsp?"inspsub":""}" data-open="${j.id}|${t.key}">
    <td></td>
    <td class="tn">${name}</td>
    <td>${isInsp&&inspStage(x)===2?`<div class="schcell">${dateLine(x,"schedDate","For",x.pf==="pass")}</div>`:""}</td><td>${estDate(j,s,"start",!done&&!!x.start&&x.start<TODAY&&!x.end)}</td><td>${estDate(j,s,"end",!done&&!!x.end&&x.end<TODAY)}</td>

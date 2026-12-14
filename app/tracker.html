@@ -873,7 +873,7 @@ table td:nth-child(n+2),table th:nth-child(n+2){border-left:1px solid var(--line
 @media (max-width:640px){.ttable tr.insprow>td:nth-child(-n+2){border:0!important;background:none!important;box-shadow:none!important}.ttable tr.insprow>td.tn{background:var(--insp-soft)!important;border:2px solid var(--insp-dark)!important;border-radius:6px;padding:3px 8px 3px 30px!important}.ttable tr.insprow .tn::before{display:none}}
 .inspcall{display:inline-flex;align-items:center;gap:7px;border:0;border-radius:8px;padding:7px 14px;font-size:14px;font-weight:700;cursor:pointer;background:var(--red);color:#fff;white-space:nowrap}
 .inspcall:hover{filter:brightness(1.07)}
-.insp-dlg{max-width:560px}.insp-dlg label{display:block;margin:6px 0}.insp-dlg input,.insp-dlg select,.insp-dlg textarea{width:100%;box-sizing:border-box}
+.insp-dlg{max-width:560px}.insp-pick{display:grid;gap:6px}.insp-row{display:flex!important;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;cursor:pointer;margin:0!important}.insp-row input{width:20px!important;height:20px}.insp-dlg label{display:block;margin:6px 0}.insp-dlg input,.insp-dlg select,.insp-dlg textarea{width:100%;box-sizing:border-box}
 .inspcall.st1{background:var(--yellow);color:#1D2733}
 .inspcall.st2{background:var(--blue);color:#fff}
 .inspcall.passed{background:none;color:var(--green);padding:4px 2px;cursor:default}
@@ -1924,34 +1924,59 @@ function inspContacts(j,role){
   const rank=c=>(c.role===role?0:/inspector/i.test(c.role||"")?1:/codes|permit/i.test(c.role||"")?2:9);
   return all.filter(c=>rank(c)<9).sort((a,b)=>rank(a)-rank(b)||(!!b.email-!!a.email));
 }
+// Step 1: tick every inspection you're requesting (the one tapped starts ticked). Step 2: one email per inspector.
+function inspOpen(j){return allItems(j).filter(t=>!isNA(j,t)).flatMap(t=>t.subs.filter(x=>x.f.includes("pf")&&!isNA(j,x)).map(x=>({t,x,st:S(j,x.key)})))
+  .filter(o=>o.st.pf!=="pass"&&inspStage(o.st)===0)}
+const inspLabel=o=>/^call in inspection$|^request inspection$/i.test(o.x.name)?o.t.name:o.t.name+": "+o.x.name;
+function inspDlgEl(){let d=document.getElementById("inspDlg");if(!d){d=document.createElement("dialog");d.id="inspDlg";document.body.appendChild(d)}return d}
 function inspReqDlg(j,key){
-  const par=allItems(j).find(t=>t.subs.some(x=>x.key===key)),sub=par&&par.subs.find(x=>x.key===key);if(!sub)return;
-  const what=par.name,role=inspKind(what+" "+sub.name),list=inspContacts(j,role),pick=list.find(c=>c.email)||list[0]||{};
+  const list=inspOpen(j);if(!list.length)return;
+  const d=inspDlgEl();
+  d.innerHTML=`<form class="dlg insp-dlg" method="dialog">
+    <h2 style="margin:0 0 2px">Request Inspection</h2><p class="dim" style="margin:0 0 10px">${esc(j.name)} · which inspections are you requesting?</p>
+    <div class="insp-pick">${list.map((o,i)=>`<label class="insp-row"><input type="checkbox" value="${i}" ${o.x.key===key?"checked":""}> <span>${esc(inspLabel(o))}</span></label>`).join("")}</div>
+    <div class="dlg-acts" style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px">
+      <button type="button" class="btn" data-k="cancel">Cancel</button><button type="button" class="btn primary" data-k="next">Next</button></div></form>`;
+  d.querySelector('[data-k="cancel"]').onclick=()=>d.close();
+  d.querySelector('[data-k="next"]').onclick=()=>{
+    const picked=[...d.querySelectorAll(".insp-pick input:checked")].map(x=>list[+x.value]);
+    if(!picked.length){toast("Tick at least one inspection");return}
+    // group by the inspector each one goes to (building, plumbing, electrical...); each group gets its own email
+    const groups=[];picked.forEach(o=>{const role=inspKind(o.t.name+" "+o.x.name),cs=inspContacts(j,role),c=cs.find(x=>x.email)||cs[0]||{};
+      const id=c.email||c.name||role;let g=groups.find(x=>x.id===id);if(!g)groups.push(g={id,role,contact:c,contacts:cs,items:[]});g.items.push(o)});
+    inspEmailStep(j,groups,0);
+  };
+  if(!d.open)d.showModal();
+}
+function inspEmailStep(j,groups,gi){
+  const g=groups[gi],d=inspDlgEl(),pick=g.contact,list=g.contacts,names=g.items.map(inspLabel);
   const a=optVal(j,"area")||{},addr=[a.street||j.name,[a.city,[a.state||"TN",a.zip].filter(Boolean).join(" ")].filter(Boolean).join(", ")].filter(Boolean).join(", ");
-  const subj=`Inspection request: ${what} at ${a.street||j.name}${j.permit?" (Permit #"+j.permit+")":""}`;
-  const body=`Hello${pick.person?" "+pick.person.split(" ")[0]:""},\n\nBison Developments would like to request an inspection:\n\nInspection: ${what}\nAddress: ${addr}${a.county?" ("+normCounty(a.county)+" County)":""}\nPermit #: ${j.permit||"(not on file)"}\nRequested date: the next available date\n\nPlease reply to ${BISON_EMAIL} to confirm the date and time.\n\nThank you,\n${me||""}\nBison Developments\n${BISON_EMAIL}`;
-  let d=document.getElementById("inspDlg");if(!d){d=document.createElement("dialog");d.id="inspDlg";document.body.appendChild(d)}
-  const opts=list.filter(c=>c.email).map(c=>`<option value="${esc(c.email)}">${esc(c.name||c.person||c.email)} · ${esc(c.role||"")} (${esc(c.area)})</option>`).join("");
+  const many=names.length>1;
+  const subj=`Inspection request${many?"s":""}: ${names.join(", ")} at ${a.street||j.name}${j.permit?" (Permit #"+j.permit+")":""}`;
+  const body=`Hello${pick.person?" "+pick.person.split(" ")[0]:""},\n\nBison Developments would like to request ${many?"these inspections":"an inspection"}:\n\n${many?names.map(n=>"- "+n).join("\n"):"Inspection: "+names[0]}\n\nAddress: ${addr}${a.county?" ("+normCounty(a.county)+" County)":""}\nPermit #: ${j.permit||"(not on file)"}\nRequested date: the next available date${many?" (all on the same visit if possible)":""}\n\nPlease reply to ${BISON_EMAIL} to confirm the date and time.\n\nThank you,\n${me||""}\nBison Developments\n${BISON_EMAIL}`;
+  const opts=list.filter(c=>c.email).map(c=>`<option value="${esc(c.email)}" ${c.email===pick.email?"selected":""}>${esc(c.name||c.person||c.email)} · ${esc(c.role||"")} (${esc(c.area)})</option>`).join("");
   const phones=list.filter(c=>c.phone).slice(0,3).map(c=>`<a class="linkbtn plain" href="tel:${esc(String(c.phone).replace(/[^\d+]/g,""))}">Call ${esc(c.name||c.person||"")}: ${esc(c.phone)}</a>`).join("<br>");
   d.innerHTML=`<form class="dlg insp-dlg" method="dialog">
-    <h2 style="margin:0 0 2px">Request Inspection</h2><p class="dim" style="margin:0 0 10px">${esc(j.name)} · ${esc(what)}</p>
-    ${opts?`<label>Inspector<select data-k="pick">${opts}<option value="">Someone else (type below)</option></select></label>`:`<p class="dim" style="margin:0 0 6px">No ${esc(role.toLowerCase())} email on file for this home's county. Type it below, or add it under Contacts → by area.</p>`}
+    <h2 style="margin:0 0 2px">Request Inspection${groups.length>1?` <span class="dim" style="font-size:15px;font-weight:500">· email ${gi+1} of ${groups.length}</span>`:""}</h2><p class="dim" style="margin:0 0 10px">${esc(j.name)} · ${esc(names.join(", "))}</p>
+    ${opts?`<label>Inspector<select data-k="pick">${opts}<option value="">Someone else (type below)</option></select></label>`:`<p class="dim" style="margin:0 0 6px">No ${esc(g.role.toLowerCase())} email on file for this home's county. Type it below, or add it under Contacts → by area.</p>`}
     <label>To<input data-k="to" type="email" value="${esc(pick.email||"")}" placeholder="inspector@county.gov"></label>
     <label>Subject<input data-k="subject" value="${esc(subj)}"></label>
-    <label>Email<textarea data-k="body" rows="11">${esc(body)}</textarea></label>
+    <label>Email<textarea data-k="body" rows="12">${esc(body)}</textarea></label>
     ${phones?`<p style="margin:6px 0 0;font-size:14px">${phones}</p>`:""}
-    <small class="dim">Sends from ${BISON_EMAIL}. Sending (or "I called it in") marks the inspection Requested.</small>
+    <small class="dim">Sends from ${BISON_EMAIL}. Sending (or "I called it in") marks ${many?"these inspections":"the inspection"} Requested.</small>
     <div class="dlg-acts" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;justify-content:flex-end">
-      <button type="button" class="btn" data-k="cancel">Cancel</button>
+      <button type="button" class="btn" data-k="cancel">${gi?"Stop here":"Cancel"}</button>
       <button type="button" class="btn" data-k="called">I called it in</button>
       <button type="button" class="btn primary" data-k="send">Send email</button></div>
     <small class="ai-status" data-k="status" aria-live="polite"></small></form>`;
   const q=k=>d.querySelector(`[data-k="${k}"]`),stat=t=>{q("status").textContent=t};
   if(q("pick"))q("pick").onchange=()=>{q("to").value=q("pick").value;if(!q("pick").value)q("to").focus()};
-  const markReq=how=>{const e={what:"Inspection requested",txt:how,by:me||"",on:TODAY};
-    return store.patch(j.id,{state:{[key]:{isched:"req",ireqOn:TODAY,lastNote:e,log:{["n-"+uid()]:{...e,at:Date.now()}}}}})};
+  const markReq=how=>{const e={what:"Inspection requested",txt:how,by:me||"",on:TODAY},st={};
+    g.items.forEach(o=>{st[o.x.key]={isched:"req",ireqOn:TODAY,lastNote:e,log:{["n-"+uid()]:{...e,at:Date.now()}}}});
+    return store.patch(j.id,{state:st})};
+  const next=msg=>{toast(msg);if(gi+1<groups.length)inspEmailStep(j,groups,gi+1);else d.close()};
   q("cancel").onclick=()=>d.close();
-  q("called").onclick=()=>{markReq("Called in").then(()=>{d.close();toast("Marked requested")}).catch(report)};
+  q("called").onclick=()=>{markReq("Called in").then(()=>next("Marked requested")).catch(report)};
   q("send").onclick=async()=>{
     const to=q("to").value.split(/[,;\s]+/).map(x=>x.trim()).filter(Boolean);
     if(!to.length||!to.every(x=>/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x))){toast("Add the inspector's email in To");q("to").focus();return}
@@ -1961,10 +1986,9 @@ function inspReqDlg(j,key){
       const sb=window.jtSupabase;if(!sb)throw new Error("Email isn't available here. Use I called it in, or send it from your own email.");
       const {error}=await sb.functions.invoke("jt-mail",{body:{to,subject:q("subject").value.trim(),body:q("body").value,includeSignature:false}});
       if(error){let m=error.message;try{m=(await error.context.json()).message||m}catch(_){}throw new Error(m)}
-      await markReq("Emailed "+to.join(", "));d.close();toast("Inspection request sent")
+      await markReq("Emailed "+to.join(", "));next("Inspection request sent")
     }catch(e){btn.disabled=false;btn.textContent="Send email";stat("Couldn't send: "+((e&&e.message)||e))}
   };
-  d.showModal();
 }
 // latest note on a task, shown under its name
 // projected dates shown under the Material / Schedule / inspection buttons

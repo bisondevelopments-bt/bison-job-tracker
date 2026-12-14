@@ -873,7 +873,7 @@ table td:nth-child(n+2),table th:nth-child(n+2){border-left:1px solid var(--line
 @media (max-width:640px){.ttable tr.insprow>td:nth-child(-n+2){border:0!important;background:none!important;box-shadow:none!important}.ttable tr.insprow>td.tn{background:var(--insp-soft)!important;border:2px solid var(--insp-dark)!important;border-radius:6px;padding:3px 8px 3px 30px!important}.ttable tr.insprow .tn::before{display:none}}
 .inspcall{display:inline-flex;align-items:center;gap:7px;border:0;border-radius:8px;padding:7px 14px;font-size:14px;font-weight:700;cursor:pointer;background:var(--red);color:#fff;white-space:nowrap}
 .inspcall:hover{filter:brightness(1.07)}
-.insp-dlg{max-width:560px}.insp-pick{display:grid;gap:6px}.insp-row{display:flex!important;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;cursor:pointer;margin:0!important}.insp-row input{width:20px!important;height:20px}.insp-dlg label{display:block;margin:6px 0}.insp-dlg input,.insp-dlg select,.insp-dlg textarea{width:100%;box-sizing:border-box}
+.insp-dlg{max-width:560px}.insp-pick{display:grid;gap:6px}.insp-row{display:flex!important;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;cursor:pointer;margin:0!important}.insp-row input{width:20px!important;height:20px}.insp-row.off{cursor:default}.insp-row.off>span:not(.ipill),.insp-row.off>input{opacity:.55}.ipill{font-size:12px;font-weight:700;padding:3px 9px;border-radius:999px;white-space:nowrap}.ipill.pass{background:var(--green-soft);color:var(--green)}.ipill.req{background:var(--yellow-soft);color:var(--yellow)}.ipill.sched{background:var(--blue-soft,rgba(80,140,230,.15));color:var(--blue)}.ipill.fail{background:var(--red-soft,rgba(224,104,92,.15));color:var(--red)}.insp-dlg label{display:block;margin:6px 0}.insp-dlg input,.insp-dlg select,.insp-dlg textarea{width:100%;box-sizing:border-box}
 .inspcall.st1{background:var(--yellow);color:#1D2733}
 .inspcall.st2{background:var(--blue);color:#fff}
 .inspcall.passed{background:none;color:var(--green);padding:4px 2px;cursor:default}
@@ -1925,17 +1925,20 @@ function inspContacts(j,role){
   return all.filter(c=>rank(c)<9).sort((a,b)=>rank(a)-rank(b)||(!!b.email-!!a.email));
 }
 // Step 1: tick every inspection you're requesting (the one tapped starts ticked). Step 2: one email per inspector.
-function inspOpen(j){return allItems(j).filter(t=>!isNA(j,t)).flatMap(t=>t.subs.filter(x=>x.f.includes("pf")&&!isNA(j,x)).map(x=>({t,x,st:S(j,x.key)})))
-  .filter(o=>o.st.pf!=="pass"&&inspStage(o.st)===0)}
+function inspAll(j){return allItems(j).filter(t=>!isNA(j,t)).flatMap(t=>t.subs.filter(x=>x.f.includes("pf")&&!isNA(j,x)).map(x=>({t,x,st:S(j,x.key)})))}
+function inspOpen(j){return inspAll(j).filter(o=>o.st.pf!=="pass"&&inspStage(o.st)===0)}
 const inspLabel=o=>/^call in inspection$|^request inspection$/i.test(o.x.name)?o.t.name:o.t.name+": "+o.x.name;
 const list2=a=>a.length<2?a.join(""):a.slice(0,-1).join(", ")+(a.length>2?",":"")+" and "+a[a.length-1];
 function inspDlgEl(){let d=document.getElementById("inspDlg");if(!d){d=document.createElement("dialog");d.id="inspDlg";document.body.appendChild(d)}return d}
 function inspReqDlg(j,key){
-  const list=inspOpen(j);if(!list.length)return;
+  const list=inspAll(j);if(!list.length)return;
   const d=inspDlgEl();
+  // every inspection on the home: passed, requested and scheduled ones show a pill and can't be ticked
+  const pill=o=>o.st.pf==="pass"?`<span class="ipill pass">Passed</span>`:inspStage(o.st)===2?`<span class="ipill sched">Scheduled${o.st.schedDate?" "+fmt(o.st.schedDate):""}</span>`:inspStage(o.st)===1?`<span class="ipill req">Requested</span>`:o.st.pf==="fail"?`<span class="ipill fail">Failed</span>`:"";
+  const can=o=>o.st.pf!=="pass"&&inspStage(o.st)===0;
   d.innerHTML=`<form class="dlg insp-dlg" method="dialog">
     <h2 style="margin:0 0 2px">Request Inspection</h2><p class="dim" style="margin:0 0 10px">${esc(j.name)} · which inspections are you requesting?</p>
-    <div class="insp-pick">${list.map((o,i)=>`<label class="insp-row"><input type="checkbox" value="${i}" ${o.x.key===key?"checked":""}> <span>${esc(inspLabel(o))}</span></label>`).join("")}</div>
+    <div class="insp-pick">${list.map((o,i)=>`<label class="insp-row ${can(o)?"":"off"}"><input type="checkbox" value="${i}" ${can(o)?(o.x.key===key?"checked":""):"disabled"}> <span style="flex:1">${esc(inspLabel(o))}</span>${pill(o)}</label>`).join("")}</div>
     <div class="dlg-acts" style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px">
       <button type="button" class="btn" data-k="cancel">Cancel</button><button type="button" class="btn primary" data-k="next">Next</button></div></form>`;
   d.querySelector('[data-k="cancel"]').onclick=()=>d.close();

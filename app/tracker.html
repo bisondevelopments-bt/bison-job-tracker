@@ -1928,6 +1928,7 @@ function inspContacts(j,role){
 function inspOpen(j){return allItems(j).filter(t=>!isNA(j,t)).flatMap(t=>t.subs.filter(x=>x.f.includes("pf")&&!isNA(j,x)).map(x=>({t,x,st:S(j,x.key)})))
   .filter(o=>o.st.pf!=="pass"&&inspStage(o.st)===0)}
 const inspLabel=o=>/^call in inspection$|^request inspection$/i.test(o.x.name)?o.t.name:o.t.name+": "+o.x.name;
+const list2=a=>a.length<2?a.join(""):a.slice(0,-1).join(", ")+(a.length>2?",":"")+" and "+a[a.length-1];
 function inspDlgEl(){let d=document.getElementById("inspDlg");if(!d){d=document.createElement("dialog");d.id="inspDlg";document.body.appendChild(d)}return d}
 function inspReqDlg(j,key){
   const list=inspOpen(j);if(!list.length)return;
@@ -1941,10 +1942,10 @@ function inspReqDlg(j,key){
   d.querySelector('[data-k="next"]').onclick=()=>{
     const picked=[...d.querySelectorAll(".insp-pick input:checked")].map(x=>list[+x.value]);
     if(!picked.length){toast("Tick at least one inspection");return}
-    // group by the inspector each one goes to (building, plumbing, electrical...); each group gets its own email
-    const groups=[];picked.forEach(o=>{const role=inspKind(o.t.name+" "+o.x.name),cs=inspContacts(j,role),c=cs.find(x=>x.email)||cs[0]||{};
-      const id=c.email||c.name||role;let g=groups.find(x=>x.id===id);if(!g)groups.push(g={id,role,contact:c,contacts:cs,items:[]});g.items.push(o)});
-    inspEmailStep(j,groups,0);
+    // one email for everything ticked; To gets the inspector(s) on file for those inspections
+    const seen=new Map();picked.forEach(o=>inspContacts(j,inspKind(o.t.name+" "+o.x.name)).forEach(c=>{const k=c.email||c.name;if(k&&!seen.has(k))seen.set(k,c)}));
+    const cs=[...seen.values()],primary=[...new Set(picked.map(o=>{const r=inspContacts(j,inspKind(o.t.name+" "+o.x.name));return(r.find(c=>c.email)||{}).email}).filter(Boolean))];
+    inspEmailStep(j,[{role:"inspector",contact:{...(cs.find(c=>c.email===primary[0])||cs[0]||{}),email:primary.join(", ")},contacts:cs,items:picked}],0);
   };
   if(!d.open)d.showModal();
 }
@@ -1953,7 +1954,7 @@ function inspEmailStep(j,groups,gi){
   const a=optVal(j,"area")||{},addr=[a.street||j.name,[a.city,[a.state||"TN",a.zip].filter(Boolean).join(" ")].filter(Boolean).join(", ")].filter(Boolean).join(", ");
   const many=names.length>1;
   const subj=`Inspection request${many?"s":""}: ${names.join(", ")} at ${a.street||j.name}${j.permit?" (Permit #"+j.permit+")":""}`;
-  const body=`Hello${pick.person?" "+pick.person.split(" ")[0]:""},\n\nBison Developments would like to request ${many?"these inspections":"an inspection"}:\n\n${many?names.map(n=>"- "+n).join("\n"):"Inspection: "+names[0]}\n\nAddress: ${addr}${a.county?" ("+normCounty(a.county)+" County)":""}\nPermit #: ${j.permit||"(not on file)"}\nRequested date: the next available date${many?" (all on the same visit if possible)":""}\n\nPlease reply to ${BISON_EMAIL} to confirm the date and time.\n\nThank you,\n${me||""}\nBison Developments\n${BISON_EMAIL}`;
+  const body=`Hello${pick.person?" "+pick.person.split(" ")[0]:""},\n\nWe are ready for the ${list2(names.map(n=>n.replace(/\b([A-Z])([a-z]+)/g,(m,x,y)=>x.toLowerCase()+y)))} inspection${many?"s":""} at the address below.\n\nAddress: ${addr}${a.county?" ("+normCounty(a.county)+" County)":""}\nPermit #: ${j.permit||"(not on file)"}\nRequested date: the next available date${many?" (all on the same visit if possible)":""}\n\nPlease reply to ${BISON_EMAIL} to confirm the date and time.\n\nThank you,\n${me||""}\nBison Developments\n${BISON_EMAIL}`;
   const opts=list.filter(c=>c.email).map(c=>`<option value="${esc(c.email)}" ${c.email===pick.email?"selected":""}>${esc(c.name||c.person||c.email)} · ${esc(c.role||"")} (${esc(c.area)})</option>`).join("");
   const phones=list.filter(c=>c.phone).slice(0,3).map(c=>`<a class="linkbtn plain" href="tel:${esc(String(c.phone).replace(/[^\d+]/g,""))}">Call ${esc(c.name||c.person||"")}: ${esc(c.phone)}</a>`).join("<br>");
   d.innerHTML=`<form class="dlg insp-dlg" method="dialog">

@@ -3186,12 +3186,12 @@ function subRowHTML(j,t,s){
    <td>${isInsp&&inspStage(x)===2?`<div class="schcell">${dateLine(x,"schedDate","For",x.pf==="pass")}</div>`:""}</td><td>${estDate(j,s,"start",!done&&!!x.start&&x.start<TODAY&&!x.end)}</td><td>${estDate(j,s,"end",!done&&!!x.end&&x.end<TODAY)}</td>
    <td>${res}</td></tr>`;
 }
-// An inspection sub-task is one button: tap to call it in (sends it to operations), tap again once it's scheduled, a third time to clear.
+// An inspection sub-task is one button: tap to request it (sends it to operations to call or email in), tap again once it's scheduled, a third time to clear.
 function inspCallBtn(j,s){
   const x=S(j,s.key);
   if(x.pf==="pass")return`<span class="inspcall passed" title="Passed"><span aria-hidden="true">✓</span>${esc(s.name.replace(/^call in /i,"").replace(/^./,c=>c.toUpperCase()))} passed${noteIcon(x)}</span>`;
-  const i=inspStage(x),lab=[esc(s.name),"Requested · waiting on ops","Inspection scheduled"][i];
-  return`<button type="button" class="inspcall st${i}" data-isched="${j.id}|${s.key}" title="${["Tap to call in this inspection (sends it to operations to schedule)","Tap when the inspection is scheduled","Tap to clear"][i]}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h4l2 5l-2.5 1.5a11 11 0 0 0 5 5l1.5-2.5l5 2v4a2 2 0 0 1-2 2a16 16 0 0 1-15-15a2 2 0 0 1 2-2"/></svg>${lab}</button>${noteIcon(x)}`;
+  const i=inspStage(x),lab=["Request Inspection","Requested · waiting on ops","Inspection scheduled"][i];
+  return`<button type="button" class="inspcall st${i}" data-isched="${j.id}|${s.key}" title="${["Tap to request this inspection (sends it to operations to call or email it in)","Tap when the inspection is scheduled","Tap to clear"][i]}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h11l3 3v15H5z"/><path d="M9 12l2 2l4-4"/></svg>${lab}</button>${noteIcon(x)}`;
 }
 function optsBanner(j){
   const u=OPTIONS.filter(o=>asked(j,o)&&!answered(j,o));

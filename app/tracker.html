@@ -871,6 +871,12 @@ table td:nth-child(n+2),table th:nth-child(n+2){border-left:1px solid var(--line
 .ttable tr.insprow>td:first-child{background:var(--insp-soft)!important;box-shadow:inset 2px 2px 0 var(--insp-dark),inset 0 -2px 0 var(--insp-dark)}
 .ttable tr.insprow>td:nth-child(2){background:var(--insp-soft)!important;box-shadow:inset -2px 2px 0 var(--insp-dark),inset 0 -2px 0 var(--insp-dark)}
 @media (max-width:640px){.ttable tr.insprow>td:nth-child(-n+2){border:0!important;background:none!important;box-shadow:none!important}.ttable tr.insprow>td.tn{background:var(--insp-soft)!important;border:2px solid var(--insp-dark)!important;border-radius:6px;padding:3px 8px 3px 30px!important}.ttable tr.insprow .tn::before{display:none}}
+.insprow>td.tn{padding-left:8px!important}
+.inspcall{display:inline-flex;align-items:center;gap:7px;border:0;border-radius:8px;padding:7px 14px;font-size:14px;font-weight:700;cursor:pointer;background:var(--insp-dark);color:#fff;white-space:nowrap}
+.inspcall:hover{filter:brightness(1.07)}
+.inspcall.st1{background:var(--yellow);color:#1D2733}
+.inspcall.st2{background:var(--blue);color:#fff}
+.inspcall.passed{background:none;color:var(--green);padding:4px 2px;cursor:default}
 .panel.inspanel{border:2px solid var(--insp)}
 .oqrow:has(.oqtag.insp){box-shadow:inset 3px 0 0 var(--insp)}
 
@@ -3172,15 +3178,21 @@ function addSub(){
 }
 function subRowHTML(j,t,s){
   const x=S(j,s.key),isInsp=s.f.includes("pf"),done=subDone(j,s);
-  const box=isInsp
-    ?`<span class="cbox sm"><input type="checkbox" disabled ${done?"checked":""} aria-label="${esc(s.name)} ${done?"passed":"not passed yet"}"></span>`
-    :`<label class="cbox sm"><input type="checkbox" data-j="${j.id}" data-k="${s.key}" data-f="done" ${x.done?"checked":""} aria-label="${esc(s.name)}"></label>`;
+  const box=`<label class="cbox sm"><input type="checkbox" data-j="${j.id}" data-k="${s.key}" data-f="done" ${x.done?"checked":""} aria-label="${esc(s.name)}"></label>`;
   const res=isInsp?pf(j,s.key):done?`<span class="st done">Done</span>`:"";
+  const name=isInsp?inspCallBtn(j,s):`<span class="subwrap">${box}<span>${esc(s.name)}${noteIcon(x)}</span></span>`;
   return`<tr class="subtr ${done?"done":""} ${isInsp?"insprow":""}" data-open="${j.id}|${t.key}">
    <td></td>
-   <td class="tn"><span class="subwrap">${box}<span>${esc(s.name)}${noteIcon(x)}</span></span></td>
-   <td>${isInsp?`<div class="schcell">${inspBtn(j,s)}${inspStage(x)===2?dateLine(x,"schedDate","For",x.pf==="pass"):""}</div>`:""}</td><td>${estDate(j,s,"start",!done&&!!x.start&&x.start<TODAY&&!x.end)}</td><td>${estDate(j,s,"end",!done&&!!x.end&&x.end<TODAY)}</td>
+   <td class="tn">${name}</td>
+   <td>${isInsp&&inspStage(x)===2?`<div class="schcell">${dateLine(x,"schedDate","For",x.pf==="pass")}</div>`:""}</td><td>${estDate(j,s,"start",!done&&!!x.start&&x.start<TODAY&&!x.end)}</td><td>${estDate(j,s,"end",!done&&!!x.end&&x.end<TODAY)}</td>
    <td>${res}</td></tr>`;
+}
+// An inspection sub-task is one button: tap to call it in (sends it to operations), tap again once it's scheduled, a third time to clear.
+function inspCallBtn(j,s){
+  const x=S(j,s.key);
+  if(x.pf==="pass")return`<span class="inspcall passed" title="Passed"><span aria-hidden="true">✓</span>${esc(s.name.replace(/^call in /i,"").replace(/^./,c=>c.toUpperCase()))} passed${noteIcon(x)}</span>`;
+  const i=inspStage(x),lab=[esc(s.name),"Requested · waiting on ops","Inspection scheduled"][i];
+  return`<button type="button" class="inspcall st${i}" data-isched="${j.id}|${s.key}" title="${["Tap to call in this inspection (sends it to operations to schedule)","Tap when the inspection is scheduled","Tap to clear"][i]}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h4l2 5l-2.5 1.5a11 11 0 0 0 5 5l1.5-2.5l5 2v4a2 2 0 0 1-2 2a16 16 0 0 1-15-15a2 2 0 0 1 2-2"/></svg>${lab}</button>${noteIcon(x)}`;
 }
 function optsBanner(j){
   const u=OPTIONS.filter(o=>asked(j,o)&&!answered(j,o));

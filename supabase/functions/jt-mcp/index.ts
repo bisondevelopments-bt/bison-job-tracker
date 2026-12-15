@@ -708,6 +708,44 @@ const TOOLS: Tool[] = [
     }),
   },
   {
+    name: "add_permit", title: "Record a permit on a home",
+    description: "Record a permit on a home: its number, a link to the permit file (e.g. Google Drive), and how far along it is. It shows in the home's Permits box and under Docs → Permits. Kinds: building, sewer (septic or sewer), electrical, plumbing, hvac, gas.",
+    inputSchema: { type: "object", required: ["home", "kind"], properties: {
+      home: str("The home's name, address or id."), kind: { type: "string", enum: ["building", "sewer", "electrical", "plumbing", "hvac", "gas"] },
+      number: str("The permit number as printed."), url: str("Optional link to the permit file (https://...)."),
+      name: str("Optional document name, e.g. 'Septic permit'."), stage: { type: "string", enum: ["applied", "pulled"], description: "applied = application only; pulled = permit issued. Never moves a permit backwards." },
+      date: str("Optional permit or application date, YYYY-MM-DD.") } },
+    run: async (a, { me, today }) => {
+      const kind = String(a.kind || ""); if (!["building", "sewer", "electrical", "plumbing", "hvac", "gas"].includes(kind)) fail("kind must be building, sewer, electrical, plumbing, hvac or gas.");
+      const url = String(a.url || "").trim(); if (url && !/^https:\/\//i.test(url)) fail("url must start with https://");
+      const num = String(a.number || "").trim(), want = a.stage === "pulled" ? 2 : a.stage === "applied" ? 1 : 0;
+      const on = /^\d{4}-\d{2}-\d{2}$/.test(String(a.date || "")) ? String(a.date) : today;
+      return await asPerson(me, async (tx) => {
+        const { jobs } = await loadAll(tx); const j = findHome(jobs, a.home);
+        const cur = (j.permits || {})[kind] || {}, curSt = cur.stage !== undefined ? +cur.stage : 0;
+        const p: Row = {};
+        if (num) p.no = num;
+        if (want > curSt) { p.stage = want; p.on = { ...(cur.on || {}), [want]: on }; }
+        const patch: Row = { permits: { [kind]: p } };
+        if (kind === "building" && num && !j.permit) patch.permit = num;
+        let docAdded = "";
+        if (url) {
+          const [ex] = await tx`select doc_key from public.documents where job_id = ${j.id} and source->>'url' = ${url} limit 1`;
+          const had = ex ? [ex.doc_key] : null;
+          const did = had ? had[0] : "d-" + rid();
+          if (!had) { docAdded = String(a.name || "").trim() || (kind === "sewer" ? (j.opts?.sewer === "sewer" ? "Sewer" : "Septic") : kind[0].toUpperCase() + kind.slice(1)) + " permit";
+            const row = { id: `${j.id}/${did}`, doc_key: did, job_id: j.id, asset_id: "", name: docAdded, category: "Permits", added: today, sort_order: Date.now(),
+              sensitivity: "general", source: tx.json({ url, permit: kind, via: "connector", addedBy: me.name, ...(num ? { summary: `Permit #${num}` } : {}) }), app: "job-tracker" };
+            try { await tx`insert into public.documents ${tx(row as any)}`; }
+            catch (e) { if (/row-level security|permission/i.test(String((e as Error).message))) fail("Your access doesn't allow adding documents."); throw e; } }
+          p.doc = did;
+        }
+        await tx`select public.jt_patch_details(${j.id}, ${tx.json(patch)})`;
+        return { home: j.name, permit: kind, number: num || cur.no || undefined, stage: ["Not applied", "Applied", "Pulled"][Math.max(want, curSt)] || "unchanged", document: docAdded || (url ? "already linked" : undefined) };
+      });
+    },
+  },
+  {
     name: "add_sub", title: "Connect a sub to a home",
     description: "Put a sub or supplier on a home's Subs tab for one trade (e.g. Framing, Septic / Sewer). The company is looked up in Contacts; if it isn't there, it's added to Contacts too. Says so if they're already on the home for that trade.",
     inputSchema: { type: "object", required: ["home", "company", "trade"], properties: {

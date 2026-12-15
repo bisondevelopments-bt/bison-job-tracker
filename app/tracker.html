@@ -2676,7 +2676,7 @@ function permitsHTML(j){
   const P=j.permits||{},sw=optVal(j,"sewer");
   return`<section class="panel"><h3>Permits</h3><ul class="ostlist plist2">${PERMITS.filter(([id])=>id!=="gas"||!allItems(j).some(t=>/gas-rough-in$/.test(t.key)&&isNA(j,t))).map(([id,l])=>{
     const p=P[id]||{},st=permitStage(j,id),name=id==="sewer"&&sw?(sw==="septic"?"Septic":"Sewer"):l,doc=p.doc&&(j.docs||{})[p.doc];
-    const extra=[id==="building"&&j.permit?"#"+esc(j.permit):"",doc?`<a class="plink" href="${esc(docHref(doc))}" target="_blank" rel="noopener">View permit</a>`:assetsApi?`<button type="button" class="linkbtn plain plink" data-paddcopy="${id}">Add copy</button>`:""].filter(Boolean).join(" · ");
+    const pno=p.no||(id==="building"?j.permit:""),extra=[pno?"#"+esc(pno):"",doc?`<a class="plink" href="${esc(docHref(doc))}" target="_blank" rel="noopener">View permit</a>`:assetsApi?`<button type="button" class="linkbtn plain plink" data-paddcopy="${id}">Add copy</button>`:""].filter(Boolean).join(" · ");
     const steps=stepsFor(id,j),last=steps.length-1,dd=permitDate(p,st,last),label=steps[st]+(st&&dd?" · "+fmt(dd):"");
     const cls=st===0?"s0":st===last?"s4":st===1?"s1":"s2";
     return`<li class="${st===last?"pdone":""}"><span class="pnm"><b>${esc(name)}</b>${extra?` <small class="dim">${extra}</small>`:""}</span>

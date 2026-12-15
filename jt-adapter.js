@@ -162,6 +162,8 @@
       if (e.target.closest && e.target.closest("[data-btreceipt]")) { e.stopImmediatePropagation(); openReceipt(); return; }
       const inv = e.target.closest && e.target.closest("[data-btinv]");
       if (inv) { e.stopImmediatePropagation(); const pm = viewAsPM(); if (pm) location.href = BT_INVOICES + (hub.role !== "project_manager" ? "&as=" + encodeURIComponent(pm.id) : ""); else if (adminAll()) location.href = BT_INVOICES.replace("?view=pm", "?view=queue"); return; }
+      const co = e.target.closest && e.target.closest("[data-btco]");
+      if (co) { e.stopImmediatePropagation(); const pm = viewAsPM(); location.href = BT_COS + (pm && hub.role !== "project_manager" ? "&as=" + encodeURIComponent(pm.id) : ""); return; }
       const g = e.target.closest && e.target.closest("[data-menugo]");
       if (!g) return;
       if (g.dataset.menugo === "people") { e.stopImmediatePropagation(); location.href = "people.html"; }
@@ -177,6 +179,7 @@
   }
 
   const BT_INVOICES = "https://bisondevelopments-bt.github.io/Construction-invoice-processor/?view=pm";
+  const BT_COS = "https://bisondevelopments-bt.github.io/Construction-invoice-processor/?view=co";
   // "Approve invoices" is for project managers. An admin sees it too when the "who you are" picker (bottom left)
   // is set to a project manager, and it opens BuildTrack showing what that PM sees.
   function viewAsPM() {
@@ -190,7 +193,7 @@
     for (const p of T.people.values()) if (p.name === n) return p;
     return null;
   }
-  let invFor = null, invCount = 0;
+  let invFor = null, invCount = 0, coCount = 0;
   // The app's sidebar asks for this link each time it draws (under Contacts).
   // Admins see it in every view except a field supervisor's: picked as a PM it shows that PM's invoices,
   // otherwise ("Everyone", Operations) it opens the full Invoice Processor queue.
@@ -206,9 +209,10 @@
     const all = !pm && adminAll();
     if (!pm && !all) { invFor = null; return ""; }
     const key = pm ? pm.id : "all";
-    if (invFor !== key) { invFor = key; invCount = 0; invoiceCount(pm); }
+    if (invFor !== key) { invFor = key; invCount = 0; coCount = 0; invoiceCount(pm); changeOrderCount(pm); }
     const who = pm && hub.role !== "project_manager" ? ` title="See what ${pm.name.replace(/"/g, "")} sees"` : all ? ` title="All invoices waiting in BuildTrack"` : "";
-    return `<button type="button" data-btinv="1"${who}>Approve invoices<span class="count">${invCount || ""}</span></button>`;
+    return `<button type="button" data-btinv="1"${who}>Approve invoices<span class="count">${invCount || ""}</span></button>`
+      + `<button type="button" data-btco="1" title="${pm ? "Change orders waiting on the PM's signature" : "Change orders waiting on a signature"}">Change orders<span class="count">${coCount || ""}</span></button>`;
   };
   // "Send a receipt": PMs and field people open their own receipt link (debit-card receipts → BuildTrack's queue).
   // An admin with the picker set to one of them opens that person's link, to see what they see.
@@ -237,6 +241,16 @@
       if (!data) throw new Error(`${p.name} doesn't have a receipt link turned on. Operations can turn it on in BuildTrack → Receipt links.`);
       if (w) w.location.href = BT_RECEIPT + data; else location.href = BT_RECEIPT + data;
     } catch (e) { if (w) w.close(); alert(e.message || String(e)); }
+  }
+  // Change orders: for a PM, the ones waiting on his signature; for Operations, every one still waiting on someone.
+  async function changeOrderCount(pm) {
+    try {
+      const key = pm ? pm.id : "all";
+      let q = sb.from("bt_co_docs").select("id", { count: "exact", head: true });
+      q = pm ? q.eq("status", "pm").eq("pm_id", pm.id) : q.in("status", ["pm", "customer"]);
+      const { count } = await q;
+      if (invFor === key && (count || 0) !== coCount) { coCount = count || 0; try { if (typeof renderSide === "function") renderSide(); } catch (_) {} }
+    } catch (_) {}
   }
   async function invoiceCount(pm) {
     try {

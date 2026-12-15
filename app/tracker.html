@@ -379,6 +379,14 @@ dialog{max-height:92vh;overflow:auto}
 .ostat.ordered{color:var(--blue)}
 .ostat.ordered.late{color:var(--red)}
 .ostat.onsite{color:var(--green)}
+/* order statuses as pills, like the inspection and permit statuses */
+.ostat{padding:3px 10px;border-radius:999px;font-size:12px;font-weight:700}
+.ostat.none{background:var(--panel2);color:var(--muted)}
+.ostat.req{background:var(--yellow-soft);color:#8A6400}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .ostat.req{color:var(--yellow)}}:root[data-theme="dark"] .ostat.req{color:var(--yellow)}
+.ostat.ordered{background:var(--blue-soft);color:var(--blue)}
+.ostat.ordered.late{background:var(--red-soft);color:var(--red)}
+.ostat.onsite{background:var(--green-soft);color:var(--green)}
 /* permits box */
 .plink{font-size:12px;font-weight:600;color:var(--blue);margin:0;padding:0}
 /* needs you today */

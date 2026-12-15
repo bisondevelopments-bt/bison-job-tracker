@@ -888,6 +888,9 @@ table td:nth-child(n+2),table th:nth-child(n+2){border-left:1px solid var(--line
 .ttable tr.insprow>td:first-child{background:var(--insp-soft)!important;box-shadow:inset 2px 2px 0 var(--insp-dark),inset 0 -2px 0 var(--insp-dark)}
 .ttable tr.insprow>td:nth-child(2){background:var(--insp-soft)!important;box-shadow:inset -2px 2px 0 var(--insp-dark),inset 0 -2px 0 var(--insp-dark)}
 @media (max-width:640px){.ttable tr.insprow>td:nth-child(-n+2){border:0!important;background:none!important;box-shadow:none!important}.ttable tr.insprow>td.tn{background:var(--insp-soft)!important;border:2px solid var(--insp-dark)!important;border-radius:6px;padding:3px 8px 3px 30px!important}.ttable tr.insprow .tn::before{display:none}}
+.ccprim{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:999px;background:var(--green-soft,#E3F5E9);color:#1E7A3C;font-weight:700;font-size:11px}
+.ccprimbtn{border:1px solid var(--line);background:none;border-radius:999px;padding:4px 12px;font-size:13px;font-weight:600;cursor:pointer;color:inherit}
+.ccprimbtn.on{background:var(--green,#34C759);border-color:transparent;color:#fff}
 .inspcall{display:inline-flex;align-items:center;gap:7px;border:0;border-radius:8px;padding:7px 14px;font-size:14px;font-weight:700;cursor:pointer;background:var(--red);color:#fff;white-space:nowrap}
 .inspcall:hover{filter:brightness(1.07)}
 .insp-dlg{max-width:560px}.insp-pick{display:grid;gap:6px}.insp-row{display:flex!important;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;cursor:pointer;margin:0!important}.insp-row input{width:20px!important;height:20px}.insp-row.off{cursor:default}.insp-row.off>span:not(.ipill),.insp-row.off>input{opacity:.55}.ipill{font-size:12px;font-weight:700;padding:3px 9px;border-radius:999px;white-space:nowrap}.ipill.pass{background:var(--green-soft);color:var(--green)}.ipill.req{background:var(--yellow-soft);color:var(--yellow)}.ipill.sched{background:var(--blue-soft,rgba(80,140,230,.15));color:var(--blue)}.ipill.fail{background:var(--red-soft,rgba(224,104,92,.15));color:var(--red)}.insp-dlg label{display:block;margin:6px 0}.insp-dlg input,.insp-dlg select,.insp-dlg textarea{width:100%;box-sizing:border-box}
@@ -2090,8 +2093,10 @@ function contactRowsHTML(areaId,list){
 const CTYPES=["Sub","Inspector","Supplier","Utility","Office","Other"];
 function areaType(role){const r=(role||"").toLowerCase();return /inspect/.test(r)?"Inspector":/utilit|water|sewer|electric util|gas util/.test(r)?"Utility":"Office"}
 // the people at a company; older contacts kept one name/phone/email on the company itself
-function peopleOf(c){const l=Object.entries(c.people||{}).filter(([,v])=>v).map(([id,v])=>({id,...v})).sort((a,b)=>(a.order||0)-(b.order||0));
-  if(!l.length&&c.name)l.push({id:"legacy",name:c.name,role:"",phone:c.phone||"",email:c.email||"",legacy:true});return l}
+function peopleOf(c){const l=Object.entries(c.people||{}).filter(([,v])=>v).map(([id,v])=>({id,...v})).sort((a,b)=>(b.primary?1:0)-(a.primary?1:0)||(a.order||0)-(b.order||0));
+  if(!l.length&&c.name)l.push({id:"legacy",name:c.name,role:"",phone:c.phone||"",email:c.email||"",legacy:true});
+  if(l.length&&!l.some(x=>x.primary))l[0]={...l[0],primary:true};return l}
+const primaryOf=c=>peopleOf(c).find(x=>x.primary)||null;
 function roleChips(r){const l=String(r||"").split(/[,;/]+/).map(x=>x.trim()).filter(Boolean);return l.length?`<span class="rchips">${l.map(x=>`<i>${esc(x)}</i>`).join("")}</span>`:""}
 function allContacts(){
   const out=[];
@@ -3156,7 +3161,7 @@ function ccardHTML(){
   let g="";
   if(m.phone||m.email)g+=`<div class="ccgrp">${m.phone?row(ppl.length?"office":"phone",fmtPhone(m.phone),"tel:"+telOf(m.phone)):""}${m.email?row("email",m.email,"mailto:"+m.email):""}</div>`;
   for(const x of ppl){if(!x.name&&!x.phone&&!x.email)continue;
-    g+=`<div class="ccgrp">${x.name?`<div class="ccperson"><b>${esc(x.name)}</b>${x.role?`<small>${esc(x.role)}</small>`:""}${ccSub&&x.id===m.pid?`<small class="ccmain">On this home</small>`:""}</div>`:""}${x.phone?row("mobile",fmtPhone(x.phone),"tel:"+telOf(x.phone)):""}${x.email?row("email",x.email,"mailto:"+x.email):""}</div>`}
+    g+=`<div class="ccgrp">${x.name?`<div class="ccperson"><b>${esc(x.name)}</b>${x.role?`<small>${esc(x.role)}</small>`:""}${x.primary&&ppl.length>1?`<small class="ccprim">Primary contact</small>`:""}${ccSub&&x.id===m.pid?`<small class="ccmain">On this home</small>`:""}</div>`:""}${x.phone?row("mobile",fmtPhone(x.phone),"tel:"+telOf(x.phone)):""}${x.email?row("email",x.email,"mailto:"+x.email):""}</div>`}
   const facts=[...m.facts,...(m.types?[["type",m.types]]:[]),...(m.role&&m.role!==m.line?[["trades",m.role]]:[]),...(m.area?[["area",m.area]]:[])];
   if(facts.length)g+=`<div class="ccgrp">${facts.map(([a,b])=>row(a,b)).join("")}</div>`;
   if(m.notes)g+=`<div class="ccgrp">${row("notes",m.notes)}</div>`;
@@ -3189,7 +3194,7 @@ document.addEventListener("keydown",e=>{if(e.key==="Escape"){const a=document.qu
 function ccStartEdit(id){
   const c=contacts.find(x=>x.id===id);if(!c)return;const leg=peopleOf(c).some(x=>x.legacy);
   ccDraft={id,company:c.company||"",types:Array.isArray(c.types)&&c.types.length?[...c.types]:[c.type||"Sub"],role:c.role||"",phone:leg?"":c.phone||"",email:leg?"":c.email||"",area:c.area||"",notes:c.notes||"",
-    people:peopleOf(c).map(x=>({pid:x.legacy?"":x.id,name:x.name||"",role:x.role||"",phone:x.phone||"",email:x.email||""})),showPhone:!!(!leg&&c.phone),showEmail:!!(!leg&&c.email)};
+    people:peopleOf(c).map(x=>({pid:x.legacy?"":x.id,name:x.name||"",role:x.role||"",phone:x.phone||"",email:x.email||"",primary:!!x.primary})),showPhone:!!(!leg&&c.phone),showEmail:!!(!leg&&c.email)};
   ccPaint();setTimeout(()=>{const f=document.querySelector("#ccPanel .cced-name");if(f)f.focus()},60)}
 function ccEditHTML(){
   const d=ccDraft,inp=(f,v,ph,type)=>`<input class="ccin" data-cce="${f}" ${type?`type="${type}"`:""} value="${esc(v)}" placeholder="${esc(ph)}" aria-label="${esc(ph)}">`;
@@ -3200,7 +3205,8 @@ function ccEditHTML(){
   let g=`<div class="ccgrp">${d.showPhone?line("office",inp("phone",d.phone,"Office phone","tel"),minus('data-ccx="phone"',"Remove office phone")):""}${d.showEmail?line("email",inp("email",d.email,"Office email","email"),minus('data-ccx="email"',"Remove office email")):""}
     ${d.showPhone?"":plus('data-ccadd="phone"',"add office phone")}${d.showEmail?"":plus('data-ccadd="email"',"add office email")}</div>`;
   d.people.forEach((x,i)=>{g+=`<div class="ccgrp"><div class="ccerow ccph">${minus(`data-ccpx="${i}"`,"Remove "+(x.name||"this person"))}<input class="ccin ccpname" data-ccp="${i}|name" value="${esc(x.name)}" placeholder="Name" aria-label="Name"></div>
-    ${line("role",pin(i,"role",x.role,"Owner, Office, Foreman…"))}${line("mobile",pin(i,"phone",x.phone,"Phone","tel"))}${line("email",pin(i,"email",x.email,"Email","email"))}</div>`});
+    ${line("role",pin(i,"role",x.role,"Owner, Office, Foreman…"))}${line("mobile",pin(i,"phone",x.phone,"Phone","tel"))}${line("email",pin(i,"email",x.email,"Email","email"))}
+    <div class="ccerow"><span class="ccsp"></span><small>primary</small><button type="button" class="ccprimbtn ${x.primary?"on":""}" data-ccprim="${i}" aria-pressed="${!!x.primary}">${x.primary?"✓ Primary contact":"Make primary contact"}</button></div></div>`});
   g+=`<div class="ccgrp">${plus('data-ccadd="person"',"add person")}</div>`;
   g+=`<div class="ccgrp"><div class="ccerow ccwide"><small>type</small><div class="cctypes">${CTYPES.map(t=>`<button type="button" class="${d.types.includes(t)?"on":""}" data-cctype="${t}" aria-pressed="${d.types.includes(t)}">${t}</button>`).join("")}</div></div>
     ${line("trades",`<input class="ccin" data-cce="role" data-tradepick="1" autocomplete="off" value="${esc(d.role)}" placeholder="Pick trades" aria-label="Trades">`)}
@@ -3215,7 +3221,8 @@ function ccEditHTML(){
 async function ccSave(){
   const d=ccDraft,old=contacts.find(x=>x.id===d.id);if(!old){ccDraft=null;ccPaint();return}
   const people={},keep=new Set();let k=0;
-  for(const x of d.people){const v={name:x.name.trim(),role:x.role.trim(),phone:x.phone.trim(),email:x.email.trim()};if(!v.name&&!v.phone&&!v.email)continue;const pid=x.pid||"p"+uid();keep.add(pid);people[pid]={...v,order:++k}}
+  const live=d.people.filter(x=>x.name.trim()||x.phone.trim()||x.email.trim()),pi=Math.max(0,live.findIndex(x=>x.primary));
+  live.forEach((x,j)=>{const v={name:x.name.trim(),role:x.role.trim(),phone:x.phone.trim(),email:x.email.trim(),primary:j===pi};const pid=x.pid||"p"+uid();keep.add(pid);people[pid]={...v,order:++k}});
   for(const pid of Object.keys(old.people||{}))if(!keep.has(pid))people[pid]=null;
   if(!d.company.trim()&&!Object.values(people).some(v=>v&&v.name)){toast("Enter a company or a person's name");return}
   const seen=new Set(),role=d.role.split(/[,;]+/).map(x=>x.trim()).filter(x=>x&&!seen.has(x.toLowerCase())&&seen.add(x.toLowerCase())).join(", ");
@@ -3242,10 +3249,11 @@ document.addEventListener("click",e=>{
   const ed=e.target.closest("[data-ccedit]");if(ed){e.stopPropagation();ccStartEdit(ed.dataset.ccedit);return}
   if(e.target.closest("[data-cccancel]")){ccDraft=null;ccPaint();return}
   if(e.target.closest("[data-ccsave]")){if(tpFor)closeTradePick();setTimeout(ccSave,0);return}
-  const ad=e.target.closest("[data-ccadd]");if(ad&&ccDraft){const w=ad.dataset.ccadd;if(w==="person")ccDraft.people.push({pid:"",name:"",role:"",phone:"",email:""});else ccDraft[w==="phone"?"showPhone":"showEmail"]=true;ccPaint();
+  const ad=e.target.closest("[data-ccadd]");if(ad&&ccDraft){const w=ad.dataset.ccadd;if(w==="person")ccDraft.people.push({pid:"",name:"",role:"",phone:"",email:"",primary:!ccDraft.people.length});else ccDraft[w==="phone"?"showPhone":"showEmail"]=true;ccPaint();
     setTimeout(()=>{const f=w==="person"?[...document.querySelectorAll("#ccPanel .ccpname")].pop():document.querySelector(`#ccPanel [data-cce="${w}"]`);if(f)f.focus()},30);return}
   const x=e.target.closest("[data-ccx]");if(x&&ccDraft){const w=x.dataset.ccx;ccDraft[w]="";ccDraft[w==="phone"?"showPhone":"showEmail"]=false;ccPaint();return}
-  const px=e.target.closest("[data-ccpx]");if(px&&ccDraft){ccDraft.people.splice(+px.dataset.ccpx,1);ccPaint();return}
+  const px=e.target.closest("[data-ccpx]");if(px&&ccDraft){const gone=ccDraft.people.splice(+px.dataset.ccpx,1)[0];if(gone&&gone.primary&&ccDraft.people[0])ccDraft.people[0].primary=true;ccPaint();return}
+  const pr=e.target.closest("[data-ccprim]");if(pr&&ccDraft){const i=+pr.dataset.ccprim;ccDraft.people.forEach((x,j)=>x.primary=j===i);ccPaint();return}
   const ty=e.target.closest("[data-cctype]");if(ty&&ccDraft){const t=ty.dataset.cctype,l=ccDraft.types;l.includes(t)?l.splice(l.indexOf(t),1):l.push(t);ccPaint();return}
   const dl=e.target.closest("[data-ccdel]");if(dl){e.stopPropagation();if(confirmTap(dl,"Tap again to delete")){const id=dl.dataset.ccdel;ccard(null);contactStore.del(id).then(()=>toast("Deleted")).catch(report)}return}
   const rm=e.target.closest("[data-ccrm]");if(rm){e.stopPropagation();if(confirmTap(rm,"Tap again to remove")){const id=rm.dataset.ccrm;ccard(null);store.patch(view.jobId,{subcons:{[id]:null}}).then(()=>toast("Sub removed")).catch(report)}}

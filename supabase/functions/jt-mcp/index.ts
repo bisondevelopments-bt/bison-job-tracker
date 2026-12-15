@@ -81,6 +81,15 @@ function toApp(r: Row, d: Row, pname: Map<string, string>) {
   o.closing = r.closing_date || ""; o.contract = r.contract_date || ""; o.expStart = r.expected_start || d.expStart || "";
   return o;
 }
+// A company's people live in vendors.extra.people; one is the primary contact (the first one when none is marked).
+function vendorPeople(v: Row) {
+  const l = Object.entries((v.extra || {}).people || {}).filter(([, x]) => x).map(([, x]: any) => ({ name: x.name || "", role: x.role || "", phone: x.phone || "", email: x.email || "", primary: !!x.primary, order: x.order || 0 }))
+    .sort((a, b) => (+b.primary - +a.primary) || (a.order - b.order));
+  if (!l.length && (v.contact || v.email || v.phone)) l.push({ name: v.contact || "", role: "", phone: v.phone || "", email: v.email || "", primary: true, order: 0 });
+  if (l.length && !l.some((x) => x.primary)) l[0].primary = true;
+  return l.map(({ order: _o, ...x }) => Object.fromEntries(Object.entries(x).filter(([, v]) => v !== "" && v !== false)));
+}
+function primaryOf(v: Row) { const p = vendorPeople(v)[0] || {}; return { name: p.name || v.contact || undefined, email: p.email || v.email || undefined, phone: p.phone || v.phone || undefined }; }
 const isPipe = (j: Row) => j.stage === "under_contract" || j.stage === "lead";
 const stageLabel = (j: Row) => isPipe(j) ? "Pipeline (under contract, not started)" : j.stage === "active" ? "Active build" : j.stage === "closed" ? "Closed" : "Archived";
 
@@ -289,7 +298,9 @@ const TOOLS: Tool[] = [
       const notes = Object.values(j.board || {}).filter(Boolean).sort((x: any, y: any) => (y.at || 0) - (x.at || 0)).slice(0, 15).map((n: any) => ({ on: n.on, by: n.by, text: n.txt, pinned: n.pin || undefined }));
       const todos = Object.entries(j.todos || {}).filter(([, t]) => t).map(([k, t]: [string, any]) => ({ key: k, text: t.text, who: t.who || undefined, done: !!t.done, done_on: t.doneOn || undefined }));
       const photos = photoList(j);
-      const subs = Object.values(j.subcons || {}).filter(Boolean).map((x: any) => ({ company: x.company || undefined, trade: x.line || x.trade || undefined, contact: x.contact || undefined, phone: x.phone || undefined }));
+      const vend = new Map((await tx`select id, company, contact, email, phone, extra from public.vendors`).map((v: Row) => [v.id, v]));
+      const subs = Object.values(j.subcons || {}).filter(Boolean).map((x: any) => { const v = x.cid && vend.get(x.cid), pr = v ? primaryOf(v) : {} as Row;
+        return { company: x.company || v?.company || undefined, trade: x.line || x.trade || undefined, primary_contact: pr.name || x.contact || undefined, email: pr.email || undefined, phone: pr.phone || x.phone || undefined }; });
       const out: Row = { ...summary(j), options: j.opts, created: j.created || undefined, notes, extra_todos: todos, subs,
         photos: { count: photos.length, latest: photos[0] ? photos[0][1].on : undefined },
         documents: docs.map((d: Row) => ({ document_id: d.id, name: d.name, category: d.category, added: d.added, type: d.mime_type, financial: d.sensitivity === "financial" || undefined })) };
@@ -701,10 +712,16 @@ const TOOLS: Tool[] = [
     description: "Find subs, suppliers, inspectors and other contacts.",
     inputSchema: { type: "object", properties: { search: str("Words in the company, person, type or area."), type: str("Optional trade/type, e.g. 'Septic', 'Electrician'.") } },
     run: async (a, { me }) => asPerson(me, async (tx) => {
-      const rows = await tx`select company, contact, email, phone, area, types, role, notes from public.vendors order by company`;
+      const rows = await tx`select company, contact, email, phone, area, types, role, notes, extra from public.vendors order by company`;
       const n = String(a.search || "").toLowerCase(), t = String(a.type || "").toLowerCase();
       const list = rows.filter((r: Row) => (!n || JSON.stringify(r).toLowerCase().includes(n)) && (!t || (r.types || []).some((x: string) => x.toLowerCase().includes(t)) || String(r.role || "").toLowerCase().includes(t)));
-      return { count: list.length, contacts: list.slice(0, 250).map((r: Row) => Object.fromEntries(Object.entries(r).filter(([, v]) => !blank(v) && !(Array.isArray(v) && !v.length)))) };
+      return { count: list.length, note: "primary_contact is the person to email or call for that company.", contacts: list.slice(0, 250).map((r: Row) => {
+        const ppl = vendorPeople(r), pr = primaryOf(r);
+        const o: Row = { company: r.company, primary_contact: pr.name || pr.email || pr.phone ? pr : undefined, people: ppl.length > 1 ? ppl : undefined,
+          office_email: r.email && r.email !== pr.email ? r.email : undefined, office_phone: r.phone && r.phone !== pr.phone ? r.phone : undefined,
+          area: r.area, types: r.types, role: r.role, notes: r.notes };
+        return Object.fromEntries(Object.entries(o).filter(([, v]) => !blank(v) && !(Array.isArray(v) && !v.length)));
+      }) };
     }),
   },
   {

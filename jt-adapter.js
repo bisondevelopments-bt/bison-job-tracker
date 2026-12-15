@@ -193,7 +193,7 @@
     for (const p of T.people.values()) if (p.name === n) return p;
     return null;
   }
-  let invFor = null, invCount = 0, coCount = 0;
+  let invFor = null, invCount = 0, coCount = 0; let coFor = null;
   // The app's sidebar asks for this link each time it draws (under Contacts).
   // Admins see it in every view except a field supervisor's: picked as a PM it shows that PM's invoices,
   // otherwise ("Everyone", Operations) it opens the full Invoice Processor queue.
@@ -209,10 +209,17 @@
     const all = !pm && adminAll();
     if (!pm && !all) { invFor = null; return ""; }
     const key = pm ? pm.id : "all";
-    if (invFor !== key) { invFor = key; invCount = 0; coCount = 0; invoiceCount(pm); changeOrderCount(pm); }
+    if (invFor !== key) { invFor = key; invCount = 0; invoiceCount(pm); }
     const who = pm && hub.role !== "project_manager" ? ` title="See what ${pm.name.replace(/"/g, "")} sees"` : all ? ` title="All invoices waiting in BuildTrack"` : "";
-    return `<button type="button" data-btinv="1"${who}>Approve invoices<span class="count">${invCount || ""}</span></button>`
-      + `<button type="button" data-btco="1" title="${pm ? "Change orders waiting on the PM's signature" : "Change orders waiting on a signature"}">Change orders<span class="count">${coCount || ""}</span></button>`;
+    return `<button type="button" data-btinv="1"${who}>Approve invoices<span class="count">${invCount || ""}</span></button>`;
+  };
+  // Change orders sits under Contacts in the sidebar: PMs and Operations (field supervisors start theirs from a home's + Add).
+  window.jtCoNav = function () {
+    if (!(hub.role === "admin" || hub.role === "project_manager")) return "";
+    let pm = null; try { pm = hub.me ? viewAsPM() : null; } catch (_) {}
+    const key = pm ? pm.id : "all";
+    if (coFor !== key) { coFor = key; coCount = 0; changeOrderCount(pm); }
+    return `<button type="button" data-btco="1" title="${pm ? "Change orders waiting on the PM's signature" : "Change orders waiting on a signature"}">Change orders<span class="count">${coCount || ""}</span></button>`;
   };
   // "Send a receipt": PMs and field people open their own receipt link (debit-card receipts → BuildTrack's queue).
   // An admin with the picker set to one of them opens that person's link, to see what they see.
@@ -249,7 +256,7 @@
       let q = sb.from("bt_co_docs").select("id", { count: "exact", head: true });
       q = pm ? q.eq("status", "pm").eq("pm_id", pm.id) : q.in("status", ["pm", "customer"]);
       const { count } = await q;
-      if (invFor === key && (count || 0) !== coCount) { coCount = count || 0; try { if (typeof renderSide === "function") renderSide(); } catch (_) {} }
+      if (coFor === key && (count || 0) !== coCount) { coCount = count || 0; try { if (typeof renderSide === "function") renderSide(); } catch (_) {} }
     } catch (_) {}
   }
   async function invoiceCount(pm) {

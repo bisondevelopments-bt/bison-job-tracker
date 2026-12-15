@@ -963,7 +963,11 @@ td .bar{height:7px}
 .wn{display:grid;min-width:0;line-height:1.2}.wn b{font-weight:600;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.wn small{font-size:12px;color:#9FB0BE}
 .av{width:30px;height:30px;border-radius:50%;flex:none;display:grid;place-items:center;font:700 12px var(--font);color:#1D2733}
 .av.all{background:rgba(255,255,255,.16);color:#E9EDF0;font-size:10px}.av.add{background:none;border:1.5px dashed #6F8291;color:#C9D3DB;font-size:17px;font-weight:500}
-.addproj{position:relative;display:grid}.addproj>.btn{width:100%}.addmenu[hidden]{display:none}.addmenu button{font-size:15px;padding:10px 12px}
+.addproj{position:relative;display:grid}
+.homeplus{display:inline-grid;vertical-align:middle}.plusbtn{font-size:20px;font-weight:700;line-height:1;padding:6px 12px;min-width:38px}
+.whomenu.down{top:calc(100% + 6px);bottom:auto;left:auto;right:0;min-width:180px;box-shadow:0 12px 30px rgba(0,0,0,.35)}
+.co-steps{display:flex;gap:6px;margin:4px 0 12px;flex-wrap:wrap}.co-steps span{font-size:12px;padding:3px 10px;border-radius:999px;background:var(--panel2);color:var(--muted);font-weight:600}.co-steps span.on{background:var(--yellow);color:#1D2733}.co-steps span.done{background:var(--green-soft);color:var(--green)}
+.co-line{display:flex;gap:6px;margin-bottom:6px}.co-line input{flex:1}.addproj>.btn{width:100%}.addmenu[hidden]{display:none}.addmenu button{font-size:15px;padding:10px 12px}
 .whomenu{position:absolute;left:0;right:0;bottom:calc(100% + 6px);background:#26323F;border:1px solid rgba(255,255,255,.14);border-radius:10px;box-shadow:0 -12px 30px rgba(0,0,0,.4);padding:6px;display:grid;gap:2px;max-height:60vh;overflow:auto;z-index:5}
 .whomenu button{display:flex;align-items:center;gap:10px;width:100%;background:none;border:0;border-radius:6px;padding:6px 8px;color:#E9EDF0;text-align:left}
 .whomenu button:hover,.whomenu button:focus-visible{background:rgba(255,255,255,.09)}
@@ -1888,7 +1892,7 @@ function jobHTML(){
   let h=`<div class="top"><div class="toprow">${renaming===j.id?`<input id="nameEdit" class="nameedit" data-keep="home-name" aria-label="Home name" value="${esc(j.name)}">`:`<h2><button type="button" class="namebtn" data-rename="${j.id}" title="Click to rename">${esc(j.name)}<span class="pen" aria-hidden="true">Edit</span></button></h2>`}<div class="topright">${dueChip(j)}${statusDisplay(j)}</div></div>
   ${headerMeta(j)}${archBanner(j,s)}
   <div class="tabs">${["overview","list","timeline","subs","docs","photos"].map(t=>`<button data-tab="${t}" class="${view.tab===t?"on":""}">${{overview:"Overview",list:"Tasks",board:"Board",timeline:"Timeline",subs:"Subs"+(subList(j).length?` (${subList(j).length})`:""),docs:"Docs"+(docList(j).length?` (${docList(j).length})`:""),photos:"Photos"+(photoList(j).length?` (${photoList(j).length})`:"")}[t]}</button>`).join("")}
-  <div class="right">${view.tab==="list"?`<label class="toggle"><input type="checkbox" id="hideDone" ${hideDone?"checked":""}> Hide done</label>`:""}<button class="btn" data-act="editjob">Edit home</button></div></div></div><div class="body">`;
+  <div class="right">${view.tab==="list"?`<label class="toggle"><input type="checkbox" id="hideDone" ${hideDone?"checked":""}> Hide done</label>`:""}<div class="addproj homeplus"><button class="btn plusbtn" type="button" data-addproj aria-haspopup="menu" aria-expanded="false" aria-label="Add to this home" title="Add">+</button><div class="whomenu addmenu down" role="menu" aria-label="Add to this home" hidden><button type="button" role="menuitem" data-coreq="${j.id}">Change order</button></div></div><button class="btn" data-act="editjob">Edit home</button></div></div></div><div class="body">`;
   if(view.tab==="board")view.tab="list";
   h+=view.tab==="photos"?photosHTML(j):view.tab==="list"?listHTML(j):view.tab==="subs"?subsHTML(j):view.tab==="docs"?docsHTML(j):view.tab==="overview"?overviewTabHTML(j):timelineHTML(j);
   return h+`</div>`;
@@ -4312,6 +4316,63 @@ document.addEventListener("click",async e=>{const g=e.target.closest&&e.target.c
 }
 </script>
 <script>
+/* Change order from a home's + menu. PMs and Operations get BuildTrack's change order window for this home.
+   Field supervisors fill in the same steps here without prices; it's saved as a draft for the home's PM,
+   who adds the prices and sends it for signatures (the PM approves). */
+const BT_CO_NEW="https://bisondevelopments-bt.github.io/Construction-invoice-processor/?view=co&new=";
+let coReq=null;
+function coReqOpen(jid){
+  const role=window.jtHub&&window.jtHub.role;
+  if(role==="admin"||role==="project_manager"){location.href=BT_CO_NEW+encodeURIComponent(jid);return}
+  if(role==="accounting"){toast("Accounting can't start a change order here");return}
+  const j=jobs.find(x=>x.id===jid);if(!j)return;
+  coReq={jid,step:1,title:"",reason:"",lines:[""],days:"",cust:[{name:"",phone:"",email:""}],busy:false,msg:""};coReqPaint();
+}
+function coReqEl(){let d=document.getElementById("coReqDlg");if(!d){d=document.createElement("dialog");d.id="coReqDlg";document.body.appendChild(d);
+  d.addEventListener("input",e=>{const t=e.target;if(!coReq||!t.dataset.cr)return;const[k,i,f]=t.dataset.cr.split("|");if(k==="lines")coReq.lines[+i]=t.value;else if(k==="cust")coReq.cust[+i][f]=t.value;else coReq[k]=t.value});
+  d.addEventListener("click",coReqClick);d.addEventListener("cancel",e=>{e.preventDefault();coReqClose()})}return d}
+function coReqPaint(){
+  const d=coReqEl(),r=coReq,j=jobs.find(x=>x.id===r.jid)||{name:""},st=["The job","Line items","Who signs","Review"];
+  const inp=(k,v,ph,extra="")=>`<input data-cr="${k}" value="${esc(v)}" placeholder="${esc(ph)}" ${extra}>`;
+  let b="";
+  if(r.step===1)b=`<label class="f">Home<input value="${esc(j.name)}" disabled></label>
+    <label class="f">What's changing *${inp("title",r.title,"e.g. Upgrade to LVP in all bedrooms")}</label>
+    <label class="f">Details / why (the customer sees this)<textarea data-cr="reason" rows="3" placeholder="e.g. Requested by the buyer on 12/14. Replaces carpet in bedrooms 2 and 3.">${esc(r.reason)}</textarea></label>`;
+  else if(r.step===2)b=`<p class="dim" style="margin:0 0 8px">Describe each item the customer will see. The PM adds the prices.</p>
+    ${r.lines.map((l,i)=>`<div class="co-line">${inp("lines|"+i,l,"e.g. LVP flooring, 420 sq ft")}${r.lines.length>1?`<button type="button" class="btn" data-crx="${i}" aria-label="Remove line">×</button>`:""}</div>`).join("")}
+    <button type="button" class="btn" data-cradd="line">+ Add a line</button>
+    <label class="f" style="margin-top:12px">Days added to schedule${inp("days",r.days,"0",'inputmode="numeric" style="max-width:100px"')}</label>`;
+  else if(r.step===3)b=`<p class="dim" style="margin:0 0 8px">Who signs for the customer. ${esc(j.pm||"The PM")} signs first, once the prices are in.</p>
+    ${r.cust.map((c,i)=>`<div class="two" style="margin-bottom:6px"><label class="f">Customer name${inp(`cust|${i}|name`,c.name,"Name")}</label><label class="f">Phone${inp(`cust|${i}|phone`,c.phone,"Phone",'type="tel"')}</label></div>
+      <label class="f">Email${inp(`cust|${i}|email`,c.email,"Email",'type="email"')}</label>`).join("")}
+    <button type="button" class="btn" data-cradd="cust">+ Add another signer</button>`;
+  else b=`<div class="panel" style="padding:12px"><b>${esc(r.title||"(no title)")}</b> · ${esc(j.name)}${r.reason?`<p style="white-space:pre-wrap;margin:6px 0 0">${esc(r.reason)}</p>`:""}
+    <ul style="margin:8px 0 0 18px">${r.lines.filter(x=>x.trim()).map(x=>`<li>${esc(x)}</li>`).join("")||"<li class='dim'>No lines</li>"}</ul>
+    ${+r.days?`<p style="margin:6px 0 0">Days added: ${+r.days}</p>`:""}<p class="dim" style="margin:6px 0 0">Customer: ${esc(r.cust.map(c=>c.name).filter(Boolean).join(" & ")||"not set")}</p></div>
+    <p class="dim">This goes to ${esc(j.pm||"Operations")} as a draft. They add the prices and send it for signatures.</p>`;
+  d.innerHTML=`<form class="dlg" method="dialog" onsubmit="return false"><h2 style="margin:0 0 2px">Start change order</h2>
+    <div class="co-steps">${st.map((t,i)=>`<span class="${i+1===r.step?"on":i+1<r.step?"done":""}">${i+1}. ${t}</span>`).join("")}</div>
+    ${r.msg?`<p style="color:var(--red);margin:0 0 8px">${esc(r.msg)}</p>`:""}${b}
+    <div class="actions" style="display:flex;justify-content:space-between;gap:8px;margin-top:14px">
+      ${r.step>1?`<button type="button" class="btn" data-crgo="${r.step-1}">Back</button>`:`<button type="button" class="btn" data-crclose="1">Cancel</button>`}
+      ${r.step<4?`<button type="button" class="btn primary" data-crgo="${r.step+1}">${r.step===3?"Review":"Next"}</button>`:`<button type="button" class="btn primary" data-crsend="1" ${r.busy?"disabled":""}>${r.busy?"Sending…":"Send to PM"}</button>`}</div></form>`;
+  if(!d.open)d.showModal();
+}
+function coReqClose(){const d=document.getElementById("coReqDlg");if(d&&d.open)d.close();coReq=null}
+async function coReqClick(e){
+  const r=coReq;if(!r)return;const t=e.target.closest("button");if(!t)return;
+  if(t.dataset.crclose){coReqClose();return}
+  if(t.dataset.cradd){if(t.dataset.cradd==="line")r.lines.push("");else r.cust.push({name:"",phone:"",email:""});coReqPaint();return}
+  if(t.dataset.crx){r.lines.splice(+t.dataset.crx,1);coReqPaint();return}
+  if(t.dataset.crgo){const n=+t.dataset.crgo;if(n>r.step){if(r.step===1&&!r.title.trim()){r.msg="Say what's changing.";coReqPaint();return}
+      if(r.step===2&&!r.lines.some(x=>x.trim())){r.msg="Add at least one line.";coReqPaint();return}}
+    r.msg="";r.step=n;coReqPaint();return}
+  if(t.dataset.crsend){r.busy=true;r.msg="";coReqPaint();
+    try{const {data,error}=await window.jtSupabase.rpc("bt_co_request",{p_job:r.jid,p_title:r.title,p_reason:r.reason,p_lines:r.lines.map(x=>({desc:x})),p_days:parseInt(r.days,10)||0,p_customers:r.cust});
+      if(error)throw error;const j=jobs.find(x=>x.id===r.jid);coReqClose();toast(`Change order #${data} sent to ${j&&j.pm?j.pm:"the PM"} to price and send`)}
+    catch(err){r.busy=false;r.msg=(err&&err.message)||String(err);coReqPaint()}}
+}
+document.addEventListener("click",e=>{const b=e.target.closest("[data-coreq]");if(b){e.stopPropagation();document.querySelectorAll(".addmenu").forEach(x=>x.hidden=true);coReqOpen(b.dataset.coreq)}});
 /* Add project: one yellow button in the sidebar that offers "Add a new home" or "Add to pipeline". */
 document.addEventListener("click",e=>{
   const b=e.target.closest("[data-addproj]"),m=b&&b.nextElementSibling,wasOpen=!!(m&&!m.hidden);

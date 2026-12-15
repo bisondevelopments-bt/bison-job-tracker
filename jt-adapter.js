@@ -518,7 +518,16 @@
       if (status === "SUBSCRIBED" && dropped) { dropped = false; resync(); }
       if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") dropped = true;
     });
-    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && dropped) resync(); });
+    // Phones pause the app in the background and the live connection can die quietly. Coming back after more than
+    // a few seconds (or returning with the Back button) reconnects and reloads, so the screen is never stale.
+    let hiddenAt = 0;
+    const back = () => { const ch = channel; channel = null; try { if (ch) sb.removeChannel(ch); } catch (_) {} ensureChannel(); resync(); };
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "hidden") { hiddenAt = Date.now(); return; }
+      if (dropped || (hiddenAt && Date.now() - hiddenAt > 5000)) { hiddenAt = 0; back(); }
+    });
+    window.addEventListener("pageshow", (e) => { if (e.persisted) back(); });
+    window.addEventListener("online", () => back());
   }
   async function resync() {
     loadedOnce = null;

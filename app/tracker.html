@@ -4527,6 +4527,12 @@ document.addEventListener("click",async e=>{
   else if(a==="edit")coReopen(r,()=>{COV.sel=null});
   else if(a==="void"){if(!confirm(`Void CO #${r.co_seq}? The signing links stop working.`))return;const {error}=await window.jtSupabase.rpc("bt_co_void",{p_id:r.id});COV.msg=error?"!"+error.message:`CO #${r.co_seq} voided.`;await cosLoad()}
 });
+// Change orders update live (signatures, sends, edits), and reload when the app comes back to the front or the Back button returns here.
+let cosT=null;const cosSoon=()=>{if(view.mode!=="cos")return;clearTimeout(cosT);cosT=setTimeout(cosLoad,300)};
+(function cosLive(){const sb=window.jtSupabase;if(!sb){setTimeout(cosLive,1500);return}
+  try{sb.channel("cos").on("postgres_changes",{event:"*",schema:"public",table:"bt_co_docs"},cosSoon).on("postgres_changes",{event:"*",schema:"public",table:"bt_co_signatures"},cosSoon).subscribe()}catch(_){}})();
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"){cosSoon();try{notifPaint()}catch(_){}}});
+window.addEventListener("pageshow",e=>{if(e.persisted){cosSoon();try{notifPaint()}catch(_){}}});
 function coTextTo(r,i){const home=coHomeName(r.job_id),c=coCustList(r)[i]||{},first=String(c.name||"").split(/\s+/)[0]||"there",u=CO_SIGN+encodeURIComponent(coCustTok(r,i)),ios=/iPhone|iPad|Mac/.test(navigator.userAgent)?"&":"?";
   location.href=`sms:${encodeURIComponent(c.phone||"")}${ios}body=${encodeURIComponent(`Hi ${first}, this is Bison Developments. Here's change order #${r.co_seq} for your home at ${home} (${r.title}). Please review and sign with your finger here: ${u}`)}`}
 function coPickHome(){

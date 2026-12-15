@@ -163,7 +163,7 @@
       const inv = e.target.closest && e.target.closest("[data-btinv]");
       if (inv) { e.stopImmediatePropagation(); const pm = viewAsPM(); if (pm) location.href = BT_INVOICES + (hub.role !== "project_manager" ? "&as=" + encodeURIComponent(pm.id) : ""); else if (adminAll()) location.href = BT_INVOICES.replace("?view=pm", "?view=queue"); return; }
       const co = e.target.closest && e.target.closest("[data-btco]");
-      if (co) { e.stopImmediatePropagation(); const pm = viewAsPM(); location.href = BT_COS + (pm && hub.role !== "project_manager" ? "&as=" + encodeURIComponent(pm.id) : ""); return; }
+      if (co) { e.stopImmediatePropagation(); const pm = viewAsPM(); if (typeof window.jtCoList === "function") window.jtCoList(pm ? pm.id : null, pm ? pm.name : ""); else location.href = BT_COS + (pm && hub.role !== "project_manager" ? "&as=" + encodeURIComponent(pm.id) : ""); return; }
       const g = e.target.closest && e.target.closest("[data-menugo]");
       if (!g) return;
       if (g.dataset.menugo === "people") { e.stopImmediatePropagation(); location.href = "people.html"; }

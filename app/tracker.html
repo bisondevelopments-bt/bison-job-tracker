@@ -876,7 +876,8 @@ table td:nth-child(n+2),table th:nth-child(n+2){border-left:1px solid var(--line
 .insp-dlg{max-width:560px}.insp-pick{display:grid;gap:6px}.insp-row{display:flex!important;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;cursor:pointer;margin:0!important}.insp-row input{width:20px!important;height:20px}.insp-row.off{cursor:default}.insp-row.off>span:not(.ipill),.insp-row.off>input{opacity:.55}.ipill{font-size:12px;font-weight:700;padding:3px 9px;border-radius:999px;white-space:nowrap}.ipill.pass{background:var(--green-soft);color:var(--green)}.ipill.req{background:var(--yellow-soft);color:var(--yellow)}.ipill.sched{background:var(--blue-soft,rgba(80,140,230,.15));color:var(--blue)}.ipill.fail{background:var(--red-soft,rgba(224,104,92,.15));color:var(--red)}.insp-dlg label{display:block;margin:6px 0}.insp-dlg input,.insp-dlg select,.insp-dlg textarea{width:100%;box-sizing:border-box}
 .inspcall.st1{background:var(--yellow);color:#1D2733}
 .inspcall.st2{background:var(--blue);color:#fff}
-.inspcall.passed{background:none;color:var(--green);padding:4px 2px;cursor:default}
+.inspcall.passed{background:var(--green);color:#fff;cursor:default}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .inspcall.passed{color:#0E1317}}:root[data-theme="dark"] .inspcall.passed{color:#0E1317}
 .panel.inspanel{border:2px solid var(--insp)}
 .oqrow:has(.oqtag.insp){box-shadow:inset 3px 0 0 var(--insp)}
 
@@ -3271,7 +3272,7 @@ function subRowHTML(j,t,s){
 // An inspection sub-task is one button: tap to request it (sends it to operations to call or email in), tap again once it's scheduled, a third time to clear.
 function inspCallBtn(j,s){
   const x=S(j,s.key);
-  if(x.pf==="pass")return`<span class="inspcall passed" title="Passed"><span aria-hidden="true">✓</span>${esc(s.name.replace(/^call in /i,"").replace(/^./,c=>c.toUpperCase()))} passed${noteIcon(x)}</span>`;
+  if(x.pf==="pass")return`<span class="inspcall passed" title="Passed${x.lastNote&&x.lastNote.on?" · "+fmt(x.lastNote.on):""}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>Inspection passed</span>${noteIcon(x)}`;
   const i=inspStage(x),lab=["Request Inspection","Requested · waiting on ops","Inspection scheduled"][i];
   return`<button type="button" class="inspcall st${i}" data-isched="${j.id}|${s.key}" title="${["Tap to request this inspection (sends it to operations to call or email it in)","Tap when the inspection is scheduled","Tap to clear"][i]}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h11l3 3v15H5z"/><path d="M9 12l2 2l4-4"/></svg>${lab}</button>${noteIcon(x)}`;
 }
@@ -3322,7 +3323,7 @@ function listHTML(j){
     const show=hideDone?all.filter(t=>!isDone(j,t)):all;
     const pk="phase-"+p.id;
     h+=`<tr class="phrow"><td colspan="3"><div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px"><span><h3>${esc(p.name)}</h3><span class="n ${d===app.length?"ok":""}">${d===app.length?"Complete":d+" of "+app.length+" done"}</span></span>${p.id==="p1"?preChip(j):""}</div></td><td class="phcol">Est. Start Date</td><td class="phcol">Est. Completion Date</td><td></td></tr>`;
-    h+=show.map(t=>rowHTML(j,t)+(isNA(j,t)?"":t.subs.filter(s=>!(hideDone&&subDone(j,s))).map(s=>subRowHTML(j,t,s)).join(""))).join("");
+    h+=show.map(t=>rowHTML(j,t)+(isNA(j,t)?"":t.subs.filter(s=>!(hideDone&&subDone(j,s)&&!s.f.includes("pf"))).map(s=>subRowHTML(j,t,s)).join(""))).join("");
     if(app.length&&d===app.length)continue;   // finished phase: no "add an extra task" line
     h+=`<tr class="addtr"><td></td><td colspan="5">${addOpen===p.id?`<input data-add="${p.id}" data-keep="add-${p.id}" aria-label="Add a task to ${esc(p.name)}" placeholder="Task name, then Enter (Esc to close)">`:`<button type="button" class="addlink" data-addopen="${p.id}">+ Add task</button>`}</td></tr>`;
   }

@@ -4316,59 +4316,93 @@ document.addEventListener("click",async e=>{const g=e.target.closest&&e.target.c
 }
 </script>
 <script>
-/* Change order from a home's + menu. PMs and Operations get BuildTrack's change order window for this home.
-   Field supervisors fill in the same steps here without prices; it's saved as a draft for the home's PM,
-   who adds the prices and sends it for signatures (the PM approves). */
-const BT_CO_NEW="https://bisondevelopments-bt.github.io/Construction-invoice-processor/?view=co&new=";
+/* Change order from a home's + menu, all inside the Job Tracker (field supervisors may not have BuildTrack).
+   Same steps as BuildTrack's window: The job, Line items, Who signs, Review.
+   The home's PM and Operations see prices and can save a draft or send it for signatures (PM signs first, then the customer).
+   Everyone else (field supervisors) fills it in without prices; it's saved as a draft for the home's PM to price and send. */
 let coReq=null;
-function coReqOpen(jid){
-  const role=window.jtHub&&window.jtHub.role;
-  if(role==="admin"||role==="project_manager"){location.href=BT_CO_NEW+encodeURIComponent(jid);return}
+const coMoney=n=>"$"+(Math.round((+n||0)*100)/100).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});
+const coNum=v=>{const x=parseFloat(String(v??"").replace(/[$,\s]/g,""));return isFinite(x)?x:null};
+async function coReqOpen(jid){
+  const hub=window.jtHub||{},role=hub.role,sb=window.jtSupabase,j=jobs.find(x=>x.id===jid);if(!j||!sb)return;
   if(role==="accounting"){toast("Accounting can't start a change order here");return}
-  const j=jobs.find(x=>x.id===jid);if(!j)return;
-  coReq={jid,step:1,title:"",reason:"",lines:[""],days:"",cust:[{name:"",phone:"",email:""}],busy:false,msg:""};coReqPaint();
+  const canPrice=role==="admin"||(role==="project_manager"&&!!me&&me===j.pm);
+  coReq={jid,canPrice,step:1,id:null,seq:null,title:"",reason:"",lines:[{desc:"",price:""}],days:"",cust:[{name:"",phone:"",email:""}],pm_id:null,drafts:[],busy:false,msg:""};
+  coReqPaint();
+  try{const {data:jr}=await sb.from("jobs").select("pm_id").eq("id",jid).maybeSingle();if(coReq)coReq.pm_id=jr&&jr.pm_id||null;
+    if(canPrice){const {data}=await sb.from("bt_co_docs").select("*").eq("job_id",jid).eq("status","draft").order("co_seq");if(coReq&&data&&data.length){coReq.drafts=data;coReqPaint()}}}catch(_){}
 }
+function coReqLoad(d){const r=coReq;const cs=(d.customers&&d.customers.length?d.customers:(d.customer_name?[{name:d.customer_name,phone:d.customer_phone,email:d.customer_email}]:[{}]));
+  Object.assign(r,{id:d.id,seq:d.co_seq,title:d.title||"",reason:d.reason||"",days:d.days_added?String(d.days_added):"",pm_id:d.pm_id||r.pm_id,
+    lines:(d.lines||[]).map(l=>({desc:l.desc||"",price:l.price?String(l.price):"",cost_code_id:l.cost_code_id||null,cost:l.cost??null})),
+    cust:cs.map(c=>({name:c.name||"",phone:c.phone||"",email:c.email||""})),drafts:[],msg:""});if(!r.lines.length)r.lines=[{desc:"",price:""}]}
 function coReqEl(){let d=document.getElementById("coReqDlg");if(!d){d=document.createElement("dialog");d.id="coReqDlg";document.body.appendChild(d);
-  d.addEventListener("input",e=>{const t=e.target;if(!coReq||!t.dataset.cr)return;const[k,i,f]=t.dataset.cr.split("|");if(k==="lines")coReq.lines[+i]=t.value;else if(k==="cust")coReq.cust[+i][f]=t.value;else coReq[k]=t.value});
+  d.addEventListener("input",e=>{const t=e.target;if(!coReq||!t.dataset.cr)return;const[k,i,f]=t.dataset.cr.split("|");
+    if(k==="lines"){coReq.lines[+i][f]=t.value;if(f==="price"){const o=d.querySelector("#coTot");if(o)o.textContent=coMoney(coReqTotal())}}else if(k==="cust")coReq.cust[+i][f]=t.value;else coReq[k]=t.value});
   d.addEventListener("click",coReqClick);d.addEventListener("cancel",e=>{e.preventDefault();coReqClose()})}return d}
+const coReqTotal=()=>coReq.lines.reduce((t,l)=>t+(coNum(l.price)||0),0);
 function coReqPaint(){
   const d=coReqEl(),r=coReq,j=jobs.find(x=>x.id===r.jid)||{name:""},st=["The job","Line items","Who signs","Review"];
   const inp=(k,v,ph,extra="")=>`<input data-cr="${k}" value="${esc(v)}" placeholder="${esc(ph)}" ${extra}>`;
   let b="";
-  if(r.step===1)b=`<label class="f">Home<input value="${esc(j.name)}" disabled></label>
+  if(r.step===1)b=`${r.drafts.length?`<div class="panel" style="padding:10px;margin-bottom:10px"><b>Drafts on this home</b>${r.drafts.map((x,i)=>`<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:6px"><span>#${x.co_seq} ${esc(x.title)}${x.requested_by_name?` <small class="dim">from ${esc(x.requested_by_name)}</small>`:""}</span><button type="button" class="btn" data-crdraft="${i}">Continue</button></div>`).join("")}</div>`:""}
+    <label class="f">Home<input value="${esc(j.name)}" disabled></label>
     <label class="f">What's changing *${inp("title",r.title,"e.g. Upgrade to LVP in all bedrooms")}</label>
     <label class="f">Details / why (the customer sees this)<textarea data-cr="reason" rows="3" placeholder="e.g. Requested by the buyer on 12/14. Replaces carpet in bedrooms 2 and 3.">${esc(r.reason)}</textarea></label>`;
-  else if(r.step===2)b=`<p class="dim" style="margin:0 0 8px">Describe each item the customer will see. The PM adds the prices.</p>
-    ${r.lines.map((l,i)=>`<div class="co-line">${inp("lines|"+i,l,"e.g. LVP flooring, 420 sq ft")}${r.lines.length>1?`<button type="button" class="btn" data-crx="${i}" aria-label="Remove line">×</button>`:""}</div>`).join("")}
+  else if(r.step===2)b=`<p class="dim" style="margin:0 0 8px">${r.canPrice?"Each item the customer will see, with its price. Use a minus for a credit.":"Describe each item the customer will see. "+esc(j.pm||"The PM")+" adds the prices."}</p>
+    ${r.lines.map((l,i)=>`<div class="co-line">${inp(`lines|${i}|desc`,l.desc,"e.g. LVP flooring, 420 sq ft")}${r.canPrice?inp(`lines|${i}|price`,l.price,"Price",'inputmode="decimal" style="max-width:110px;flex:0 0 110px"'):""}${r.lines.length>1?`<button type="button" class="btn" data-crx="${i}" aria-label="Remove line">×</button>`:""}</div>`).join("")}
     <button type="button" class="btn" data-cradd="line">+ Add a line</button>
-    <label class="f" style="margin-top:12px">Days added to schedule${inp("days",r.days,"0",'inputmode="numeric" style="max-width:100px"')}</label>`;
-  else if(r.step===3)b=`<p class="dim" style="margin:0 0 8px">Who signs for the customer. ${esc(j.pm||"The PM")} signs first, once the prices are in.</p>
+    <div style="display:flex;justify-content:space-between;align-items:end;gap:10px;margin-top:12px;flex-wrap:wrap"><label class="f" style="margin:0">Days added to schedule${inp("days",r.days,"0",'inputmode="numeric" style="max-width:100px"')}</label>
+    ${r.canPrice?`<div>Total to customer: <b id="coTot">${coMoney(coReqTotal())}</b></div>`:""}</div>`;
+  else if(r.step===3)b=`<p class="dim" style="margin:0 0 8px">Who signs for the customer. ${esc(j.pm||"The PM")} signs first.</p>
     ${r.cust.map((c,i)=>`<div class="two" style="margin-bottom:6px"><label class="f">Customer name${inp(`cust|${i}|name`,c.name,"Name")}</label><label class="f">Phone${inp(`cust|${i}|phone`,c.phone,"Phone",'type="tel"')}</label></div>
       <label class="f">Email${inp(`cust|${i}|email`,c.email,"Email",'type="email"')}</label>`).join("")}
     <button type="button" class="btn" data-cradd="cust">+ Add another signer</button>`;
-  else b=`<div class="panel" style="padding:12px"><b>${esc(r.title||"(no title)")}</b> · ${esc(j.name)}${r.reason?`<p style="white-space:pre-wrap;margin:6px 0 0">${esc(r.reason)}</p>`:""}
-    <ul style="margin:8px 0 0 18px">${r.lines.filter(x=>x.trim()).map(x=>`<li>${esc(x)}</li>`).join("")||"<li class='dim'>No lines</li>"}</ul>
-    ${+r.days?`<p style="margin:6px 0 0">Days added: ${+r.days}</p>`:""}<p class="dim" style="margin:6px 0 0">Customer: ${esc(r.cust.map(c=>c.name).filter(Boolean).join(" & ")||"not set")}</p></div>
-    <p class="dim">This goes to ${esc(j.pm||"Operations")} as a draft. They add the prices and send it for signatures.</p>`;
-  d.innerHTML=`<form class="dlg" method="dialog" onsubmit="return false"><h2 style="margin:0 0 2px">Start change order</h2>
+  else b=`<div class="panel" style="padding:12px"><b>${r.seq?`#${r.seq} `:""}${esc(r.title||"(no title)")}</b> · ${esc(j.name)}${r.reason?`<p style="white-space:pre-wrap;margin:6px 0 0">${esc(r.reason)}</p>`:""}
+    <ul style="margin:8px 0 0 18px">${r.lines.filter(x=>x.desc.trim()).map(x=>`<li>${esc(x.desc)}${r.canPrice&&coNum(x.price)!=null?` — ${coMoney(coNum(x.price))}`:""}</li>`).join("")||"<li class='dim'>No lines</li>"}</ul>
+    ${r.canPrice?`<p style="margin:6px 0 0">Total to customer: <b>${coMoney(coReqTotal())}</b></p>`:""}${+r.days?`<p style="margin:6px 0 0">Days added: ${+r.days}</p>`:""}
+    <p class="dim" style="margin:6px 0 0">Customer: ${esc(r.cust.map(c=>c.name).filter(Boolean).join(" & ")||"not set")}</p></div>
+    <p class="dim">${r.canPrice?`Sending locks it and emails ${esc(j.pm||"the PM")} the signing link first. The customer gets theirs once the PM signs.`:`This goes to ${esc(j.pm||"Operations")} as a draft. They add the prices and send it for signatures.`}</p>`;
+  d.innerHTML=`<form class="dlg" method="dialog" onsubmit="return false"><h2 style="margin:0 0 2px">${r.seq?`Change order #${r.seq}`:"Start change order"}</h2>
     <div class="co-steps">${st.map((t,i)=>`<span class="${i+1===r.step?"on":i+1<r.step?"done":""}">${i+1}. ${t}</span>`).join("")}</div>
     ${r.msg?`<p style="color:var(--red);margin:0 0 8px">${esc(r.msg)}</p>`:""}${b}
-    <div class="actions" style="display:flex;justify-content:space-between;gap:8px;margin-top:14px">
+    <div class="actions" style="display:flex;justify-content:space-between;gap:8px;margin-top:14px;flex-wrap:wrap">
       ${r.step>1?`<button type="button" class="btn" data-crgo="${r.step-1}">Back</button>`:`<button type="button" class="btn" data-crclose="1">Cancel</button>`}
-      ${r.step<4?`<button type="button" class="btn primary" data-crgo="${r.step+1}">${r.step===3?"Review":"Next"}</button>`:`<button type="button" class="btn primary" data-crsend="1" ${r.busy?"disabled":""}>${r.busy?"Sending…":"Send to PM"}</button>`}</div></form>`;
+      <div style="display:flex;gap:8px">${r.canPrice?`<button type="button" class="btn" data-crsave="0" ${r.busy?"disabled":""}>Save draft</button>`:""}
+      ${r.step<4?`<button type="button" class="btn primary" data-crgo="${r.step+1}">${r.step===3?"Review":"Next"}</button>`:r.canPrice?`<button type="button" class="btn primary" data-crsave="1" ${r.busy?"disabled":""}>${r.busy?"Sending…":"Send for signatures"}</button>`:`<button type="button" class="btn primary" data-crsend="1" ${r.busy?"disabled":""}>${r.busy?"Sending…":"Send to PM"}</button>`}</div></div></form>`;
   if(!d.open)d.showModal();
 }
 function coReqClose(){const d=document.getElementById("coReqDlg");if(d&&d.open)d.close();coReq=null}
+async function coReqSave(send){
+  const r=coReq,sb=window.jtSupabase,j=jobs.find(x=>x.id===r.jid);
+  const lines=r.lines.filter(l=>l.desc.trim()||coNum(l.price)!=null).map(l=>({desc:l.desc.trim(),cost_code_id:l.cost_code_id||null,price:coNum(l.price)||0,cost:l.cost??null}));
+  const custs=r.cust.map(c=>({name:c.name.trim(),phone:c.phone.trim(),email:c.email.trim()})).filter(c=>c.name||c.phone||c.email);
+  if(send){const m=!r.title.trim()?"Say what's changing.":!lines.length?"Add at least one line.":lines.some(l=>!l.desc)?"Every line needs a description.":!custs.length||custs.some(c=>!c.name)?"Add the customer's name.":!r.pm_id?"This home has no PM set. Set one in Edit home first.":"";if(m){r.msg=m;coReqPaint();return}}
+  const row={job_id:r.jid,title:r.title.trim()||"Change order",reason:r.reason.trim()||null,lines,total_price:lines.reduce((t,l)=>t+l.price,0),days_added:parseInt(r.days,10)||0,
+    customers:custs,customer_name:custs[0]?.name||null,customer_email:custs[0]?.email||null,customer_phone:custs[0]?.phone||null,pm_id:r.pm_id,updated_at:new Date().toISOString()};
+  r.busy=true;r.msg="";coReqPaint();
+  try{let id=r.id,seq=r.seq;
+    if(id){const {error}=await sb.from("bt_co_docs").update(row).eq("id",id);if(error)throw error}
+    else for(let k=0;;k++){const {data:n,error:e1}=await sb.rpc("bt_co_next_seq",{p_job:r.jid});if(e1)throw e1;
+      const {data,error}=await sb.from("bt_co_docs").insert({...row,co_seq:n}).select("id,co_seq").single();if(!error){id=data.id;seq=data.co_seq;break}if(error.code!=="23505"||k>2)throw error}
+    if(!send){coReqClose();toast(`Change order #${seq} saved as a draft`);return}
+    const {data:dd,error:e2}=await sb.rpc("bt_co_send",{p_id:id});if(e2)throw e2;
+    let note="";try{const {data:nn,error:e3}=await sb.functions.invoke("bt-co-sign",{body:{action:"notify",t:dd.pm_token}});if(e3||!nn||!nn.sent)note=" (couldn't email the PM the link; it's in BuildTrack)"}catch(_){note=" (couldn't email the PM the link)"}
+    coReqClose();toast(`Change order #${seq} sent. ${j&&j.pm?j.pm:"The PM"} signs first, then the customer${note}`)}
+  catch(err){r.busy=false;r.msg=(err&&err.message)||String(err);coReqPaint()}
+}
 async function coReqClick(e){
   const r=coReq;if(!r)return;const t=e.target.closest("button");if(!t)return;
   if(t.dataset.crclose){coReqClose();return}
-  if(t.dataset.cradd){if(t.dataset.cradd==="line")r.lines.push("");else r.cust.push({name:"",phone:"",email:""});coReqPaint();return}
+  if(t.dataset.crdraft){coReqLoad(r.drafts[+t.dataset.crdraft]);coReqPaint();return}
+  if(t.dataset.cradd){if(t.dataset.cradd==="line")r.lines.push({desc:"",price:""});else r.cust.push({name:"",phone:"",email:""});coReqPaint();return}
   if(t.dataset.crx){r.lines.splice(+t.dataset.crx,1);coReqPaint();return}
   if(t.dataset.crgo){const n=+t.dataset.crgo;if(n>r.step){if(r.step===1&&!r.title.trim()){r.msg="Say what's changing.";coReqPaint();return}
-      if(r.step===2&&!r.lines.some(x=>x.trim())){r.msg="Add at least one line.";coReqPaint();return}}
+      if(r.step===2&&!r.lines.some(x=>x.desc.trim())){r.msg="Add at least one line.";coReqPaint();return}}
     r.msg="";r.step=n;coReqPaint();return}
+  if(t.dataset.crsave){coReqSave(t.dataset.crsave==="1");return}
   if(t.dataset.crsend){r.busy=true;r.msg="";coReqPaint();
-    try{const {data,error}=await window.jtSupabase.rpc("bt_co_request",{p_job:r.jid,p_title:r.title,p_reason:r.reason,p_lines:r.lines.map(x=>({desc:x})),p_days:parseInt(r.days,10)||0,p_customers:r.cust});
+    try{const {data,error}=await window.jtSupabase.rpc("bt_co_request",{p_job:r.jid,p_title:r.title,p_reason:r.reason,p_lines:r.lines.map(x=>({desc:x.desc})),p_days:parseInt(r.days,10)||0,p_customers:r.cust});
       if(error)throw error;const j=jobs.find(x=>x.id===r.jid);coReqClose();toast(`Change order #${data} sent to ${j&&j.pm?j.pm:"the PM"} to price and send`)}
     catch(err){r.busy=false;r.msg=(err&&err.message)||String(err);coReqPaint()}}
 }

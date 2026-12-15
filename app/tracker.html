@@ -4333,7 +4333,7 @@ async function coReqOpen(jid){
   coReq={jid,canPrice,step:1,id:null,seq:null,title:"",reason:"",lines:[{desc:"",price:""}],days:"",cust:[{name:"",phone:"",email:""}],pm_id:null,drafts:[],busy:false,msg:""};
   coReqPaint();
   try{const {data:jr}=await sb.from("jobs").select("pm_id").eq("id",jid).maybeSingle();if(coReq)coReq.pm_id=jr&&jr.pm_id||null;
-    if(canPrice){const {data}=await sb.from("bt_co_docs").select("*").eq("job_id",jid).eq("status","draft").order("co_seq");if(coReq&&data&&data.length){coReq.drafts=data;coReqPaint()}}}catch(_){}
+    if(canPrice){const {data}=await sb.from("bt_co_docs").select("*").eq("job_id",jid).in("status",["draft","pm","customer"]).order("co_seq");if(coReq&&data&&data.length){coReq.drafts=data;coReqPaint()}}}catch(_){}
 }
 function coReqLoad(d){const r=coReq;const cs=(d.customers&&d.customers.length?d.customers:(d.customer_name?[{name:d.customer_name,phone:d.customer_phone,email:d.customer_email}]:[{}]));
   Object.assign(r,{id:d.id,seq:d.co_seq,title:d.title||"",reason:d.reason||"",days:d.days_added?String(d.days_added):"",pm_id:d.pm_id||r.pm_id,
@@ -4348,7 +4348,7 @@ function coReqPaint(){
   const d=coReqEl(),r=coReq,j=jobs.find(x=>x.id===r.jid)||{name:""},st=["The job","Line items","Who signs","Review"];
   const inp=(k,v,ph,extra="")=>`<input data-cr="${k}" value="${esc(v)}" placeholder="${esc(ph)}" ${extra}>`;
   let b="";
-  if(r.step===1)b=`${r.drafts.length?`<div class="panel" style="padding:10px;margin-bottom:10px"><b>Drafts on this home</b>${r.drafts.map((x,i)=>`<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:6px"><span>#${x.co_seq} ${esc(x.title)}${x.requested_by_name?` <small class="dim">from ${esc(x.requested_by_name)}</small>`:""}</span><button type="button" class="btn" data-crdraft="${i}">Continue</button></div>`).join("")}</div>`:""}
+  if(r.step===1)b=`${r.drafts.length?`<div class="panel" style="padding:10px;margin-bottom:10px"><b>Open change orders on this home</b>${r.drafts.map((x,i)=>`<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:6px"><span>#${x.co_seq} ${esc(x.title)} <small class="dim">${x.status==="draft"?"Draft":x.status==="pm"?"Waiting on PM":"Waiting on customer"}${x.requested_by_name?` · from ${esc(x.requested_by_name)}`:""}</small></span><button type="button" class="btn" data-crdraft="${i}">${x.status==="draft"?"Continue":"Edit"}</button></div>`).join("")}</div>`:""}
     <label class="f">Home<input value="${esc(j.name)}" disabled></label>
     <label class="f">What's changing *${inp("title",r.title,"e.g. Upgrade to LVP in all bedrooms")}</label>
     <label class="f">Details / why (the customer sees this)<textarea data-cr="reason" rows="3" placeholder="e.g. Requested by the buyer on 12/14. Replaces carpet in bedrooms 2 and 3.">${esc(r.reason)}</textarea></label>`;
@@ -4397,7 +4397,7 @@ async function coReqSave(send){
 async function coReqClick(e){
   const r=coReq;if(!r)return;const t=e.target.closest("button");if(!t)return;
   if(t.dataset.crclose){coReqClose();return}
-  if(t.dataset.crdraft){coReqLoad(r.drafts[+t.dataset.crdraft]);coReqPaint();return}
+  if(t.dataset.crdraft){const x=r.drafts[+t.dataset.crdraft];if(x.status==="draft"){coReqLoad(x);coReqPaint()}else coReopen(x,()=>coReqClose());return}
   if(t.dataset.cradd){if(t.dataset.cradd==="line")r.lines.push({desc:"",price:""});else r.cust.push({name:"",phone:"",email:""});coReqPaint();return}
   if(t.dataset.crx){r.lines.splice(+t.dataset.crx,1);coReqPaint();return}
   if(t.dataset.crgo){const n=+t.dataset.crgo;if(n>r.step){if(r.step===1&&!r.title.trim()){r.msg="Say what's changing.";coReqPaint();return}
@@ -4412,12 +4412,23 @@ async function coReqClick(e){
 /* Sidebar "Change orders": the list opens here in the Job Tracker. A PM sees the ones waiting on his signature and his drafts;
    Operations sees every one still open. Drafts open in the change order window; signing opens the signing page. */
 const CO_SIGN="https://bisondevelopments-bt.github.io/Construction-invoice-processor/co-sign.html?t=";
+/* Edit a change order that was sent but isn't fully signed: it goes back to a draft (any signature is cleared and the old
+   links stop working), opens in the change order window, and is sent for signatures again from there. */
+async function coReopen(r,after){
+  const signedPM=r.status==="customer";
+  const ok=confirm(`Edit change order #${r.co_seq}?\n\nIt goes back to a draft so you can change it.${signedPM?" The PM's signature is cleared, so the PM signs again.":""} The links already sent stop working; when you're done, tap Send for signatures and new links go out.`);
+  if(!ok)return;
+  const {data,error}=await window.jtSupabase.rpc("bt_co_to_draft",{p_id:r.id});
+  if(error){toast(error.message);return}
+  if(after)after();await coReqOpen(r.job_id);if(coReq){coReqLoad(data||{...r,status:"draft"});coReqPaint()}
+}
 window.jtCoList=async function(pmId,pmName){
   const sb=window.jtSupabase;if(!sb)return;
   let d=document.getElementById("coListDlg");if(!d){d=document.createElement("dialog");d.id="coListDlg";document.body.appendChild(d);
     d.addEventListener("click",ev=>{const t=ev.target.closest("button");if(!t)return;
       if(t.dataset.clx){d.close();return}
-      if(t.dataset.clopen){const r=(d._rows||[]).find(x=>x.id===t.dataset.clopen);if(!r)return;d.close();coReqOpen(r.job_id).then(()=>{if(coReq){coReqLoad(r);coReqPaint()}})}})}
+      if(t.dataset.clopen){const r=(d._rows||[]).find(x=>x.id===t.dataset.clopen);if(!r)return;d.close();coReqOpen(r.job_id).then(()=>{if(coReq){coReqLoad(r);coReqPaint()}})}
+      if(t.dataset.cledit){const r=(d._rows||[]).find(x=>x.id===t.dataset.cledit);if(!r)return;coReopen(r,()=>d.close())}})}
   d.innerHTML=`<div class="dlg"><h2 style="margin:0">Change orders</h2><p class="dim">Loading…</p></div>`;if(!d.open)d.showModal();
   let q=sb.from("bt_co_docs").select("*").in("status",["draft","pm","customer"]).order("updated_at",{ascending:false});if(pmId)q=q.eq("pm_id",pmId);
   const {data,error}=await q;if(error){d.innerHTML=`<div class="dlg"><h2 style="margin:0">Change orders</h2><p style="color:var(--red)">${esc(error.message)}</p><button class="btn" data-clx="1">Close</button></div>`;return}
@@ -4427,9 +4438,9 @@ window.jtCoList=async function(pmId,pmName){
   const sig=rows.filter(r=>r.status==="pm"),dr=rows.filter(r=>r.status==="draft"),cu=rows.filter(r=>r.status==="customer");
   d.innerHTML=`<div class="dlg" style="max-width:640px"><div style="display:flex;justify-content:space-between;align-items:center"><h2 style="margin:0">Change orders${pmName?` · ${esc(pmName)}`:""}</h2><button class="btn" data-clx="1">Close</button></div>
     ${rows.length?"":`<p class="dim">Nothing open. Start one from a home: + Add, then Change order.</p>`}
-    ${grp("Waiting on the PM's signature",sig,r=>r.pm_token?`<a class="btn primary" href="${CO_SIGN+encodeURIComponent(r.pm_token)}" target="_blank" rel="noopener">Sign</a>`:"")}
+    ${grp("Waiting on the PM's signature",sig,r=>`<span style="display:flex;gap:6px"><button class="btn" data-cledit="${r.id}">Edit</button>${r.pm_token?`<a class="btn primary" href="${CO_SIGN+encodeURIComponent(r.pm_token)}" target="_blank" rel="noopener">Sign</a>`:""}</span>`)}
     ${grp("Drafts to finish",dr,r=>`<button class="btn" data-clopen="${r.id}">Continue</button>`)}
-    ${grp("Waiting on the customer",cu,()=>`<span class="ipill req">Sent</span>`)}</div>`;
+    ${grp("Waiting on the customer",cu,r=>`<button class="btn" data-cledit="${r.id}">Edit</button>`)}</div>`;
 };
 document.addEventListener("click",e=>{const b=e.target.closest("[data-coreq]");if(b){e.stopPropagation();document.querySelectorAll(".addmenu").forEach(x=>x.hidden=true);coReqOpen(b.dataset.coreq)}});
 /* Add project: one yellow button in the sidebar that offers "Add a new home" or "Add to pipeline". */

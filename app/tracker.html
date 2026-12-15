@@ -969,7 +969,9 @@ td .bar{height:7px}
 .plusbtn{display:inline-flex;align-items:center;gap:7px;border:0;border-radius:8px;padding:7px 14px;font-size:14px;font-weight:700;cursor:pointer;background:var(--yellow);color:#1D2733;white-space:nowrap}
 .whomenu.down{top:calc(100% + 6px);bottom:auto;left:auto;right:0;min-width:180px;box-shadow:0 12px 30px rgba(0,0,0,.35)}
 .co-steps{display:flex;gap:6px;margin:4px 0 12px;flex-wrap:wrap}.co-steps span{font-size:12px;padding:3px 10px;border-radius:999px;background:var(--panel2);color:var(--muted);font-weight:600}.co-steps span.on{background:var(--yellow);color:#1D2733}.co-steps span.done{background:var(--green-soft);color:var(--green)}
-.co-line{display:flex;gap:6px;margin-bottom:6px}.co-line input{flex:1}.addproj>.btn{width:100%}.addmenu[hidden]{display:none}.addmenu button{font-size:15px;padding:10px 12px}
+.co-line{display:flex;gap:6px;margin-bottom:6px}
+a.plusbtn,a.btn{text-decoration:none;display:inline-flex;align-items:center}
+@media (max-width:820px){.cosgrid{grid-template-columns:1fr!important}}.co-line input{flex:1}.addproj>.btn{width:100%}.addmenu[hidden]{display:none}.addmenu button{font-size:15px;padding:10px 12px}
 .whomenu{position:absolute;left:0;right:0;bottom:calc(100% + 6px);background:#26323F;border:1px solid rgba(255,255,255,.14);border-radius:10px;box-shadow:0 -12px 30px rgba(0,0,0,.4);padding:6px;display:grid;gap:2px;max-height:60vh;overflow:auto;z-index:5}
 .whomenu button{display:flex;align-items:center;gap:10px;width:100%;background:none;border:0;border-radius:6px;padding:6px 8px;color:#E9EDF0;text-align:left}
 .whomenu button:hover,.whomenu button:focus-visible{background:rgba(255,255,255,.09)}
@@ -1624,7 +1626,7 @@ function renderMain(){
   if(!offline&&!loaded){m.innerHTML=`<div class="empty"><h3>Loading homes…</h3></div>`;return}
   if(view.mode==="job"&&!jobs.find(j=>j.id===view.jobId))view={mode:"home"};
   if(view.mode==="ops"&&!isOps(me))view={mode:"home"};
-  m.innerHTML=view.mode==="archive"?archiveHTML():view.mode==="library"?libraryHTML():view.mode==="settings"?settingsHTML():view.mode==="home"?homeHTML():view.mode==="pipeline"?pipelineHTML():view.mode==="overview"?overviewHTML():view.mode==="mine"?mineHTML():view.mode==="areas"||view.mode==="contacts"?contactsHTML():view.mode==="ops"?opsHTML():jobHTML();
+  m.innerHTML=view.mode==="archive"?archiveHTML():view.mode==="library"?libraryHTML():view.mode==="settings"?settingsHTML():view.mode==="home"?homeHTML():view.mode==="pipeline"?pipelineHTML():view.mode==="overview"?overviewHTML():view.mode==="mine"?mineHTML():view.mode==="areas"||view.mode==="contacts"?contactsHTML():view.mode==="ops"?opsHTML():view.mode==="cos"?cosHTML():jobHTML();
   if((view.mode==="home"||view.mode==="ops")&&typeof notifPlace==="function")notifPlace(m)
 }
 
@@ -4375,7 +4377,7 @@ function coReqPaint(){
       ${r.step<4?`<button type="button" class="btn primary" data-crgo="${r.step+1}">${r.step===3?"Review":"Next"}</button>`:r.canPrice?`<button type="button" class="btn primary" data-crsave="1" ${r.busy?"disabled":""}>${r.busy?"Sending…":"Send for signatures"}</button>`:`<button type="button" class="btn primary" data-crsend="1" ${r.busy?"disabled":""}>${r.busy?"Sending…":"Send to PM"}</button>`}</div></div></form>`;
   if(!d.open)d.showModal();
 }
-function coReqClose(){const d=document.getElementById("coReqDlg");if(d&&d.open)d.close();coReq=null}
+function coReqClose(){const d=document.getElementById("coReqDlg");if(d&&d.open)d.close();coReq=null;if(view.mode==="cos")cosLoad()}
 async function coReqSave(send){
   const r=coReq,sb=window.jtSupabase,j=jobs.find(x=>x.id===r.jid);
   const lines=r.lines.filter(l=>l.desc.trim()||coNum(l.price)!=null).map(l=>({desc:l.desc.trim(),cost_code_id:l.cost_code_id||null,price:coNum(l.price)||0,cost:l.cost??null}));
@@ -4430,39 +4432,108 @@ async function coReopen(r,after){
   if(error){toast(error.message);return}
   if(after)after();await coReqOpen(r.job_id);if(coReq){coReqLoad(data||{...r,status:"draft"});coReqPaint()}
 }
-window.jtCoList=async function(pmId,pmName){
-  const sb=window.jtSupabase;if(!sb)return;
-  let d=document.getElementById("coListDlg");if(!d){d=document.createElement("dialog");d.id="coListDlg";document.body.appendChild(d);
-    d.addEventListener("click",ev=>{const t=ev.target.closest("button");if(!t)return;
-      if(t.dataset.clx){d.close();return}
-      if(t.dataset.clnew){const pk=d.querySelector("#clPick");pk.hidden=false;const sel=d.querySelector("#clHome");sel.focus();
-        sel.onchange=()=>{if(sel.value){const id=sel.value;d.close();coReqOpen(id)}};return}
-      if(t.dataset.clopen){const r=(d._rows||[]).find(x=>x.id===t.dataset.clopen);if(!r)return;d.close();coReqOpen(r.job_id).then(()=>{if(coReq){coReqLoad(r);coReqPaint()}})}
-      if(t.dataset.cledit){const r=(d._rows||[]).find(x=>x.id===t.dataset.cledit);if(!r)return;coReopen(r,()=>d.close())}
-      const pick=v=>{const[id,role]=String(v).split("|");return{r:(d._rows||[]).find(x=>x.id===id),role}};
-      if(t.dataset.cltext){const{r,role}=pick(t.dataset.cltext);if(r)coTextLink(r,role,d._ph)}
-      if(t.dataset.clcopy){const{r,role}=pick(t.dataset.clcopy);if(!r)return;const u=coLinkFor(r,role);(navigator.clipboard?navigator.clipboard.writeText(u):Promise.reject()).then(()=>toast("Link copied"),()=>window.prompt("Copy this link:",u))}
-      if(t.dataset.clmail){const r=(d._rows||[]).find(x=>x.id===t.dataset.clmail);if(!r)return;t.disabled=true;t.textContent="Sending…";
-        window.jtSupabase.functions.invoke("bt-co-sign",{body:{action:"notify",t:r.pm_token}}).then(({data:n,error})=>{t.disabled=false;t.textContent=r.status==="pm"?"Email PM":"Email customer";
-          toast(!error&&n&&n.sent?`Emailed the signing link to ${(n.to||[]).join(", ")}`:`Couldn't email: ${(n&&n.reason)||(error&&error.message)||"unknown problem"}`)})}})}
-  d.innerHTML=`<div class="dlg"><h2 style="margin:0">Change orders</h2><p class="dim">Loading…</p></div>`;if(!d.open)d.showModal();
-  let q=sb.from("bt_co_docs").select("*,bt_co_signatures(role,signer)").in("status",["draft","pm","customer"]).order("updated_at",{ascending:false});if(pmId)q=q.eq("pm_id",pmId);
-  const {data,error}=await q;if(error){d.innerHTML=`<div class="dlg"><h2 style="margin:0">Change orders</h2><p style="color:var(--red)">${esc(error.message)}</p><button class="btn" data-clx="1">Close</button></div>`;return}
-  const pmIds=[...new Set((data||[]).map(r=>r.pm_id).filter(Boolean))];let ph={};
-  if(pmIds.length){try{const {data:pp}=await sb.from("people").select("id,name,phone").in("id",pmIds);(pp||[]).forEach(p=>ph[p.id]=p)}catch(_){}}
-  d._ph=ph;
-  const rows=d._rows=data||[],home=id=>(jobs.find(j=>j.id===id)||{}).name||"Home",cust=r=>(r.customers&&r.customers.length?r.customers.map(c=>c.name).filter(Boolean).join(" & "):r.customer_name)||"";
-  const item=(r,btn)=>`<li style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line)"><div><b>#${r.co_seq} ${esc(r.title)}</b><br><small class="dim">${esc(home(r.job_id))}${cust(r)?" · "+esc(cust(r)):""}${r.total_price?" · "+coMoney(r.total_price):""}${r.requested_by_name?" · from "+esc(r.requested_by_name):""}</small></div>${btn}</li>`;
-  const grp=(t,l,btn)=>l.length?`<h3 style="margin:14px 0 4px">${t} <span class="dim">(${l.length})</span></h3><ul style="list-style:none;margin:0;padding:0">${l.map(r=>item(r,btn(r))).join("")}</ul>`:"";
-  const sig=rows.filter(r=>r.status==="pm"),dr=rows.filter(r=>r.status==="draft"),cu=rows.filter(r=>r.status==="customer");
-  d.innerHTML=`<div class="dlg" style="max-width:640px"><div style="display:flex;justify-content:space-between;align-items:center"><h2 style="margin:0">Change orders${pmName?` · ${esc(pmName)}`:""}</h2><span style="display:flex;gap:8px"><button class="plusbtn" data-clnew="1"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Start change order</button><button class="btn" data-clx="1">Close</button></span></div>
-    <div id="clPick" hidden style="margin-top:12px"><label class="f">Which home?<select id="clHome"><option value="">— Pick the home —</option>${jobs.filter(j=>j.id!=="admin"&&(!pmName||j.pm===pmName)).sort((a,b)=>(a.name||"").localeCompare(b.name||"",undefined,{numeric:true})).map(j=>`<option value="${esc(j.id)}">${esc(j.name)}</option>`).join("")}</select></label></div>
-    ${rows.length?"":`<p class="dim">Nothing open right now.</p>`}
-    ${grp("Waiting on the PM's signature",sig,r=>`<span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end"><button class="btn" data-cledit="${r.id}">Edit</button><button class="btn" data-cltext="${r.id}|pm">Text PM</button><button class="btn" data-clmail="${r.id}">Email PM</button><button class="btn" data-clcopy="${r.id}|pm">Copy link</button>${r.pm_token?`<a class="btn primary" href="${CO_SIGN+encodeURIComponent(r.pm_token)}" target="_blank" rel="noopener">Sign</a>`:""}</span>`)}
-    ${grp("Drafts to finish",dr,r=>`<button class="btn" data-clopen="${r.id}">Continue</button>`)}
-    ${grp("Waiting on the customer",cu,r=>`<span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end"><button class="btn" data-cledit="${r.id}">Edit</button><button class="btn primary" data-cltext="${r.id}|customer">Text customer</button><button class="btn" data-clmail="${r.id}">Email customer</button><button class="btn" data-clcopy="${r.id}|customer">Copy link</button></span>`)}
-    ${sig.length?`<p class="dim small" style="margin-top:10px">The customer's Text, Email and Copy link buttons show once the PM signs (the customer is emailed automatically then).</p>`:""}</div>`;
-};
+/* Change Orders page: same layout as BuildTrack's (filters, list, detail with the signing steps). */
+const COV={rows:null,filter:"open",sel:null,pm:null,pmName:"",ph:{},msg:"",busy:false};
+window.jtCoList=function(pmId,pmName){COV.pm=pmId||null;COV.pmName=pmName||"";COV.sel=null;COV.msg="";view={mode:"cos"};try{closeDrawer()}catch(_){}render();cosLoad()};
+async function cosLoad(){const sb=window.jtSupabase;if(!sb)return;
+  const {data,error}=await sb.from("bt_co_docs").select("*,bt_co_signatures(role,signer,name,signed_at)").order("updated_at",{ascending:false});
+  if(error){COV.msg="!"+error.message;COV.rows=COV.rows||[]}else COV.rows=data||[];
+  const ids=[...new Set(COV.rows.map(r=>r.pm_id).filter(Boolean))];
+  if(ids.length){try{const {data:pp}=await sb.from("people").select("id,name,phone").in("id",ids);(pp||[]).forEach(p=>COV.ph[p.id]=p)}catch(_){}}
+  if(COV.sel)COV.sel=COV.rows.find(r=>r.id===COV.sel.id)||null;if(view.mode==="cos")render()}
+const coSt={draft:["Draft",""],pm:["Waiting on PM","req"],customer:["Waiting on customer","req"],approved:["Signed","pass"],declined:["Not approved","fail"],void:["Void",""]};
+const coPillH=s=>{const[t,c]=coSt[s]||[s,""];return`<span class="ipill ${c}" ${c?"":'style="background:var(--panel2);color:var(--muted)"'}>${t}</span>`};
+const coHomeName=id=>(jobs.find(j=>j.id===id)||{}).name||"—";
+const coCustNames=r=>coCustList(r).map(c=>c.name).filter(Boolean).join(" & ");
+const coCustSig=(r,i)=>(r.bt_co_signatures||[]).find(x=>x.role==="customer"&&(x.signer||0)===i);
+const coCustTok=(r,i)=>((r.cust_tokens||[r.cust_token])[i])||"";
+function cosHTML(){
+  const msg=COV.msg?`<div class="panel" style="padding:10px 14px;margin-bottom:12px;color:${COV.msg[0]==="!"?"var(--red)":"var(--green)"}">${esc(COV.msg.replace(/^!/,""))}</div>`:"";
+  return`<div class="top"><div class="toprow" style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+    <div><h2 style="margin:0">Change Orders${COV.pmName?` · ${esc(COV.pmName)}`:""}</h2><p class="dim" style="margin:2px 0 0">Build it, the PM signs, the customer signs with a finger on their phone, and the budget updates.</p></div>
+    <div style="display:flex;gap:8px">${COV.sel?`<button class="btn" data-cos="back">← All change orders</button>`:""}
+    <button class="plusbtn" data-cos="new"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Start change order</button></div></div></div>
+    <div class="body">${msg}${COV.rows===null?`<p class="dim">Loading…</p>`:COV.sel?cosDetailHTML(COV.sel):cosListHTML()}</div>`;
+}
+function cosListHTML(){
+  const rows=(COV.rows||[]).filter(r=>!COV.pm||r.pm_id===COV.pm);
+  const F=[["open","Open",r=>["draft","pm","customer"].includes(r.status)],["pm","Waiting on PM",r=>r.status==="pm"],["customer","Waiting on customer",r=>r.status==="customer"],
+    ["approved","Signed",r=>r.status==="approved"],["declined","Not approved / void",r=>r.status==="declined"||r.status==="void"],["all","All",()=>true]];
+  const f=F.find(x=>x[0]===COV.filter)||F[0],list=rows.filter(f[2]);
+  const th=(h,r)=>`<th style="padding:8px 12px;text-align:${r?"right":"left"};font-size:11px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.06em">${h}</th>`;
+  return`<div class="cfilter" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px">${F.map(x=>`<button type="button" class="${x[0]===f[0]?"on":""}" data-cosf="${x[0]}">${x[1]} <b style="margin-left:4px">${rows.filter(x[2]).length}</b></button>`).join("")}</div>
+    ${list.length?`<section class="panel" style="padding:0;overflow:auto"><table style="width:100%;border-collapse:collapse;font-size:14px"><thead><tr style="background:var(--panel2);border-bottom:1px solid var(--line)">${th("CO")}${th("Home")}${th("What's changing")}${th("Customer")}${th("Amount",1)}${th("Status")}${th("Updated")}</tr></thead>
+      <tbody>${list.map(r=>`<tr style="border-bottom:1px solid var(--line);cursor:pointer" data-coso="${r.id}"><td style="padding:10px 12px;white-space:nowrap"><b>CO #${r.co_seq}</b></td><td style="padding:10px 12px;white-space:nowrap">${esc(coHomeName(r.job_id))}</td>
+        <td style="padding:10px 12px;max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(r.title)}</td><td style="padding:10px 12px;color:var(--muted)">${esc(coCustNames(r)||"—")}</td>
+        <td style="padding:10px 12px;text-align:right;font-weight:700">${coMoney(r.total_price)}</td><td style="padding:10px 12px">${coPillH(r.status)}</td><td style="padding:10px 12px;color:var(--muted);white-space:nowrap">${new Date(r.updated_at).toLocaleDateString()}</td></tr>`).join("")}</tbody></table></section>`
+    :`<section class="panel" style="text-align:center;padding:2.5rem" ><p class="dim" style="margin:0">${rows.length?"Nothing here.":"No change orders yet. Tap <b>Start change order</b> to make the first one."}</p></section>`}`;
+}
+function cosDetailHTML(r){
+  const pm=COV.ph[r.pm_id]||{},sigPM=(r.bt_co_signatures||[]).find(x=>x.role==="pm"),custs=coCustList(r);
+  const when=t=>new Date(t).toLocaleString([], {month:"short",day:"numeric",hour:"numeric",minute:"2-digit"});
+  const step=(role,label,who,i)=>{const sg=role==="pm"?sigPM:coCustSig(r,i);const sent=role==="pm"?r.emailed_pm_at:((r.emailed_customers||{})[String(i)]||(i===0?r.emailed_customer_at:null));
+    return`<div style="display:flex;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line)"><span style="font-size:18px;color:${sg?"var(--green)":"#8A6400"}">${sg?"✓":"◷"}</span>
+      <div style="flex:1"><b>${label}</b> · ${esc(who||"")}<div class="dim small">${sg?`Signed by ${esc(sg.name)} · ${new Date(sg.signed_at).toLocaleString()}`:`Not signed yet${sent?` · emailed ${when(sent)}`:""}`}</div></div></div>`};
+  const full=`style="width:100%;margin-bottom:8px;justify-content:center"`;
+  let act="";
+  if(r.status==="pm")act=`<p class="dim small" style="text-transform:uppercase;letter-spacing:.06em;font-weight:700;margin:0 0 8px">Step 1 · ${esc(pm.name||"PM")} signs</p>
+    <a class="plusbtn" ${full} href="${CO_SIGN+encodeURIComponent(r.pm_token||"")}" target="_blank" rel="noopener">PM signs on this device</a>
+    <a class="btn" ${full} href="${CO_SIGN+encodeURIComponent(r.pm_token||"")}&then=customer" target="_blank" rel="noopener">Customer signs on this device</a>
+    <p class="dim small" style="margin:-2px 0 10px">Both on this device: the PM signs first, then it switches over for the customer.</p>
+    <div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn" style="flex:1" data-cosact="textpm">Text PM</button><button class="btn" style="flex:1" data-cosact="email">Email PM</button><button class="btn" style="flex:1" data-cosact="copy|pm">Copy link</button></div>
+    ${r.emailed_pm_at?`<p class="small" style="color:var(--green);margin:8px 0 0">✓ Emailed to ${esc(pm.name||"")} ${when(r.emailed_pm_at)}</p>`:""}
+    <p class="dim small" style="margin:8px 0 0">Once ${esc(pm.name||"the PM")} signs, each customer's Text and Copy link show up here (and they're emailed automatically).</p>`;
+  else if(r.status==="customer"){const left=custs.map((c,i)=>({c,i})).filter(x=>!coCustSig(r,x.i));
+    act=`<p class="dim small" style="text-transform:uppercase;letter-spacing:.06em;font-weight:700;margin:0 0 8px">Step 2 · ${esc(left.map(x=>x.c.name).join(" & ")||"Customer")} sign${left.length>1?"":"s"}</p>
+    <a class="plusbtn" ${full} href="${CO_SIGN+encodeURIComponent(coCustTok(r,left[0]?left[0].i:0))}" target="_blank" rel="noopener">Customer signs on this device</a>
+    ${left.map(({c,i})=>`<div style="margin-top:8px"><div style="font-weight:600;margin-bottom:4px">${esc(c.name||"Customer "+(i+1))}${c.phone?` <span class="dim" style="font-weight:400">· ${esc(c.phone)}</span>`:""}</div>
+      <div style="display:flex;gap:6px"><button class="btn" style="flex:1" data-cosact="textc|${i}">Text ${esc(String(c.name||"customer").split(/\s+/)[0])}</button><button class="btn" style="flex:1" data-cosact="copy|${i}">Copy link</button></div></div>`).join("")}
+    <button class="btn" style="width:100%;margin-top:8px;justify-content:center" data-cosact="email">Email ${left.length>1?"everyone who hasn't signed":"customer"}</button>
+    ${r.email_note?`<p class="small" style="color:var(--red);margin:8px 0 0">Email didn't go out: ${esc(r.email_note)}</p>`:""}
+    <p class="dim small" style="margin:8px 0 0">"On this device" opens the signing page so you can hand them the phone or iPad.</p>`}
+  else if(r.status==="approved")act=`<p class="dim small" style="text-transform:uppercase;letter-spacing:.06em;font-weight:700;margin:0 0 8px">Signed by everyone</p>
+    <p class="small" style="color:${r.jt_doc_id?"var(--green)":"var(--muted)"}">${r.jt_doc_id?"✓ Filed in this home's Docs (Contracts).":"The signed copy is being filed in the home's Docs."}</p>
+    <button class="btn" style="width:100%;justify-content:center" data-cosact="copy|0">Copy the customer's link (to download their copy)</button>`;
+  else if(r.status==="declined")act=`<p class="dim small" style="text-transform:uppercase;font-weight:700">Not approved</p><p>${esc(r.declined_note||"The customer didn't leave a note.")}</p>`;
+  else if(r.status==="void")act=`<p class="dim">This change order is void.</p>`;
+  const open=["pm","customer","declined"].includes(r.status);
+  return`<div style="display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:16px;align-items:start" class="cosgrid">
+    <section class="panel"><div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px"><div><p class="dim small" style="margin:0">CO #${r.co_seq} · ${esc(coHomeName(r.job_id))}</p>
+      <h3 style="margin:2px 0 4px">${esc(r.title)}</h3><p class="dim small" style="margin:0">For ${esc(coCustNames(r)||"—")}${r.requested_by_name?` · started by ${esc(r.requested_by_name)}`:""}</p></div>${coPillH(r.status)}</div>
+      ${r.reason?`<p style="white-space:pre-wrap;margin:12px 0 0">${esc(r.reason)}</p>`:""}
+      <table style="width:100%;border-collapse:collapse;font-size:14px;margin-top:12px"><thead><tr style="border-bottom:1px solid var(--line)"><th style="text-align:left;padding:6px 0;font-size:11px;color:var(--muted);text-transform:uppercase">Description</th><th style="text-align:right;padding:6px 0;font-size:11px;color:var(--muted);text-transform:uppercase">Customer price</th></tr></thead>
+      <tbody>${(r.lines||[]).map(l=>`<tr style="border-bottom:1px solid var(--line)"><td style="padding:7px 0">${esc(l.desc)}</td><td style="padding:7px 0;text-align:right">${coMoney(l.price)}</td></tr>`).join("")}
+      <tr><td style="padding:9px 0;font-weight:700">Total</td><td style="padding:9px 0;text-align:right;font-weight:700">${coMoney(r.total_price)}</td></tr></tbody></table>
+      <p style="margin:6px 0 12px">Schedule: <b>${r.days_added?`${r.days_added>0?"+":""}${r.days_added} day${Math.abs(r.days_added)===1?"":"s"}`:"no change"}</b></p>
+      ${step("pm","Project manager",pm.name)}${custs.map((c,i)=>step("customer","Customer",c.name,i)).join("")}</section>
+    <div><section class="panel" style="margin-bottom:12px">${act}</section>
+      ${open?`<button class="btn" style="width:100%;margin-bottom:6px;justify-content:center" data-cosact="edit">✎ Change it (wipes signatures)</button><button class="btn" style="width:100%;color:var(--red);justify-content:center" data-cosact="void">✕ Void</button>`:""}</div></div>`;
+}
+document.addEventListener("click",async e=>{
+  if(view.mode!=="cos")return;const t=e.target.closest("[data-cos],[data-cosf],[data-coso],[data-cosact]");if(!t||t.closest("dialog"))return;
+  if(t.dataset.cos==="back"){COV.sel=null;COV.msg="";render();return}
+  if(t.dataset.cos==="new"){coPickHome();return}
+  if(t.dataset.cosf){COV.filter=t.dataset.cosf;render();return}
+  if(t.dataset.coso){const r=(COV.rows||[]).find(x=>x.id===t.dataset.coso);if(!r)return;COV.msg="";
+    if(r.status==="draft"){await coReqOpen(r.job_id);if(coReq){coReqLoad(r);coReqPaint()}}else{COV.sel=r;render()}return}
+  const r=COV.sel;if(!r||!t.dataset.cosact)return;const[a,arg]=t.dataset.cosact.split("|");
+  if(a==="textpm")coTextLink(r,"pm",COV.ph);
+  else if(a==="textc")coTextTo(r,+arg);
+  else if(a==="copy"){const u=CO_SIGN+encodeURIComponent(arg==="pm"?r.pm_token:coCustTok(r,+arg));(navigator.clipboard?navigator.clipboard.writeText(u):Promise.reject()).then(()=>toast("Link copied"),()=>window.prompt("Copy this link:",u))}
+  else if(a==="email"){t.disabled=true;const {data:n,error}=await window.jtSupabase.functions.invoke("bt-co-sign",{body:{action:"notify",t:r.pm_token}});t.disabled=false;
+    COV.msg=!error&&n&&n.sent?`Emailed the signing link to ${(n.to||[]).join(", ")}.`:`!Couldn't email: ${(n&&n.reason)||(error&&error.message)||"unknown problem"}`;await cosLoad()}
+  else if(a==="edit")coReopen(r,()=>{COV.sel=null});
+  else if(a==="void"){if(!confirm(`Void CO #${r.co_seq}? The signing links stop working.`))return;const {error}=await window.jtSupabase.rpc("bt_co_void",{p_id:r.id});COV.msg=error?"!"+error.message:`CO #${r.co_seq} voided.`;await cosLoad()}
+});
+function coTextTo(r,i){const home=coHomeName(r.job_id),c=coCustList(r)[i]||{},first=String(c.name||"").split(/\s+/)[0]||"there",u=CO_SIGN+encodeURIComponent(coCustTok(r,i)),ios=/iPhone|iPad|Mac/.test(navigator.userAgent)?"&":"?";
+  location.href=`sms:${encodeURIComponent(c.phone||"")}${ios}body=${encodeURIComponent(`Hi ${first}, this is Bison Developments. Here's change order #${r.co_seq} for your home at ${home} (${r.title}). Please review and sign with your finger here: ${u}`)}`}
+function coPickHome(){
+  let d=document.getElementById("coPickDlg");if(!d){d=document.createElement("dialog");d.id="coPickDlg";document.body.appendChild(d)}
+  const list=jobs.filter(j=>j.id!=="admin"&&(!COV.pmName||j.pm===COV.pmName)).sort((a,b)=>(a.name||"").localeCompare(b.name||"",undefined,{numeric:true}));
+  d.innerHTML=`<form class="dlg" method="dialog"><h2 style="margin:0 0 8px">Start change order</h2><label class="f">Which home?<select id="coPickSel"><option value="">— Pick the home —</option>${list.map(j=>`<option value="${esc(j.id)}">${esc(j.name)}</option>`).join("")}</select></label>
+    <div class="actions" style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px"><button class="btn" value="cancel">Cancel</button></div></form>`;
+  d.showModal();d.querySelector("#coPickSel").onchange=ev=>{const v=ev.target.value;if(v){d.close();coReqOpen(v)}};
+}
 document.addEventListener("click",e=>{const b=e.target.closest("[data-coreq]");if(b){e.stopPropagation();document.querySelectorAll(".addmenu").forEach(x=>x.hidden=true);coReqOpen(b.dataset.coreq)}});
 /* Add project: one yellow button in the sidebar that offers "Add a new home" or "Add to pipeline". */
 document.addEventListener("click",e=>{

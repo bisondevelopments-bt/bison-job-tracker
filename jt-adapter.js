@@ -219,7 +219,8 @@
     let pm = null; try { pm = hub.me ? viewAsPM() : null; } catch (_) {}
     const key = pm ? pm.id : "all";
     if (coFor !== key) { coFor = key; coCount = 0; changeOrderCount(pm); }
-    return `<button type="button" data-btco="1" title="${pm ? "Change orders waiting on the PM's signature" : "Change orders waiting on a signature"}">Change orders<span class="count">${coCount || ""}</span></button>`;
+    let on = false; try { on = view.mode === "cos"; } catch (_) {}
+    return `<button type="button" data-btco="1" class="${on ? "on" : ""}" title="${pm ? "Change orders waiting on the PM's signature" : "Change orders waiting on a signature"}">Change orders<span class="count">${coCount || ""}</span></button>`;
   };
   // "Send a receipt": PMs and field people open their own receipt link (debit-card receipts → BuildTrack's queue).
   // An admin with the picker set to one of them opens that person's link, to see what they see.

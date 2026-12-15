@@ -556,3 +556,14 @@ alter table public.people add constraint people_role_check check (role in ('admi
 
 -- Renamed to my_role(); nothing uses the old name any more.
 drop function if exists public.hub_role();
+
+-- One time (Dec 2026): Gas Rough in now shows only on homes with "Gas" picked under Extras.
+-- Homes that already started gas work get Gas added so nothing disappears. Runs once per home.
+update public.jt_job_details d set data = jsonb_set(
+    jsonb_set(d.data, '{opts,extras}', coalesce(d.data#>'{opts,extras}','[]'::jsonb) || '["gas"]'::jsonb, true),
+    '{gasBackfill}', 'true'::jsonb, true)
+where d.data ? 'opts' and jsonb_typeof(d.data#>'{opts,extras}') = 'array'
+  and not (d.data#>'{opts,extras}') ? 'gas' and not coalesce((d.data->>'gasBackfill')::boolean,false)
+  and ( (d.data#>'{state,p3-gas-rough-in}' is not null and d.data#>'{state,p3-gas-rough-in}' <> '{}'::jsonb
+         and not coalesce((d.data#>>'{state,p3-gas-rough-in,na}')::boolean,false))
+     or coalesce((d.data#>>'{state,p3-gas-rough-in--gas-rough-in-photos,done}'),'') <> '' );

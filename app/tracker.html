@@ -1207,14 +1207,14 @@ const SCHEDULE=[
   ["Pour Concrete Porches",["ready","ordered","drop","start","end","done"],[],{porch:["concrete","both"]}],
   ["Siding",DAT],["Gutters",DAT],
   ["Water Line",DAT],
-  ["HVAC Rough in",DAT,["HVAC rough-in photos",INSP]],["Plumbing Rough in",DAT,["Tubs","Install roofing boots","Plumbing rough-in photos",INSP]],["Electrical Rough in",DAT,["Electrical rough-in photos",INSP]],
-  ["Insulation",DAT,["Moisture Barrier"]],["Gas Rough in",["na","ordered","pf","done"],["Gas rough-in photos"]],
+  ["HVAC Rough in",DAT,["HVAC rough-in photos",INSP]],["Gas Rough in",["na","ordered","pf","done"],["Gas rough-in photos"],{extras:"gas"}],["Plumbing Rough in",DAT,["Tubs","Install roofing boots","Plumbing rough-in photos",INSP]],["Electrical Rough in",DAT,["Electrical rough-in photos",INSP]],
+  ["Insulation",DAT,["Moisture Barrier"]],
   ["Additional Concrete",["start","end","done"],["HVAC Pads",["Sidewalks",["done"],{extras:"sidewalk"}],["Concrete Drive",["done"],{extras:"drive"}]]]]},
  {id:"p4",home:"site",name:"Phase 4: Interior",dates:true,tasks:[
   ["Drywall",ORD],["Door/Trim",ORD],["Floors",ORD],["Paint Rough in",["done"]],["Cabinets",ORD],
   ["Tile",DAT,[["Tile Shower",["done"],{extras:"tileShower"}],["Tile Bathroom Floors",["done"],{extras:"tileFloor"}],["Tile Backsplash",["done"],{extras:"tileBacksplash"}]],{extras:["tileShower","tileFloor","tileBacksplash"]}],
   ["Fireplace",["ready","ordered","drop","start","end","done"],[],{extras:"fireplace"}],
-  ["Electrical Trim out",["done"]],["Electrical State Final",["ready","ordered","pf","done"]],["Insulation Trimout",["done"]],
+  ["Electrical Trim out",["done"]],["Call in final Electrical",["ready","ordered","pf","done"],[],undefined,"electrical-state-final"],["Insulation Trimout",["done"]],
   ["HVAC Trim out",["done"]],["HVAC State Final",["done"],[INSP]],["Plumbing Trim out",DAT],["Paint Trim Out",DAT],
   ["Punchout",DAT,["Mailbox","Closet Shelves","Transition Strips","Toiletries","Mirrors","Door Knobs/Stops","Exterior Door Hinges","Confirm all utilities"]],
   ["Appliances",ORD],["Garage Door",["done"]]]},
@@ -1248,7 +1248,7 @@ const OPTIONS=[
  {id:"porch",q:"What type of porches?",short:"Porches",choices:[["wood","Wood"],["concrete","Concrete"],["both","Both"],["none","None"]],when:{homeType:"site"}},
  {id:"sewer",q:"Septic or sewer?",short:"Septic / sewer",choices:[["septic","Septic"],["sewer","Sewer"]]},
  {id:"extras",q:"Choose any additional that apply",short:"Extras",multi:true,hint:"Leave all unchecked if none apply.",
-  choices:[["tileShower","Tile shower"],["tileFloor","Tile bathroom floors"],["tileBacksplash","Tile backsplash"],["fireplace","Fireplace"],["sidewalk","Sidewalk"],["shrubs","Shrubs"],["drive","Concrete drive"]],when:{homeType:"site"}},
+  choices:[["tileShower","Tile shower"],["tileFloor","Tile bathroom floors"],["tileBacksplash","Tile backsplash"],["fireplace","Fireplace"],["gas","Gas"],["sidewalk","Sidewalk"],["shrubs","Shrubs"],["drive","Concrete drive"]],when:{homeType:"site"}},
  {id:"days",q:"Days to complete",short:"Days to complete",type:"number",presets:[45,90,120,150,180],
   hint:"The countdown starts the day site work starts (the first Phase 2 item checked off). The home's due date is that day plus this many days."}
 ];
@@ -1478,7 +1478,7 @@ function settingsHTML(){
          <td class="ra">${s.hide?`<button type="button" class="linkbtn plain" data-tpa="restore|s|${s.key}">Put back</button>`:`<button type="button" class="linkbtn" data-tpa="hide|s|${s.key}">Remove</button>`}</td></tr>`})});
     h+=`</tbody></table></div><button type="button" class="btn sm" data-tpa="addtask|${p.id}">+ Add task</button></section>`}
   return h}
-const EXTRA_LBL={drive:"concrete drive",fireplace:"fireplace",shrubs:"shrubs",sidewalk:"sidewalk",tileShower:"tile shower",tileFloor:"tile bathroom floors",tileBacksplash:"tile backsplash"};
+const EXTRA_LBL={drive:"concrete drive",fireplace:"fireplace",gas:"gas",shrubs:"shrubs",sidewalk:"sidewalk",tileShower:"tile shower",tileFloor:"tile bathroom floors",tileBacksplash:"tile backsplash"};
 function condLabel(c){if(!c)return"";const o=[];
   if(c.homeType&&!c.foundation)o.push(c.homeType==="mfg"?"Manufactured only":"Site-built only");
   if(c.foundation)o.push(c.foundation==="crawl"?"Crawl space only":"Slab only");

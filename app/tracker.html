@@ -4477,15 +4477,15 @@ function cosDetailHTML(r){
   const full=`style="width:100%;margin-bottom:8px;justify-content:center"`;
   let act="";
   if(r.status==="pm")act=`<p class="dim small" style="text-transform:uppercase;letter-spacing:.06em;font-weight:700;margin:0 0 8px">Step 1 · ${esc(pm.name||"PM")} signs</p>
-    <a class="plusbtn" ${full} href="${CO_SIGN+encodeURIComponent(r.pm_token||"")}" target="_blank" rel="noopener">PM signs on this device</a>
-    <a class="btn" ${full} href="${CO_SIGN+encodeURIComponent(r.pm_token||"")}&then=customer" target="_blank" rel="noopener">Customer signs on this device</a>
+    <a class="plusbtn" ${full} href="${CO_SIGN+encodeURIComponent(r.pm_token||"")}&from=jt">PM signs on this device</a>
+    <a class="btn" ${full} href="${CO_SIGN+encodeURIComponent(r.pm_token||"")}&then=customer&from=jt">Customer signs on this device</a>
     <p class="dim small" style="margin:-2px 0 10px">Both on this device: the PM signs first, then it switches over for the customer.</p>
     <div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn" style="flex:1" data-cosact="textpm">Text PM</button><button class="btn" style="flex:1" data-cosact="email">Email PM</button><button class="btn" style="flex:1" data-cosact="copy|pm">Copy link</button></div>
     ${r.emailed_pm_at?`<p class="small" style="color:var(--green);margin:8px 0 0">✓ Emailed to ${esc(pm.name||"")} ${when(r.emailed_pm_at)}</p>`:""}
     <p class="dim small" style="margin:8px 0 0">Once ${esc(pm.name||"the PM")} signs, each customer's Text and Copy link show up here (and they're emailed automatically).</p>`;
   else if(r.status==="customer"){const left=custs.map((c,i)=>({c,i})).filter(x=>!coCustSig(r,x.i));
     act=`<p class="dim small" style="text-transform:uppercase;letter-spacing:.06em;font-weight:700;margin:0 0 8px">Step 2 · ${esc(left.map(x=>x.c.name).join(" & ")||"Customer")} sign${left.length>1?"":"s"}</p>
-    <a class="plusbtn" ${full} href="${CO_SIGN+encodeURIComponent(coCustTok(r,left[0]?left[0].i:0))}" target="_blank" rel="noopener">Customer signs on this device</a>
+    <a class="plusbtn" ${full} href="${CO_SIGN+encodeURIComponent(coCustTok(r,left[0]?left[0].i:0))}&from=jt">Customer signs on this device</a>
     ${left.map(({c,i})=>`<div style="margin-top:8px"><div style="font-weight:600;margin-bottom:4px">${esc(c.name||"Customer "+(i+1))}${c.phone?` <span class="dim" style="font-weight:400">· ${esc(c.phone)}</span>`:""}</div>
       <div style="display:flex;gap:6px"><button class="btn" style="flex:1" data-cosact="textc|${i}">Text ${esc(String(c.name||"customer").split(/\s+/)[0])}</button><button class="btn" style="flex:1" data-cosact="copy|${i}">Copy link</button></div></div>`).join("")}
     <button class="btn" style="width:100%;margin-top:8px;justify-content:center" data-cosact="email">Email ${left.length>1?"everyone who hasn't signed":"customer"}</button>

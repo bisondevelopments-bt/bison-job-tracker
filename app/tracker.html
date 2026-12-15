@@ -407,7 +407,16 @@ dialog{max-height:92vh;overflow:auto}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .pstat.s1{color:var(--yellow)}}
 :root[data-theme="dark"] .pstat.s1{color:var(--yellow)}
 .plist2{max-height:none}
-.plist2 li.pdone{opacity:.7}
+.plist2 li/* status pills (same look as the Request Inspection checklist) */
+.pstat{padding:3px 10px;border-radius:999px;font-size:12px;font-weight:700}
+.pstat:hover{text-decoration:none;filter:brightness(1.08)}
+.pstat.s0{background:var(--panel2);color:var(--muted)}
+.pstat.s1{background:var(--yellow-soft);color:#8A6400}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .pstat.s1{color:var(--yellow)}}:root[data-theme="dark"] .pstat.s1{color:var(--yellow)}
+.pstat.s2,.pstat.s3{background:var(--blue-soft);color:var(--blue)}
+.pstat.s4{background:var(--green-soft);color:var(--green)}
+.pstat.sbad{background:var(--red-soft);color:var(--red)}
+.pdone .pnm{opacity:.7}
 /* folded permits */
 /* note pins */
 .bpin{border:0;background:none;color:var(--muted);font-size:12px;font-weight:600;padding:2px 4px;opacity:0}

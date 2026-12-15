@@ -4434,7 +4434,7 @@ async function coReopen(r,after){
 }
 /* Change Orders page: same layout as BuildTrack's (filters, list, detail with the signing steps). */
 const COV={rows:null,filter:"open",sel:null,pm:null,pmName:"",ph:{},msg:"",busy:false};
-window.jtCoList=function(pmId,pmName){COV.pm=pmId||null;COV.pmName=pmName||"";COV.sel=null;COV.msg="";view={mode:"cos"};try{closeDrawer()}catch(_){}render();cosLoad()};
+window.jtCoList=function(pmId,pmName){COV.pm=pmId||null;COV.pmName=pmName||"";COV.sel=null;COV.msg="";view={mode:"cos"};try{closeDrawer()}catch(_){}try{$("#side").classList.remove("open")}catch(_){}render();try{$("main").scrollTop=0}catch(_){}cosLoad()};
 async function cosLoad(){const sb=window.jtSupabase;if(!sb)return;
   const {data,error}=await sb.from("bt_co_docs").select("*,bt_co_signatures(role,signer,name,signed_at)").order("updated_at",{ascending:false});
   if(error){COV.msg="!"+error.message;COV.rows=COV.rows||[]}else COV.rows=data||[];

@@ -1943,10 +1943,9 @@ function inspContacts(j,role){
   return all.filter(c=>rank(c)<9).sort((a,b)=>rank(a)-rank(b)||(!!b.email-!!a.email));
 }
 // Step 1: tick every inspection you're requesting (the one tapped starts ticked). Step 2: one email per inspector.
-function inspAll(j){return allItems(j).filter(t=>!isNA(j,t)).flatMap(t=>{const subs=t.subs.filter(x=>x.f.includes("pf")&&!isNA(j,x));
-  return subs.length?subs.map(x=>({t,x,st:S(j,x.key)})):t.f.includes("pf")?[{t,x:t,st:S(j,t.key)}]:[]})}
+function inspAll(j){return allItems(j).filter(t=>!isNA(j,t)).flatMap(t=>t.subs.filter(x=>x.f.includes("pf")&&!isNA(j,x)).map(x=>({t,x,st:S(j,x.key)})))}
 function inspOpen(j){return inspAll(j).filter(o=>o.st.pf!=="pass"&&inspStage(o.st)===0)}
-const inspLabel=o=>o.x===o.t||/^call in inspection$|^request inspection$/i.test(o.x.name)?o.t.name:o.t.name+": "+o.x.name;
+const inspLabel=o=>/^call in inspection$|^request inspection$/i.test(o.x.name)?o.t.name:o.t.name+": "+o.x.name;
 const list2=a=>a.length<2?a.join(""):a.slice(0,-1).join(", ")+(a.length>2?",":"")+" and "+a[a.length-1];
 function inspDlgEl(){let d=document.getElementById("inspDlg");if(!d){d=document.createElement("dialog");d.id="inspDlg";document.body.appendChild(d)}return d}
 function inspReqDlg(j,key){
@@ -2060,10 +2059,10 @@ function rowHTML(j,t){
   const bits=[];
   if(t.subs.length)bits.push(t.subs.filter(s=>subDone(j,s)).length+" of "+t.subs.length+" sub-tasks");
   if(late)bits.push(diff(x.end,TODAY)+"d past end date");
-  const pct=st==="na"?null:taskPct(j,t),ownInsp=t.f.includes("pf")&&!t.subs.some(s=>s.f.includes("pf"));   // e.g. Gas Rough in: the task itself is inspected
-  return`<tr class="${st} ${t.f.includes("pf")&&!ownInsp?"insprow":""}" data-open="${j.id}|${t.key}">
+  const pct=st==="na"?null:taskPct(j,t);
+  return`<tr class="${st} ${t.f.includes("pf")?"insprow":""}" data-open="${j.id}|${t.key}">
    <td>${completeBox(j,t,st)}</td>
-   <td class="tn">${esc(t.name)}${t.custom?` <button type="button" class="linkbtn plain renbtn" data-crename="${j.id}|${t.key}">Rename</button>`:""}${noteIcon(x)}${bits.length?`<small>${esc(bits.join(" · "))}</small>`:""}${ownInsp&&st!=="na"?`<div style="margin-top:6px">${inspCallBtn(j,t)}</div>`:""}</td>
+   <td class="tn">${esc(t.name)}${t.custom?` <button type="button" class="linkbtn plain renbtn" data-crename="${j.id}|${t.key}">Rename</button>`:""}${noteIcon(x)}${bits.length?`<small>${esc(bits.join(" · "))}</small>`:""}</td>
    <td>${st==="na"?`<span class="dim">—</span>`:OPS_TASKS.has(t.key)?(CLOSE_KEYS.has(t.key)?closeoutBtn(j,t):`<span class="opstag">Handled by ops</span>`):noMat(t)?"":`<div class="schcell">${matBtn(j,t)}${matStage(x)===2?dateLine(x,"delivDate","Delivery",false):""}</div>`}</td>
    <td>${st==="na"?`<span class="dim">—</span>`:OPS_TASKS.has(t.key)?estDate(j,t,"start",false):estDate(j,t,SUBBED.has(t.key)?"expStart":"start",startLate(j,t))}</td>
    <td>${st==="na"?`<span class="dim">—</span>`:estDate(j,t,"end",late)}</td>

@@ -4412,6 +4412,14 @@ async function coReqClick(e){
 /* Sidebar "Change orders": the list opens here in the Job Tracker. A PM sees the ones waiting on his signature and his drafts;
    Operations sees every one still open. Drafts open in the change order window; signing opens the signing page. */
 const CO_SIGN="https://bisondevelopments-bt.github.io/Construction-invoice-processor/co-sign.html?t=";
+const coCustList=r=>(r.customers&&r.customers.length?r.customers:(r.customer_name?[{name:r.customer_name,phone:r.customer_phone,email:r.customer_email}]:[]));
+const coNextCust=r=>{const sg=r.bt_co_signatures||[],n=coCustList(r).length;for(let i=0;i<n;i++)if(!sg.some(s=>s.role==="customer"&&(s.signer||0)===i))return i;return 0};
+const coLinkFor=(r,role)=>CO_SIGN+encodeURIComponent(role==="pm"?r.pm_token:((r.cust_tokens||[r.cust_token])[coNextCust(r)]||r.cust_token||""));
+function coTextLink(r,role,ph){const home=(jobs.find(j=>j.id===r.job_id)||{}).name||"your home",u=coLinkFor(r,role),ios=/iPhone|iPad|Mac/.test(navigator.userAgent)?"&":"?";
+  let phone="",body="";
+  if(role==="pm"){phone=(ph&&ph[r.pm_id]&&ph[r.pm_id].phone)||"";body=`Change order CO #${r.co_seq} for ${home} (${r.title}) is ready for your signature: ${u}`}
+  else{const c=coCustList(r)[coNextCust(r)]||{},first=String(c.name||"").split(/\s+/)[0]||"there";phone=c.phone||"";body=`Hi ${first}, this is Bison Developments. Here's change order #${r.co_seq} for your home at ${home} (${r.title}). Please review and sign with your finger here: ${u}`}
+  location.href=`sms:${encodeURIComponent(phone)}${ios}body=${encodeURIComponent(body)}`}
 /* Edit a change order that was sent but isn't fully signed: it goes back to a draft (any signature is cleared and the old
    links stop working), opens in the change order window, and is sent for signatures again from there. */
 async function coReopen(r,after){
@@ -4428,19 +4436,29 @@ window.jtCoList=async function(pmId,pmName){
     d.addEventListener("click",ev=>{const t=ev.target.closest("button");if(!t)return;
       if(t.dataset.clx){d.close();return}
       if(t.dataset.clopen){const r=(d._rows||[]).find(x=>x.id===t.dataset.clopen);if(!r)return;d.close();coReqOpen(r.job_id).then(()=>{if(coReq){coReqLoad(r);coReqPaint()}})}
-      if(t.dataset.cledit){const r=(d._rows||[]).find(x=>x.id===t.dataset.cledit);if(!r)return;coReopen(r,()=>d.close())}})}
+      if(t.dataset.cledit){const r=(d._rows||[]).find(x=>x.id===t.dataset.cledit);if(!r)return;coReopen(r,()=>d.close())}
+      const pick=v=>{const[id,role]=String(v).split("|");return{r:(d._rows||[]).find(x=>x.id===id),role}};
+      if(t.dataset.cltext){const{r,role}=pick(t.dataset.cltext);if(r)coTextLink(r,role,d._ph)}
+      if(t.dataset.clcopy){const{r,role}=pick(t.dataset.clcopy);if(!r)return;const u=coLinkFor(r,role);(navigator.clipboard?navigator.clipboard.writeText(u):Promise.reject()).then(()=>toast("Link copied"),()=>window.prompt("Copy this link:",u))}
+      if(t.dataset.clmail){const r=(d._rows||[]).find(x=>x.id===t.dataset.clmail);if(!r)return;t.disabled=true;t.textContent="Sending…";
+        window.jtSupabase.functions.invoke("bt-co-sign",{body:{action:"notify",t:r.pm_token}}).then(({data:n,error})=>{t.disabled=false;t.textContent=r.status==="pm"?"Email PM":"Email customer";
+          toast(!error&&n&&n.sent?`Emailed the signing link to ${(n.to||[]).join(", ")}`:`Couldn't email: ${(n&&n.reason)||(error&&error.message)||"unknown problem"}`)})}})}
   d.innerHTML=`<div class="dlg"><h2 style="margin:0">Change orders</h2><p class="dim">Loading…</p></div>`;if(!d.open)d.showModal();
-  let q=sb.from("bt_co_docs").select("*").in("status",["draft","pm","customer"]).order("updated_at",{ascending:false});if(pmId)q=q.eq("pm_id",pmId);
+  let q=sb.from("bt_co_docs").select("*,bt_co_signatures(role,signer)").in("status",["draft","pm","customer"]).order("updated_at",{ascending:false});if(pmId)q=q.eq("pm_id",pmId);
   const {data,error}=await q;if(error){d.innerHTML=`<div class="dlg"><h2 style="margin:0">Change orders</h2><p style="color:var(--red)">${esc(error.message)}</p><button class="btn" data-clx="1">Close</button></div>`;return}
+  const pmIds=[...new Set((data||[]).map(r=>r.pm_id).filter(Boolean))];let ph={};
+  if(pmIds.length){try{const {data:pp}=await sb.from("people").select("id,name,phone").in("id",pmIds);(pp||[]).forEach(p=>ph[p.id]=p)}catch(_){}}
+  d._ph=ph;
   const rows=d._rows=data||[],home=id=>(jobs.find(j=>j.id===id)||{}).name||"Home",cust=r=>(r.customers&&r.customers.length?r.customers.map(c=>c.name).filter(Boolean).join(" & "):r.customer_name)||"";
   const item=(r,btn)=>`<li style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line)"><div><b>#${r.co_seq} ${esc(r.title)}</b><br><small class="dim">${esc(home(r.job_id))}${cust(r)?" · "+esc(cust(r)):""}${r.total_price?" · "+coMoney(r.total_price):""}${r.requested_by_name?" · from "+esc(r.requested_by_name):""}</small></div>${btn}</li>`;
   const grp=(t,l,btn)=>l.length?`<h3 style="margin:14px 0 4px">${t} <span class="dim">(${l.length})</span></h3><ul style="list-style:none;margin:0;padding:0">${l.map(r=>item(r,btn(r))).join("")}</ul>`:"";
   const sig=rows.filter(r=>r.status==="pm"),dr=rows.filter(r=>r.status==="draft"),cu=rows.filter(r=>r.status==="customer");
   d.innerHTML=`<div class="dlg" style="max-width:640px"><div style="display:flex;justify-content:space-between;align-items:center"><h2 style="margin:0">Change orders${pmName?` · ${esc(pmName)}`:""}</h2><button class="btn" data-clx="1">Close</button></div>
     ${rows.length?"":`<p class="dim">Nothing open. Start one from a home: + Add, then Change order.</p>`}
-    ${grp("Waiting on the PM's signature",sig,r=>`<span style="display:flex;gap:6px"><button class="btn" data-cledit="${r.id}">Edit</button>${r.pm_token?`<a class="btn primary" href="${CO_SIGN+encodeURIComponent(r.pm_token)}" target="_blank" rel="noopener">Sign</a>`:""}</span>`)}
+    ${grp("Waiting on the PM's signature",sig,r=>`<span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end"><button class="btn" data-cledit="${r.id}">Edit</button><button class="btn" data-cltext="${r.id}|pm">Text PM</button><button class="btn" data-clmail="${r.id}">Email PM</button><button class="btn" data-clcopy="${r.id}|pm">Copy link</button>${r.pm_token?`<a class="btn primary" href="${CO_SIGN+encodeURIComponent(r.pm_token)}" target="_blank" rel="noopener">Sign</a>`:""}</span>`)}
     ${grp("Drafts to finish",dr,r=>`<button class="btn" data-clopen="${r.id}">Continue</button>`)}
-    ${grp("Waiting on the customer",cu,r=>`<button class="btn" data-cledit="${r.id}">Edit</button>`)}</div>`;
+    ${grp("Waiting on the customer",cu,r=>`<span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end"><button class="btn" data-cledit="${r.id}">Edit</button><button class="btn primary" data-cltext="${r.id}|customer">Text customer</button><button class="btn" data-clmail="${r.id}">Email customer</button><button class="btn" data-clcopy="${r.id}|customer">Copy link</button></span>`)}
+    ${sig.length?`<p class="dim small" style="margin-top:10px">The customer's Text, Email and Copy link buttons show once the PM signs (the customer is emailed automatically then).</p>`:""}</div>`;
 };
 document.addEventListener("click",e=>{const b=e.target.closest("[data-coreq]");if(b){e.stopPropagation();document.querySelectorAll(".addmenu").forEach(x=>x.hidden=true);coReqOpen(b.dataset.coreq)}});
 /* Add project: one yellow button in the sidebar that offers "Add a new home" or "Add to pipeline". */

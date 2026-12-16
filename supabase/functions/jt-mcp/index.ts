@@ -833,6 +833,52 @@ const TOOLS: Tool[] = [
   },
   /* ---------------- BuildTrack ---------------- */
   {
+    name: "buildtrack_load_job_transactions", title: "BuildTrack: load every QuickBooks expense for one home",
+    description: "Replace one home's list of QuickBooks expenses in BuildTrack (the 'Every expense' tab). Send the lines of the QuickBooks Profit and Loss Detail " +
+      "filtered to that home's customer:job (under 'New Construction (CIP)'), plus the non-journal lines posted straight to the home's Construction In Progress account. " +
+      "Leave out journal entries whose memo is 'Allocate costs to CIP'. Payroll Check lines are kept as labor but combined into one line per pay date without names. " +
+      "Call once per home. Operations and accounting only.",
+    inputSchema: { type: "object", required: ["qb_customer_id", "qb_customer_name", "lines"], properties: {
+      qb_customer_id: str("The QuickBooks customer:job id"), qb_customer_name: str("Its name, e.g. '659 Annie Hollow Rd (lot 7)'"),
+      lines: { type: "array", maxItems: 3000, items: { type: "object", required: ["txn_type", "date", "amount"], properties: {
+        txn_id: str("Transaction id (cell_ids 'Transaction Type')"), txn_type: str("Bill, Check, Expense, Vendor Credit, Payroll Check, Credit Card Expense, …"),
+        date: str("YYYY-MM-DD"), doc_num: str("Num"), name: str("Name (vendor/payee)"), account: str("The account section it's under"),
+        class: str("Class"), memo: str("Memo/Description"), amount: { type: "number", description: "Amount (signed as on the report)" } } } } } },
+    run: async (a, { me }) => {
+      if (!["admin", "accounting"].includes(me.role)) fail("Only Operations and accounting can load QuickBooks expenses into BuildTrack.");
+      const cid = String(a.qb_customer_id || "").slice(0, 40), cname = String(a.qb_customer_name || "").slice(0, 200);
+      if (!cid || !cname) fail("qb_customer_id and qb_customer_name are required.");
+      const clip = (v: unknown, n: number) => v == null || v === "" ? null : String(v).slice(0, n);
+      const ok = (r: Row) => /^\d{4}-\d{2}-\d{2}$/.test(String(r.date || "")) && Number.isFinite(Number(r.amount)) &&
+        !(/journal/i.test(String(r.txn_type || "")) && /allocate costs to cip/i.test(String(r.memo || "")));
+      const src = (Array.isArray(a.lines) ? a.lines : []).filter(ok);
+      // Labor: payroll checks become one line per pay date, wages + employer taxes, no employee names or pay.
+      const pay = new Map<string, { amount: number; n: Set<string> }>(); const rows: Row[] = [];
+      src.forEach((r: Row, i: number) => {
+        if (/payroll/i.test(String(r.txn_type || ""))) {
+          const k = String(r.date); const p = pay.get(k) || { amount: 0, n: new Set<string>() };
+          p.amount += Number(r.amount); if (r.name) p.n.add(String(r.name)); pay.set(k, p); return;
+        }
+        rows.push({ id: `${cid}:${clip(r.txn_type, 30)}:${clip(r.txn_id, 30) || "x"}:${i}`, txn_id: clip(r.txn_id, 40), txn_type: clip(r.txn_type, 40), txn_date: r.date,
+          doc_num: clip(r.doc_num, 60), name: clip(r.name, 160), account: clip(r.account, 160), class_name: clip(r.class, 80), memo: clip(r.memo, 300),
+          amount: Math.round(Number(r.amount) * 100) / 100 });
+      });
+      for (const [d, p] of pay) rows.push({ id: `${cid}:payroll:${d}`, txn_id: null, txn_type: "Payroll", txn_date: d, doc_num: null,
+        name: `Crew payroll (${p.n.size} ${p.n.size === 1 ? "person" : "people"})`, account: "Payroll Expenses", class_name: "Labor Costs",
+        memo: "Wages and employer taxes", amount: Math.round(p.amount * 100) / 100 });
+      return asPerson(me, async (tx) => {
+        const [{ job }] = await tx`select public.bt_qb_match_job(${cname}) as job`;
+        await tx`delete from public.bt_qb_txn where qb_customer_id = ${cid}`;
+        for (const r of rows) await tx`insert into public.bt_qb_txn ${tx({ ...r, qb_customer_id: cid, qb_customer: cname, job_id: job } as any)}
+          on conflict (id) do update set amount = excluded.amount, loaded_at = now()`;
+        const total = rows.reduce((t, r) => t + Number(r.amount), 0);
+        const labor = rows.filter((r) => r.txn_type === "Payroll").reduce((t, r) => t + Number(r.amount), 0);
+        return { home: cname, matched_home: !!job, lines: rows.length, payroll_days: pay.size, total: Math.round(total * 100) / 100, crew_payroll: Math.round(labor * 100) / 100,
+          message: `Loaded ${rows.length} expense lines for ${cname}${job ? "" : " (no BuildTrack home matched)"}.` };
+      });
+    },
+  },
+  {
     name: "buildtrack_load_job_costs", title: "BuildTrack: load QuickBooks job costs",
     description: "Replace BuildTrack's QuickBooks job costs: each home's Construction In Progress sub-account in QuickBooks, split by class. " +
       "Read them with the QuickBooks connector's Balance Sheet summarized by Class (as of today): one entry per sub-account under 'Construction In Progress', " +

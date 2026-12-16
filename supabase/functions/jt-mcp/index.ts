@@ -833,6 +833,44 @@ const TOOLS: Tool[] = [
   },
   /* ---------------- BuildTrack ---------------- */
   {
+    name: "buildtrack_load_job_costs", title: "BuildTrack: load QuickBooks job costs",
+    description: "Replace BuildTrack's QuickBooks job costs: each home's Construction In Progress sub-account in QuickBooks, split by class. " +
+      "Read them with the QuickBooks connector's Balance Sheet summarized by Class (as of today): one entry per sub-account under 'Construction In Progress', " +
+      "with every class amount, and the 'Not Specified' amount (negative when the home sold). Operations and accounting only. Send all accounts in one call.",
+    inputSchema: { type: "object", required: ["as_of", "accounts"], properties: {
+      as_of: str("The report date, YYYY-MM-DD"),
+      accounts: { type: "array", maxItems: 300, items: { type: "object", required: ["id", "name", "classes"], properties: {
+        id: str("QuickBooks account id"), name: str("Account name, e.g. 'CIP | 659 Annie Hollow Rd (lot 7)'"),
+        classes: { type: "object", description: "Class name → amount, e.g. {\"Job Material\": 35563.94}. Leave out Not Specified.", additionalProperties: { type: "number" } },
+        not_specified: { type: "number", description: "The Not Specified amount (negative = cost moved out when the home sold)." } } } } } },
+    run: async (a, { me }) => {
+      if (!["admin", "accounting"].includes(me.role)) fail("Only Operations and accounting can load QuickBooks job costs into BuildTrack.");
+      const asOf = String(a.as_of || ""); if (!/^\d{4}-\d{2}-\d{2}$/.test(asOf)) fail("as_of must be YYYY-MM-DD.");
+      const accts = (Array.isArray(a.accounts) ? a.accounts : []).filter((x: Row) => x && x.id && x.name);
+      if (!accts.length) fail("No accounts sent.");
+      return asPerson(me, async (tx) => {
+        let rows = 0; const matched: string[] = [], unmatched: string[] = [];
+        await tx`delete from public.bt_qb_jobcost`;
+        for (const x of accts) {
+          const [{ job }] = await tx`select public.bt_qb_match_job(${String(x.name)}) as job`;
+          (job ? matched : unmatched).push(String(x.name));
+          const sold = Number(x.not_specified || 0) < -0.005;
+          for (const [cls, amt] of Object.entries(x.classes || {})) {
+            const v = Math.round(Number(amt) * 100) / 100;
+            if (!Number.isFinite(v) || Math.abs(v) < 0.005 || /^not specified$/i.test(cls)) continue;
+            await tx`insert into public.bt_qb_jobcost (qb_account_id, qb_account_name, class_name, amount, job_id, sold, as_of)
+              values (${String(x.id).slice(0, 40)}, ${String(x.name).slice(0, 200)}, ${String(cls).slice(0, 80)}, ${v}, ${job}, ${sold}, ${asOf})
+              on conflict (qb_account_id, class_name) do update set amount = excluded.amount, job_id = excluded.job_id, sold = excluded.sold, as_of = excluded.as_of, loaded_at = now()`;
+            rows++;
+          }
+        }
+        await tx`insert into public.bt_ap_settings (id, qb_jobcost_at) values ('main', now()) on conflict (id) do update set qb_jobcost_at = now()`;
+        return { accounts: accts.length, rows, matched_to_homes: matched.length, not_matched: unmatched,
+          message: `Loaded QuickBooks job costs for ${accts.length} homes (${matched.length} matched to BuildTrack homes${unmatched.length ? `; not matched: ${unmatched.join(", ")}` : ""}).` };
+      });
+    },
+  },
+  {
     name: "buildtrack_load_bank_feed", title: "BuildTrack: load QuickBooks uncategorized",
     description: "Replace BuildTrack's 'QuickBooks uncategorized' list with the bank and card rows waiting For review in QuickBooks " +
       "(read them with the QuickBooks connector's bank_feed tools first). Rows that are no longer For review drop off. Operations and accounting only. " +

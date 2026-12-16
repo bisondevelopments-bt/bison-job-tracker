@@ -1604,7 +1604,7 @@ function renderSide(){
     ${!isOps(me)?"":`<button data-go="ops" class="${view.mode==="ops"?"on":""}">Ops queue<span class="count ${opsCount().late?"bad":""}">${opsCount().open||""}</span></button>`}
     <button data-go="pipeline" class="${view.mode==="pipeline"?"on":""}">Pipeline<span class="count">${pipeline.length||""}</span></button>
     <button data-go="contacts" class="${view.mode==="contacts"||view.mode==="areas"?"on":""}">Contacts<span class="count">${allContacts().length||""}</span></button>
-    ${typeof jtCoNav==="function"?jtCoNav():""}</div>`;
+    ${typeof jtCoNav==="function"?jtCoNav():""}${typeof jtPoNav==="function"?jtPoNav():""}</div>`;
   for(const[sub,list]of Object.entries(groups)){
     const shut=collapsedSubs.has(sub)&&!(view.mode==="job"&&list.some(j=>j.id===view.jobId));
     const worst=list.some(j=>homeStatus(j).v==="behind")?"behind":list.some(j=>homeStatus(j).v==="risk")?"risk":"";
@@ -1628,7 +1628,7 @@ function renderMain(){
   if(!offline&&!loaded){m.innerHTML=`<div class="empty"><h3>Loading homes…</h3></div>`;return}
   if(view.mode==="job"&&!jobs.find(j=>j.id===view.jobId))view={mode:"home"};
   if(view.mode==="ops"&&!isOps(me))view={mode:"home"};
-  m.innerHTML=view.mode==="archive"?archiveHTML():view.mode==="library"?libraryHTML():view.mode==="settings"?settingsHTML():view.mode==="home"?homeHTML():view.mode==="pipeline"?pipelineHTML():view.mode==="overview"?overviewHTML():view.mode==="mine"?mineHTML():view.mode==="areas"||view.mode==="contacts"?contactsHTML():view.mode==="ops"?opsHTML():view.mode==="cos"?cosHTML():jobHTML();
+  m.innerHTML=view.mode==="archive"?archiveHTML():view.mode==="library"?libraryHTML():view.mode==="settings"?settingsHTML():view.mode==="home"?homeHTML():view.mode==="pipeline"?pipelineHTML():view.mode==="overview"?overviewHTML():view.mode==="mine"?mineHTML():view.mode==="areas"||view.mode==="contacts"?contactsHTML():view.mode==="ops"?opsHTML():view.mode==="cos"?cosHTML():view.mode==="pos"?posHTML():jobHTML();
   if((view.mode==="home"||view.mode==="ops")&&typeof notifPlace==="function")notifPlace(m)
 }
 
@@ -1899,7 +1899,7 @@ function jobHTML(){
   let h=`<div class="top"><div class="toprow">${renaming===j.id?`<input id="nameEdit" class="nameedit" data-keep="home-name" aria-label="Home name" value="${esc(j.name)}">`:`<h2><button type="button" class="namebtn" data-rename="${j.id}" title="Click to rename">${esc(j.name)}<span class="pen" aria-hidden="true">Edit</span></button></h2>`}<div class="topright">${dueChip(j)}${statusDisplay(j)}</div></div>
   ${headerMeta(j)}${archBanner(j,s)}
   <div class="tabs">${["overview","list","timeline","subs","docs","photos"].map(t=>`<button data-tab="${t}" class="${view.tab===t?"on":""}">${{overview:"Overview",list:"Tasks",board:"Board",timeline:"Timeline",subs:"Subs"+(subList(j).length?` (${subList(j).length})`:""),docs:"Docs"+(docList(j).length?` (${docList(j).length})`:""),photos:"Photos"+(photoList(j).length?` (${photoList(j).length})`:"")}[t]}</button>`).join("")}
-  <div class="right">${view.tab==="list"?`<label class="toggle"><input type="checkbox" id="hideDone" ${hideDone?"checked":""}> Hide done</label>`:""}<div class="addproj homeplus"><button class="plusbtn" type="button" data-addproj aria-haspopup="menu" aria-expanded="false" aria-label="Add to this home"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Add</button><div class="whomenu addmenu down" role="menu" aria-label="Add to this home" hidden><button type="button" role="menuitem" data-coreq="${j.id}">Change order</button></div></div><button class="btn" data-act="editjob">Edit home</button></div></div></div><div class="body">`;
+  <div class="right">${view.tab==="list"?`<label class="toggle"><input type="checkbox" id="hideDone" ${hideDone?"checked":""}> Hide done</label>`:""}<div class="addproj homeplus"><button class="plusbtn" type="button" data-addproj aria-haspopup="menu" aria-expanded="false" aria-label="Add to this home"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Add</button><div class="whomenu addmenu down" role="menu" aria-label="Add to this home" hidden><button type="button" role="menuitem" data-coreq="${j.id}">Change order</button><button type="button" role="menuitem" data-poreq="${j.id}">Purchase order</button></div></div><button class="btn" data-act="editjob">Edit home</button></div></div></div><div class="body">`;
   if(view.tab==="board")view.tab="list";
   h+=view.tab==="photos"?photosHTML(j):view.tab==="list"?listHTML(j):view.tab==="subs"?subsHTML(j):view.tab==="docs"?docsHTML(j):view.tab==="overview"?overviewTabHTML(j):timelineHTML(j);
   return h+`</div>`;
@@ -4543,6 +4543,143 @@ function coPickHome(){
   d.showModal();d.querySelector("#coPickSel").onchange=ev=>{const v=ev.target.value;if(v){d.close();coReqOpen(v)}};
 }
 document.addEventListener("click",e=>{const b=e.target.closest("[data-coreq]");if(b){e.stopPropagation();document.querySelectorAll(".addmenu").forEach(x=>x.hidden=true);coReqOpen(b.dataset.coreq)}});
+/* Purchase orders, inside the Job Tracker (same POs and numbers as BuildTrack).
+   Field supervisors, PMs and Operations can all make one. A field supervisor's is a request with no prices; it waits
+   for the home's PM or Operations to approve it. One a PM or Operations makes is approved when it's made. */
+const POV={rows:null,filter:"open",home:"",sel:null,pm:null,pmName:"",msg:"",ref:null};
+const poCanApprove=()=>{const r=window.jtHub&&window.jtHub.role;return r==="admin"||r==="project_manager"};
+async function poRef(){if(POV.ref)return POV.ref;const sb=window.jtSupabase;
+  const [cc,pp,vv]=await Promise.all([sb.from("bt_cost_codes").select("id,code,name").order("code"),sb.from("people").select("id,name,role,work_role,active"),sb.from("vendors").select("company").order("company")]);
+  POV.ref={codes:cc.data||[],people:pp.data||[],vendors:(vv.data||[]).map(v=>v.company).filter(Boolean)};return POV.ref}
+const poBuyersJT=r=>(r.people||[]).filter(p=>p.active!==false&&(["project_manager","field_supervisor","admin"].includes(p.role)||/supervisor|manager/i.test(p.work_role||""))).sort((a,b)=>a.name.localeCompare(b.name));
+window.jtPoList=function(pmId,pmName){POV.pm=pmId||null;POV.pmName=pmName||"";POV.sel=null;POV.msg="";view={mode:"pos"};try{closeDrawer()}catch(_){}try{$("#side").classList.remove("open")}catch(_){}render();posLoad()};
+async function posLoad(){const sb=window.jtSupabase;if(!sb)return;
+  const [{data,error},ref]=await Promise.all([sb.from("bt_purchase_orders").select("*").order("created_at",{ascending:false}),poRef().catch(()=>({codes:[],people:[],vendors:[]}))]);
+  if(error){POV.msg="!"+error.message;POV.rows=POV.rows||[]}else POV.rows=data||[];
+  if(POV.sel)POV.sel=POV.rows.find(r=>r.id===POV.sel.id)||null;try{window.jtPoRecount&&window.jtPoRecount()}catch(_){}if(view.mode==="pos")render()}
+const poStH={requested:["Needs approval","req"],open:["Open","sched"],closed:["Closed","pass"],void:["Void",""]};
+const poPill=s=>{const[t,c]=poStH[s]||[s,""];return`<span class="ipill ${c}" ${c?"":'style="background:var(--panel2);color:var(--muted)"'}>${t}</span>`};
+const poPerson=id=>((POV.ref&&POV.ref.people)||[]).find(p=>p.id===id)?.name||"";
+function posHTML(){
+  const msg=POV.msg?`<div class="panel" style="padding:10px 14px;margin-bottom:12px;color:${POV.msg[0]==="!"?"var(--red)":"var(--green)"}">${esc(POV.msg.replace(/^!/,""))}</div>`:"";
+  const all=(POV.rows||[]).filter(o=>!POV.pm||(jobs.find(j=>j.id===o.job_id)||{}).pm===POV.pmName);
+  const byHome=POV.home?all.filter(o=>o.job_id===POV.home):all;
+  const F=[["requested","Needs approval"],["open","Open"],["closed","Closed"],["void","Void"],["all","All"]],L={all:byHome.filter(o=>o.status!=="void")};F.forEach(([k])=>{if(k!=="all")L[k]=byHome.filter(o=>o.status===k)});
+  const f=L[POV.filter]?POV.filter:"open",list=L[f],open=all.filter(o=>o.status==="open");
+  const homes=[...new Set(all.map(o=>o.job_id))].map(id=>jobs.find(j=>j.id===id)).filter(Boolean).sort((a,b)=>(a.name||"").localeCompare(b.name||"",undefined,{numeric:true}));
+  const code=id=>{const c=((POV.ref&&POV.ref.codes)||[]).find(x=>x.id===id);return c?c.code+" "+c.name:"—"};
+  const th=(h,r)=>`<th style="padding:8px 12px;text-align:${r?"right":"left"};font-size:11px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.06em">${h}</th>`;
+  const tiles=`<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:12px">
+    <div class="panel" style="padding:12px"><div class="dim small">Need approval</div><b style="font-size:24px">${all.filter(o=>o.status==="requested").length}</b></div>
+    <div class="panel" style="padding:12px"><div class="dim small">Open POs</div><b style="font-size:24px">${open.length}</b></div>
+    <div class="panel" style="padding:12px;background:var(--yellow-soft)"><div class="dim small">Open PO total</div><b style="font-size:24px">${coMoney(open.reduce((t,o)=>t+(+o.amount||0),0))}</b></div>
+    <div class="panel" style="padding:12px"><div class="dim small">Homes with POs</div><b style="font-size:24px">${homes.length}</b></div></div>`;
+  const body=POV.rows===null?`<p class="dim">Loading…</p>`:`${tiles}
+    <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:10px;flex-wrap:wrap;margin-bottom:12px"><div class="cfilter" style="display:flex;gap:6px;flex-wrap:wrap">${F.filter(([k])=>k!=="requested"||L.requested.length).map(([k,l])=>`<button type="button" class="${k===f?"on":""}" data-posf="${k}">${l} <b style="margin-left:4px">${L[k].length}</b></button>`).join("")}</div>
+      <select data-poshome style="width:auto;min-width:200px"><option value="">All homes</option>${homes.map(h=>`<option value="${esc(h.id)}"${h.id===POV.home?" selected":""}>${esc(h.name)}</option>`).join("")}</select></div>
+    ${POV.sel?posDetailHTML(POV.sel,code):""}
+    ${list.length?`<section class="panel" style="padding:0;overflow:auto"><table style="width:100%;border-collapse:collapse;font-size:14px;min-width:640px"><thead><tr style="background:var(--panel2);border-bottom:1px solid var(--line)">${th("PO #")}${th("Home")}${th("Vendor")}${th("Cost code")}${th("PO amount",1)}${th("Status")}</tr></thead>
+      <tbody>${list.map(o=>`<tr style="border-bottom:1px solid var(--line);cursor:pointer;${POV.sel&&POV.sel.id===o.id?"background:var(--yellow-soft)":""}" data-poso="${o.id}"><td style="padding:10px 12px;white-space:nowrap"><b>${esc(o.po_number)}</b><small class="dim" style="display:block">${o.kind==="labor"?"Labor":"Material"}</small></td>
+        <td style="padding:10px 12px">${esc(coHomeName(o.job_id))}</td><td style="padding:10px 12px">${esc(o.vendor)}</td><td style="padding:10px 12px;color:var(--muted)">${esc(code(o.cost_code_id))}</td>
+        <td style="padding:10px 12px;text-align:right;white-space:nowrap">${+o.amount?`<b>${coMoney(o.amount)}</b>`:`<span style="color:#8A6400">No amount yet</span>`}</td><td style="padding:10px 12px">${poPill(o.status)}</td></tr>`).join("")}</tbody></table></section>`
+    :`<section class="panel" style="text-align:center;padding:2.5rem"><p class="dim" style="margin:0">No ${f==="all"?"":(F.find(x=>x[0]===f)||["",""])[1].toLowerCase()+" "}purchase orders.</p></section>`}`;
+  return`<div class="top"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+    <div><h2 style="margin:0">Purchase orders${POV.pmName?` · ${esc(POV.pmName)}`:""}</h2><p class="dim" style="margin:2px 0 0">POs numbered by home. Invoices linked to a PO count against it.</p></div>
+    <button class="plusbtn" data-pos="new"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>New purchase order</button></div></div>
+    <div class="body">${msg}${body}</div>`;
+}
+function posDetailHTML(o,code){
+  const ap=poCanApprove();
+  return`<section class="panel" style="margin-bottom:12px"><div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap">
+    <div><h3 style="margin:0">${esc(o.po_number)} <span class="dim" style="font-weight:500">· ${esc(o.vendor)}</span></h3>
+    <p class="dim" style="margin:2px 0">${esc(coHomeName(o.job_id))} · ${o.kind==="labor"?"Labor":"Material"}${o.cost_code_id?" · "+esc(code(o.cost_code_id)):""}</p>
+    <p style="margin:4px 0">${esc(o.reason||"")}</p>
+    <p class="dim small" style="margin:0">Requested by ${esc(poPerson(o.requested_by)||"someone")} · ${new Date(o.created_at).toLocaleDateString()}${o.assigned_to?` · for ${esc(poPerson(o.assigned_to))}`:""}${o.approved_at?` · approved by ${esc(poPerson(o.approved_by)||"")} ${new Date(o.approved_at).toLocaleDateString()}`:""}</p></div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap">
+      ${o.status==="requested"&&ap?`<button class="plusbtn" data-posact="approve">✓ Approve</button>`:""}
+      ${(o.status==="open"||o.status==="requested")&&ap?`<button class="btn" data-posact="edit">Edit</button>`:""}
+      ${o.status==="open"&&ap?`<button class="btn" data-posact="closed">Close PO</button>`:""}
+      ${(o.status==="open"||o.status==="requested")&&ap?`<button class="btn" style="color:var(--red)" data-posact="void">Void</button>`:""}
+      ${(o.status==="closed"||o.status==="void")&&ap?`<button class="btn" data-posact="open">Reopen</button>`:""}
+      <button class="btn" data-posact="x" aria-label="Close details">×</button></div></div>
+    <table style="width:100%;border-collapse:collapse;margin-top:10px;min-width:0"><tbody>${(o.lines||[]).map(l=>`<tr style="border-bottom:1px solid var(--line)"><td style="padding:6px 0;background:none">${esc(l.description)}</td><td style="padding:6px 0;text-align:right;background:none">${+l.amount?coMoney(l.amount):""}</td></tr>`).join("")}
+      <tr><td style="padding:8px 0;background:none"><b>Total</b></td><td style="padding:8px 0;text-align:right;background:none"><b>${+o.amount?coMoney(o.amount):"No amount yet"}</b></td></tr></tbody></table>
+    ${o.notes?`<p class="dim" style="margin:8px 0 0">${esc(o.notes)}</p>`:""}</section>`;
+}
+document.addEventListener("click",async e=>{
+  const rq=e.target.closest("[data-poreq]");if(rq){e.stopPropagation();document.querySelectorAll(".addmenu").forEach(x=>x.hidden=true);poFormOpen({job_id:rq.dataset.poreq});return}
+  if(view.mode!=="pos")return;const t=e.target.closest("[data-pos],[data-posf],[data-poso],[data-posact]");if(!t||t.closest("dialog"))return;
+  if(t.dataset.pos==="new"){poFormOpen({job_id:POV.home||""});return}
+  if(t.dataset.posf){POV.filter=t.dataset.posf;POV.sel=null;render();return}
+  if(t.dataset.poso){const o=POV.rows.find(x=>x.id===t.dataset.poso);POV.sel=POV.sel&&POV.sel.id===o.id?null:o;POV.msg="";render();return}
+  const o=POV.sel,a=t.dataset.posact;if(!o||!a)return;const sb=window.jtSupabase;
+  if(a==="x"){POV.sel=null;render();return}
+  if(a==="edit"){poFormOpen(o);return}
+  if(a==="void"&&!confirm(`Void ${o.po_number}?`))return;
+  const patch=a==="approve"?{status:"open",approved_by:(window.jtHub&&window.jtHub.me&&window.jtHub.me.id)||null,approved_at:new Date().toISOString()}:{status:a};
+  const {error}=await sb.from("bt_purchase_orders").update({...patch,updated_at:new Date().toISOString()}).eq("id",o.id);
+  POV.msg=error?"!"+error.message:a==="approve"?`Approved ${o.po_number}. It's open now${o.assigned_to?` and waiting on ${poPerson(o.assigned_to)}'s Send a receipt page`:""}.`:`${o.po_number} is ${a==="open"?"open again":a==="closed"?"closed":"void"}.`;await posLoad();
+});
+document.addEventListener("change",e=>{if(view.mode==="pos"&&e.target.matches("[data-poshome]")){POV.home=e.target.value;POV.sel=null;render()}});
+let poF=null;
+async function poFormOpen(o){
+  const role=window.jtHub&&window.jtHub.role;if(role==="accounting"){toast("Accounting makes POs in BuildTrack");return}
+  const full=poCanApprove(),meId=window.jtHub&&window.jtHub.me&&window.jtHub.me.id;
+  let ref;try{ref=await poRef()}catch(_){ref={codes:[],people:[],vendors:[]}}
+  poF={editId:o.id||null,po_number:o.po_number||"",job_id:o.job_id||"",kind:o.kind||"material",vendor:o.vendor==="To be filled in"?"":(o.vendor||""),cost_code_id:o.cost_code_id||"",reason:o.reason||"",
+    lines:(o.lines&&o.lines.length?o.lines:[{description:"",amount:""}]).map(l=>({description:l.description||"",amount:+l.amount?String(l.amount):""})),notes:o.notes||"",assigned_to:o.id?(o.assigned_to||""):(full?"":(meId||"")),status:o.status||"",full,ref,busy:false,msg:""};
+  poFormPaint();
+}
+function poFormPaint(){
+  let d=document.getElementById("poDlg");if(!d){d=document.createElement("dialog");d.id="poDlg";document.body.appendChild(d);
+    d.addEventListener("input",e=>{const t=e.target;if(!poF||!t.dataset.pf)return;const[k,i,f]=t.dataset.pf.split("|");if(k==="lines"){poF.lines[+i][f]=t.value;const tt=d.querySelector("#poTot");if(tt)tt.textContent=coMoney(poF.lines.reduce((s,l)=>s+(coNum(l.amount)||0),0))}else poF[k]=t.value});
+    d.addEventListener("change",e=>{const t=e.target;if(!poF||!t.dataset.pf)return;poF[t.dataset.pf]=t.value});
+    d.addEventListener("click",poFormClick);d.addEventListener("cancel",e=>{e.preventDefault();d.close();poF=null})}
+  const f=poF,r=f.ref,homes=jobs.filter(j=>j.id!=="admin"&&!j.archived).sort((a,b)=>(a.name||"").localeCompare(b.name||"",undefined,{numeric:true}));
+  d.innerHTML=`<form class="dlg" method="dialog" onsubmit="return false" style="max-width:620px"><h2 style="margin:0 0 2px">${f.editId?`Edit ${esc(f.po_number)}`:f.full?"New purchase order":"Request a purchase order"}</h2>
+    <p class="dim" style="margin:0 0 10px">${f.editId?"The PO number and home stay the same.":f.full?"It's approved when you make it and gets the next number for the home.":"It goes to the home's PM to approve. Once approved, it shows on the buyer's Send a receipt page."}</p>
+    ${f.msg?`<p style="color:var(--red);margin:0 0 8px">${esc(f.msg)}</p>`:""}
+    <label class="f">Home<select data-pf="job_id" ${f.editId?"disabled":""}><option value="">Choose a home</option>${homes.map(j=>`<option value="${esc(j.id)}"${j.id===f.job_id?" selected":""}>${esc(j.name)}</option>`).join("")}</select></label>
+    <div class="two"><label class="f">Vendor<input data-pf="vendor" list="poVend" value="${esc(f.vendor)}" placeholder="e.g. 84 Lumber"><datalist id="poVend">${r.vendors.map(v=>`<option value="${esc(v)}">`).join("")}</datalist></label>
+      <label class="f">Labor or material<select data-pf="kind" ${f.editId?"disabled":""}><option value="material"${f.kind!=="labor"?" selected":""}>Material</option><option value="labor"${f.kind==="labor"?" selected":""}>Labor</option></select></label></div>
+    ${f.full?`<label class="f">Cost code<select data-pf="cost_code_id"><option value="">Choose a cost code</option>${r.codes.map(c=>`<option value="${esc(c.id)}"${c.id===f.cost_code_id?" selected":""}>${esc(c.code+" "+c.name)}</option>`).join("")}</select></label>`:""}
+    <label class="f">Who's buying it<select data-pf="assigned_to"><option value="">Nobody yet (the office)</option>${poBuyersJT(r).map(p=>`<option value="${esc(p.id)}"${p.id===f.assigned_to?" selected":""}>${esc(p.name)}</option>`).join("")}</select></label>
+    <label class="f">Why it's needed<input data-pf="reason" value="${esc(f.reason)}" placeholder="e.g. Framing lumber package for the house"></label>
+    <p class="dim small" style="margin:8px 0 4px">${f.full?"Lines (amounts optional: no amount yet is fine, the receipt or invoice gets linked later)":"What's needed (the PM adds the prices)"}</p>
+    ${f.lines.map((l,i)=>`<div class="co-line"><input data-pf="lines|${i}|description" value="${esc(l.description)}" placeholder="e.g. 2x6 studs, 120 pcs">${f.full?`<input data-pf="lines|${i}|amount" value="${esc(l.amount)}" placeholder="Amount" inputmode="decimal" style="max-width:110px;flex:0 0 110px">`:""}${f.lines.length>1?`<button type="button" class="btn" data-pfx="${i}" aria-label="Remove line">×</button>`:""}</div>`).join("")}
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><button type="button" class="btn" data-pfadd="1">+ Add line</button>${f.full?`<span>PO total <b id="poTot">${coMoney(f.lines.reduce((s,l)=>s+(coNum(l.amount)||0),0))}</b></span>`:""}</div>
+    <label class="f" style="margin-top:10px">Notes for the vendor<textarea data-pf="notes" rows="2">${esc(f.notes)}</textarea></label>
+    <div class="actions" style="display:flex;justify-content:space-between;gap:8px;margin-top:12px"><button type="button" class="btn" data-pfclose="1">Cancel</button>
+      <button type="button" class="plusbtn" data-pfsave="1" ${f.busy?"disabled":""}>${f.busy?"Saving…":f.editId?"Save changes":f.full?"Create purchase order":"Send to PM"}</button></div></form>`;
+  if(!d.open)d.showModal();
+}
+async function poFormClick(e){
+  const f=poF;if(!f)return;const t=e.target.closest("button");if(!t)return;const d=document.getElementById("poDlg"),sb=window.jtSupabase;
+  if(t.dataset.pfclose){d.close();poF=null;return}
+  if(t.dataset.pfadd){f.lines.push({description:"",amount:""});poFormPaint();return}
+  if(t.dataset.pfx){f.lines.splice(+t.dataset.pfx,1);poFormPaint();return}
+  if(!t.dataset.pfsave)return;
+  const m=!f.job_id?"Choose a home.":!f.reason.trim()?"Say what the PO is for.":f.full&&!f.vendor.trim()?"Enter the vendor.":"";if(m){f.msg=m;poFormPaint();return}
+  const lines=f.lines.map(l=>({description:l.description.trim(),amount:Math.round((coNum(l.amount)||0)*100)/100})).filter(l=>l.description||l.amount);
+  f.busy=true;f.msg="";poFormPaint();
+  try{let msg;
+    if(f.editId){const amount=Math.round(lines.reduce((s,l)=>s+l.amount,0)*100)/100;if(amount<0)throw new Error("The PO amount can't be negative.");
+      const {error}=await sb.from("bt_purchase_orders").update({vendor:f.vendor.trim()||"To be filled in",reason:f.reason.trim(),cost_code_id:f.cost_code_id||null,lines,amount,notes:f.notes.trim()||null,assigned_to:f.assigned_to||null,updated_at:new Date().toISOString()}).eq("id",f.editId);
+      if(error)throw error;msg=`Saved ${f.po_number}.`}
+    else if(f.full){const kind=f.kind==="labor"?"labor":"material";const {data:num,error:e1}=await sb.rpc("bt_next_po_number",{p_job:f.job_id,p_kind:kind});
+      if(e1)throw new Error(/Not allowed/.test(e1.message)?"Only that home's PM or Operations can make a PO for it. Use Send to PM instead.":e1.message);
+      const amount=Math.round(lines.reduce((s,l)=>s+l.amount,0)*100)/100,meId=window.jtHub&&window.jtHub.me&&window.jtHub.me.id;
+      const {error}=await sb.from("bt_purchase_orders").insert({po_number:num,job_id:f.job_id,kind,vendor:f.vendor.trim(),cost_code_id:f.cost_code_id||null,reason:f.reason.trim(),lines,amount,status:"open",requested_by:meId||null,assigned_to:f.assigned_to||null,notes:f.notes.trim()||null,source:"job_tracker",approved_by:meId||null,approved_at:new Date().toISOString()});
+      if(error)throw error;msg=amount?`Created ${num} for ${coMoney(amount)}.`:`Created ${num} with no amount yet.`}
+    else{const {data:num,error}=await sb.rpc("bt_po_request",{p_job:f.job_id,p_kind:f.kind,p_vendor:f.vendor,p_reason:f.reason,p_lines:lines.map(l=>({description:l.description})),p_notes:f.notes,p_assigned:f.assigned_to||null});
+      if(error)throw error;const j=jobs.find(x=>x.id===f.job_id);msg=`${num} sent to ${j&&j.pm?j.pm:"the PM"} to approve.`}
+    d.close();poF=null;toast(msg);if(view.mode==="pos"){POV.msg=msg;posLoad()}}
+  catch(err){f.busy=false;f.msg=(err&&err.message)||String(err);poFormPaint()}
+}
+(function poLive(){const sb=window.jtSupabase;if(!sb){setTimeout(poLive,1500);return}
+  try{sb.channel("pos").on("postgres_changes",{event:"*",schema:"public",table:"bt_purchase_orders"},()=>{if(view.mode==="pos"){clearTimeout(poLive.t);poLive.t=setTimeout(posLoad,300)}}).subscribe()}catch(_){}})();
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&view.mode==="pos")posLoad()});
+window.addEventListener("pageshow",e=>{if(e.persisted&&view.mode==="pos")posLoad()});
 /* Add project: one yellow button in the sidebar that offers "Add a new home" or "Add to pipeline". */
 document.addEventListener("click",e=>{
   const b=e.target.closest("[data-addproj]"),m=b&&b.nextElementSibling,wasOpen=!!(m&&!m.hidden);

@@ -213,6 +213,19 @@
     const who = pm && hub.role !== "project_manager" ? ` title="See what ${pm.name.replace(/"/g, "")} sees"` : all ? ` title="All invoices waiting in BuildTrack"` : "";
     return `<button type="button" data-btinv="1"${who}>Approve invoices<span class="count">${invCount || ""}</span></button>`;
   };
+  // Purchase orders sits under Change orders: PMs and Operations (count = POs waiting for approval).
+  let poNeed = 0, poFor = null;
+  async function poCount(pm) { try { const { data } = await sb.from("bt_purchase_orders").select("job_id").eq("status", "requested");
+      const n = (data || []).filter(r => !pm || (T.jobs.get(r.job_id) || {}).pm_id === pm.id).length; if (n !== poNeed) { poNeed = n; try { if (typeof renderSide === "function") renderSide(); } catch (_) {} } } catch (_) {} }
+  window.jtPoRecount = () => { poFor = null; try { if (typeof renderSide === "function") renderSide(); } catch (_) {} };
+  window.jtPoNav = function () {
+    if (!(hub.role === "admin" || hub.role === "project_manager")) return "";
+    let pm = null; try { pm = hub.me ? viewAsPM() : null; } catch (_) {}
+    const key = pm ? pm.id : "all"; if (poFor !== key) { poFor = key; poCount(pm); }
+    let on = false; try { on = view.mode === "pos"; } catch (_) {}
+    return `<button type="button" data-btpo="1" class="${on ? "on" : ""}" title="Purchase orders${poNeed ? " (" + poNeed + " waiting for approval)" : ""}">Purchase orders<span class="count">${poNeed || ""}</span></button>`;
+  };
+  document.addEventListener("click", (e) => { const b = e.target.closest("[data-btpo]"); if (!b) return; e.stopImmediatePropagation(); const pm = viewAsPM(); if (typeof window.jtPoList === "function") window.jtPoList(pm ? pm.id : null, pm ? pm.name : ""); }, true);
   // Change orders sits under Contacts in the sidebar: PMs and Operations (field supervisors start theirs from a home's + Add).
   window.jtCoNav = function () {
     if (!(hub.role === "admin" || hub.role === "project_manager")) return "";

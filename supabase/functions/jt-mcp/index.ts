@@ -725,6 +725,36 @@ const TOOLS: Tool[] = [
     }),
   },
   {
+    name: "add_home", title: "Add a new home",
+    description: "Add a new home (active build) to the Job Tracker; it shows in BuildTrack too, since both use the same home list. Pass the setup answers the app's Add a new home window asks: address, home type, foundation, porches, septic or sewer, extras, days to complete, PM and field supervisor. The build schedule loads from the current template.",
+    inputSchema: { type: "object", required: ["name", "street", "city", "home_type", "sewer"], properties: {
+      name: str("Home name as it should show, e.g. '35 Coley Ct'."), street: str("Street address."), city: str("City."), state: str("State (default TN)."), zip: str("ZIP."), county: str("County, e.g. Macon."),
+      in_city: { type: "boolean", description: "Inside city limits." }, subdivision: str("Optional subdivision, e.g. 'Coley Ct'."),
+      home_type: { type: "string", enum: ["site", "mfg"] }, foundation: { type: "string", enum: ["crawl", "slab"] }, porch: { type: "string", enum: ["wood", "concrete", "both", "none"] },
+      sewer: { type: "string", enum: ["septic", "sewer"] }, extras: { type: "array", items: { type: "string" }, description: "Any of: tileShower, tileFloor, tileBacksplash, fireplace, gas, sidewalk, shrubs, drive (concrete drive)." },
+      days: { type: "number", description: "Days to complete." }, pm: str("PM's name."), field_supervisor: str("Field supervisor's name.") } },
+    run: async (a, { me, today }) => {
+      return await asPerson(me, async (tx) => {
+        const { jobs, people } = await loadAll(tx);
+        const name = String(a.name || "").trim(); if (!name) fail("Give the home a name.");
+        if (jobs.some((j: Row) => String(j.name).toLowerCase() === name.toLowerCase() && j.stage !== "archived")) fail(`There's already a home named ${name}.`);
+        const pid = (n: unknown) => { const v = String(n || "").trim().toLowerCase(); if (!v) return null; const p = people.find((x: Row) => String(x.name).toLowerCase() === v || String(x.name).toLowerCase().startsWith(v)); if (!p) return fail(`No one named ${n} on the team.`); return p.id; };
+        const site = a.home_type === "site";
+        const [cfg] = await tx`select data from public.jt_docs where coll = 'config' and id = 'templates'`;
+        const opts: Row = { sewer: a.sewer, ...(site && a.foundation ? { foundation: a.foundation } : {}), ...(site && a.porch ? { porch: a.porch } : {}), extras: Array.isArray(a.extras) ? a.extras : [] };
+        const job: Row = { name, stage: "active", subdivision: String(a.subdivision || "").trim() || null, street: String(a.street).trim(), city: String(a.city).trim(), state: String(a.state || "TN").trim(),
+          zip: String(a.zip || "").trim() || null, county: String(a.county || "").trim() || null, in_city: typeof a.in_city === "boolean" ? a.in_city : null, home_type: a.home_type,
+          build_days: Number(a.days) > 0 ? Math.round(Number(a.days)) : null, pm_id: pid(a.pm), supervisor_id: pid(a.field_supervisor) };
+        let row: Row;
+        try { [row] = await tx`insert into public.jobs ${tx(job as any)} returning id`; }
+        catch (e) { if (/row-level security|permission/i.test(String((e as Error).message))) fail("Your access doesn't allow adding homes."); throw e; }
+        await tx`insert into public.jt_job_details (job_id, data) values (${row.id}, ${tx.json({ created: today, tpl: (cfg && cfg.data && cfg.data.json) || "", state: {}, custom: {}, opts })})
+                 on conflict (job_id) do update set data = public.jt_job_details.data || excluded.data`;
+        return { added: name, id: row.id, note: "It's in the Job Tracker and BuildTrack now." };
+      });
+    },
+  },
+  {
     name: "add_permit", title: "Record a permit on a home",
     description: "Record a permit on a home: its number, a link to the permit file (e.g. Google Drive), and how far along it is. It shows in the home's Permits box and under Docs → Permits. Kinds: building, sewer (septic or sewer), electrical, plumbing, hvac, gas.",
     inputSchema: { type: "object", required: ["home", "kind"], properties: {

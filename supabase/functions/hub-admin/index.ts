@@ -43,7 +43,7 @@ Deno.serve(async (req) => {
       if ("master" in a) { if (!granter) return json({ code: "not_granted", message: "Only James can give or remove master access." }, 403); row.master = !!a.master; if (a.master) { row.role = "admin"; row.work_role = row.work_role ?? "Operations"; } }
       if (a.id) { const { data: cur } = await sb.from("people").select("master").eq("id", a.id).single();
         if (cur?.master && !granter && ("role" in a || "email" in a)) return json({ code: "not_granted", message: "Only James can change a master account." }, 403);
-        if ((cur?.master || row.master) && row.role && row.role !== "admin") return json({ code: "invalid", message: "A master account is always an admin. Remove master access first." }, 400); }
+        if ((row.master ?? cur?.master) && row.role && row.role !== "admin") return json({ code: "invalid", message: "A master account is always an admin. Remove master access first." }, 400); }
       const q = a.id ? sb.from("people").update(row).eq("id", a.id) : sb.from("people").insert(row);
       const { data, error } = await q.select().single();
       if (error) throw error;

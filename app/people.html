@@ -70,7 +70,7 @@ dialog textarea{width:100%;min-height:90px;font:13px ui-monospace,monospace;bord
     const rows = people.map((p) => `<tr data-id="${p.id}" class="${p.active ? "" : "off"}">
       <td><input data-f="name" value="${esc(p.name)}" aria-label="Name">${p.master ? `<span class="st master" title="Master access: everything in every app, switch to anyone, nothing read-only. Only James can change it.">Master</span>` : ""}</td>
       <td><input data-f="email" type="email" value="${esc(p.email || "")}" placeholder="Add email to invite" aria-label="Email" ${lock(p) ? "disabled" : ""}></td>
-      <td>${lock(p) || p.master ? `<b>Admin</b>${granter ? "" : ""}` : sel("role", ACCESS, p.role)}${granter && p.active ? `<label class="mchk"><input type="checkbox" data-master ${p.master ? "checked" : ""} ${p.id === hub.me.id ? "disabled" : ""}> Master</label>` : ""}</td>
+      <td>${lock(p) ? `<b>Master</b>` : granter && p.id !== hub.me.id ? sel("access", [["master", "Master"], ...ACCESS], p.master ? "master" : p.role) : p.master ? `<b>Master</b>` : sel("role", ACCESS, p.role)}</td>
       <td>${sel("work_role", [["", "No Job Tracker screens"], ...WORK.map((w) => [w, w])], p.work_role)}</td>
       <td><span class="st ${p.status}">${STATUS[p.status]}</span></td>
       <td><div class="acts">${p.active ? `<button class="btn sm ${p.status === "no_login" ? "primary" : ""}" data-invite ${p.email ? "" : "disabled"}>${p.status === "no_login" ? "Send invite" : "Resend link"}</button><button class="btn sm" data-off ${p.id === hub.me.id || lock(p) ? "disabled" : ""}>Turn off</button>` : `<button class="btn sm" data-on>Turn on</button>`}</div></td></tr>`).join("");
@@ -106,6 +106,11 @@ dialog textarea{width:100%;min-height:90px;font:13px ui-monospace,monospace;bord
     const f = e.target.dataset.f, tr = e.target.closest("tr[data-id]");
     if (e.target.name === "role" && e.target.form && e.target.form.id === "addForm") { e.target.form.work_role.value = DEFAULT_WORK[e.target.value]; return; }
     if (!f || !tr) return;
+    // Access picker for James: "Master" gives master access; any other choice removes it and sets that access.
+    if (f === "access") { const id = tr.dataset.id, p = people.find((x) => x.id === id), v = e.target.value;
+      if (v === "master" && !confirm(`Give ${p.name} master access? They'll have everything in every app, can switch to anyone's view, and nobody but you can change their account.`)) { await load(); return; }
+      try { await call(v === "master" ? { action: "save", id, master: true } : { action: "save", id, master: false, role: v }); toast(v === "master" ? `${p.name} has master access` : "Saved"); } catch (er) { toast(er.message); }
+      await load(); return; }
     try { await call({ action: "save", id: tr.dataset.id, [f]: e.target.value.trim() }); toast("Saved"); await load(); }
     catch (er) { toast(er.message); await load(); }
   });

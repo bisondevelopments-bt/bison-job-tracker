@@ -970,7 +970,10 @@ td .bar{height:7px}
 .whomenu.down{top:calc(100% + 6px);bottom:auto;left:auto;right:0;min-width:180px;box-shadow:0 12px 30px rgba(0,0,0,.35)}
 .co-steps{display:flex;gap:6px;margin:4px 0 12px;flex-wrap:wrap}.co-steps span{font-size:12px;padding:3px 10px;border-radius:999px;background:var(--panel2);color:var(--muted);font-weight:600}.co-steps span.on{background:var(--yellow);color:#1D2733}.co-steps span.done{background:var(--green-soft);color:var(--green)}
 .co-line{display:flex;gap:6px;margin-bottom:6px}
-.pdocgroup{margin-top:10px}.pdocgroup .dmain small.dim{display:block;margin-top:2px}
+.pdocgroup{margin-top:10px}
+.pdocgroup .dmain{display:flex!important;flex-direction:column!important;align-items:flex-start!important;gap:2px!important;min-width:0;flex:1}
+.pdocgroup .dmain a{white-space:normal!important;overflow:visible!important;text-overflow:clip!important;max-width:100%}
+.pdocgroup .dmain small{white-space:normal!important;overflow-wrap:anywhere}
 .pdocadd{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:4px 0 8px}.pdocadd select{width:auto}.pdfin{font-size:12px;color:var(--muted);display:inline-flex;gap:4px;align-items:center}
 a.plusbtn,a.btn{text-decoration:none;display:inline-flex;align-items:center}
 a.btn,a.btn:visited{color:var(--ink)}a.plusbtn,a.plusbtn:visited{color:#1D2733}

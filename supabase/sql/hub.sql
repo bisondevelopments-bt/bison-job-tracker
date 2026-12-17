@@ -21,7 +21,7 @@ create table if not exists public.people (
   name          text not null,
   email         text unique,
   phone         text,
-  role          text not null default 'project_manager' check (role in ('admin','project_manager','field_supervisor','accounting')),
+  role          text not null default 'project_manager' check (role in ('admin','project_manager','field_supervisor','accounting','crew')),
   work_role     text,            -- Job Tracker screens: Project manager / Field supervisor / Excavation field supervisor / Operations
   active        boolean not null default true,
   created_at    timestamptz not null default now(),
@@ -552,7 +552,7 @@ delete from public.connector_requests where at < now() - interval '14 days';
 alter table public.people drop constraint if exists people_role_check;
 update public.people set role = 'project_manager' where role = 'pm';
 alter table public.people alter column role set default 'project_manager';
-alter table public.people add constraint people_role_check check (role in ('admin','project_manager','field_supervisor','accounting'));
+alter table public.people add constraint people_role_check check (role in ('admin','project_manager','field_supervisor','accounting','crew'));
 
 -- Renamed to my_role(); nothing uses the old name any more.
 drop function if exists public.hub_role();
@@ -615,3 +615,11 @@ begin
 end $$;
 drop trigger if exists people_master_permanent on public.people;
 create trigger people_master_permanent before update on public.people for each row execute function public.people_master_permanent();
+
+
+-- Crew (Dec 2026): field crew who send in receipts and get POs through their personal no-login link.
+-- They are not field supervisors: they never sign in, and they don't appear where the apps list field supervisors.
+-- People who were added for receipt links (field supervisor access, no sign-in, no work role) become crew.
+alter table public.people add column if not exists goes_by text;   -- nickname; the receipt page says "Hey <goes_by>" (first name when empty)
+update public.people set role = 'crew'
+ where role = 'field_supervisor' and auth_user_id is null and coalesce(work_role, '') = '' and not coalesce(master, false);

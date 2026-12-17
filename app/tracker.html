@@ -4728,7 +4728,7 @@ const poCanApprove=()=>{const r=window.jtHub&&window.jtHub.role;return r==="admi
 async function poRef(){if(POV.ref)return POV.ref;const sb=window.jtSupabase;
   const [cc,pp,vv]=await Promise.all([sb.from("bt_cost_codes").select("id,code,name").order("code"),sb.from("people").select("id,name,role,work_role,active"),sb.from("vendors").select("company").order("company")]);
   POV.ref={codes:cc.data||[],people:pp.data||[],vendors:(vv.data||[]).map(v=>v.company).filter(Boolean)};return POV.ref}
-const poBuyersJT=r=>(r.people||[]).filter(p=>p.active!==false&&(["project_manager","field_supervisor","admin"].includes(p.role)||/supervisor|manager/i.test(p.work_role||""))).sort((a,b)=>a.name.localeCompare(b.name));
+const poBuyersJT=r=>(r.people||[]).filter(p=>p.active!==false&&(["project_manager","field_supervisor","admin","crew"].includes(p.role)||/supervisor|manager/i.test(p.work_role||""))).sort((a,b)=>a.name.localeCompare(b.name));
 window.jtPoList=function(pmId,pmName){POV.pm=pmId||null;POV.pmName=pmName||"";POV.sel=null;POV.msg="";view={mode:"pos"};try{closeDrawer()}catch(_){}try{$("#side").classList.remove("open")}catch(_){}render();posLoad()};
 async function posLoad(){const sb=window.jtSupabase;if(!sb)return;
   const [{data,error},ref]=await Promise.all([sb.from("bt_purchase_orders").select("*").order("created_at",{ascending:false}),poRef().catch(()=>({codes:[],people:[],vendors:[]}))]);

@@ -42,7 +42,7 @@ ol{margin:6px 0 0;padding-left:22px}ol li{margin:4px 0}
   const when = (s) => s ? new Date(s).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "";
   await window.claude.use("db");
   const hub = window.jtHub, sb = window.jtSupabase, CFG = window.JT_CONFIG;
-  const ROLE = { admin: "Admin", project_manager: "Project manager", field_supervisor: "Field supervisor", accounting: "Accounting" };
+  const ROLE = { admin: "Admin", project_manager: "Project manager", field_supervisor: "Field supervisor", accounting: "Accounting", crew: "Crew (receipts only)" };
   const CAN = {
     admin: "see and change everything",
     project_manager: "see everything, including costs, and update homes, tasks, notes and documents",

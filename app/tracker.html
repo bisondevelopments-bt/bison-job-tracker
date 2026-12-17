@@ -970,13 +970,7 @@ td .bar{height:7px}
 .whomenu.down{top:calc(100% + 6px);bottom:auto;left:auto;right:0;min-width:180px;box-shadow:0 12px 30px rgba(0,0,0,.35)}
 .co-steps{display:flex;gap:6px;margin:4px 0 12px;flex-wrap:wrap}.co-steps span{font-size:12px;padding:3px 10px;border-radius:999px;background:var(--panel2);color:var(--muted);font-weight:600}.co-steps span.on{background:var(--yellow);color:#1D2733}.co-steps span.done{background:var(--green-soft);color:var(--green)}
 .co-line{display:flex;gap:6px;margin-bottom:6px}
-.pdgrp{border:1px solid var(--line);border-radius:8px;margin:6px 0;background:var(--panel)}
-.pdgrp>summary{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 12px;cursor:pointer;font-weight:700;list-style:none}
-.pdgrp>summary::-webkit-details-marker{display:none}
-.pdgrp>summary::before{content:"▸";margin-right:6px;color:var(--muted);transition:transform .15s}.pdgrp[open]>summary::before{transform:rotate(90deg)}
-.pdgrp>summary>span:first-child{flex:1}
-.pdcnt{background:var(--panel2);border-radius:999px;padding:1px 9px;font-size:12px;color:var(--muted)}
-.pdgrp .pdocs{margin:0;padding:0 12px 8px}
+.pdocgroup{margin-top:10px}.pdocgroup .dmain small.dim{display:block;margin-top:2px}
 .pdocadd{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:4px 0 8px}.pdocadd select{width:auto}.pdfin{font-size:12px;color:var(--muted);display:inline-flex;gap:4px;align-items:center}
 a.plusbtn,a.btn{text-decoration:none;display:inline-flex;align-items:center}
 a.btn,a.btn:visited{color:var(--ink)}a.plusbtn,a.plusbtn:visited{color:#1D2733}
@@ -1714,15 +1708,17 @@ function pipeDocs(p){const list=Object.entries(p.docs||{}).filter(([,d])=>d).sor
     <label class="btn" style="cursor:pointer">${pdBusy===p.id?"Uploading…":"+ Add PDF"}<input type="file" accept="application/pdf,image/*" multiple hidden data-pdfile="${p.id}" ${pdBusy===p.id?"disabled":""}></label>
     <label class="pdfin"><input type="checkbox" data-pdfin="${p.id}" ${pdFin[p.id]?"checked":""}> Has prices (hide from field supervisors)</label></div>`:"";
   if(!list.length)return`<b class="pdh">Documents</b>${add}`;
-  // grouped by kind (Contracts, Plans, Permits, ...), each group folds open and closed; newest first inside a group
-  const order=[...DOC_CATS,"Other"],groups=new Map();
-  list.forEach(([k,d])=>{const c=order.includes(d.cat)?d.cat:"Other";if(!groups.has(c))groups.set(c,[]);groups.get(c).push([k,d])});
-  const cats=[...groups.keys()].sort((a,b)=>order.indexOf(a)-order.indexOf(b));
-  return`<b class="pdh">Documents <span class="dim" style="font-weight:500">(${list.length})</span></b>${add}${cats.map(c=>{const g=groups.get(c),key=p.id+"|"+c,open=pdOpen[key]!==undefined?pdOpen[key]:cats.length===1;
-    return`<details class="pdgrp" data-pdgrp="${esc(key)}" ${open?"open":""}><summary><span>${esc(c)}</span><span class="pdcnt">${g.length}</span></summary>
-      <ul class="pdocs">${g.map(([,d])=>`<li><a href="${esc(docHref(d))}" target="_blank" rel="noopener">${esc(d.name)}</a> <small class="dim">${esc([d.added?fmt(d.added):"",d.via==="email"?"from email":""].filter(Boolean).join(" · "))}</small>${d.summary?`<small class="dim">${esc(d.summary)}</small>`:""}</li>`).join("")}</ul></details>`}).join("")}`}
-const pdOpen={};
-document.addEventListener("toggle",e=>{const d=e.target;if(d&&d.dataset&&d.dataset.pdgrp)pdOpen[d.dataset.pdgrp]=d.open},true);
+  // grouped by kind, the same way as a home's Docs tab (Permits, Plans, Contracts, ... Other)
+  let h=`<b class="pdh">Documents <span class="dim" style="font-weight:500">(${list.length})</span></b>${add}`;
+  for(const cat of DOC_CATS){
+    const g=list.filter(([,d])=>(DOC_CATS.includes(d.cat)?d.cat:"Other")===cat);if(!g.length)continue;
+    h+=`<section class="docgroup pdocgroup"><h3>${cat}</h3><ul class="doclist">${g.map(([,d])=>{
+      const img=d.asset&&/^image\//.test(d.type||"");
+      const meta=[d.added?fmt(d.added):"",sizeTxt(d.size),d.via==="email"?"from email":""].filter(Boolean).join(" · ");
+      return`<li title="${esc(d.summary||"")}">${img?`<img class="thumb" src="${esc(docHref(d))}" alt="">`:`<span class="thumb ico">${d.asset?(d.type==="application/pdf"?"PDF":"IMG"):"URL"}</span>`}
+       <div class="dmain"><a href="${esc(docHref(d))}" target="_blank" rel="noopener">${esc(d.name)}</a><small>${esc(meta)}</small>${d.summary?`<small class="dim">${esc(d.summary)}</small>`:""}</div></li>`}).join("")}</ul></section>`;
+  }
+  return h}
 let pdBusy=null;const pdCat={},pdFin={};
 document.addEventListener("change",async e=>{const t=e.target;
   if(t.dataset.pdcat){pdCat[t.dataset.pdcat]=t.value;return}

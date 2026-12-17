@@ -493,7 +493,7 @@
     return out;
   }
   function teamDoc() {
-    const members = [...T.people.values()].filter((p) => p.active && p.work_role).sort((a, b) => a.name.localeCompare(b.name)).map((p) => ({ name: p.name, role: p.work_role }));
+    const members = [...T.people.values()].filter((p) => p.active && p.work_role).sort((a, b) => a.name.localeCompare(b.name)).map((p) => ({ name: p.name, role: p.work_role, ...(p.master_permanent ? { title: "Owner · Master access" } : p.master ? { title: "Master access" } : {}) }));
     return { members };
   }
   function oneDoc(coll, id) {

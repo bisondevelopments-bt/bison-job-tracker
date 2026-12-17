@@ -1616,11 +1616,11 @@ function renderSide(){
   h+=`<div class="side-foot">${typeof jtReceiptBtn==="function"?jtReceiptBtn():""}<div class="addproj"><button class="btn primary" type="button" data-addproj aria-haspopup="menu" aria-expanded="false">+ Add project</button><div class="whomenu addmenu" role="menu" aria-label="Add project" hidden><button type="button" role="menuitem" data-act="newjob">Add a new home</button><button type="button" role="menuitem" data-act="addpipe">Add to pipeline</button></div></div>
    <div class="who">${whoOpen?`<div class="whomenu" role="menu" aria-label="Switch person">
      <div class="whoh">Switch to</div>
-     ${team.length?team.map(p=>`<button type="button" role="menuitemradio" aria-checked="${p.name===me}" data-pickme="${esc(p.name)}">${avatar(p.name)}<span class="wn"><b>${esc(p.name)}</b><small>${esc(p.role||"Project manager")}</small></span>${p.name===me?`<span class="whock" aria-hidden="true">✓</span>`:""}</button>`).join(""):`<p class="whoe">No one added yet.</p>`}
+     ${team.length?team.map(p=>`<button type="button" role="menuitemradio" aria-checked="${p.name===me}" data-pickme="${esc(p.name)}">${avatar(p.name)}<span class="wn"><b>${esc(p.name)}</b><small>${esc(p.title||p.role||"Project manager")}</small></span>${p.name===me?`<span class="whock" aria-hidden="true">✓</span>`:""}</button>`).join(""):`<p class="whoe">No one added yet.</p>`}
      <button type="button" role="menuitemradio" aria-checked="${!me}" data-pickme="">${avatar("")}<span class="wn"><b>Everyone</b><small>See every home</small></span>${!me?`<span class="whock" aria-hidden="true">✓</span>`:""}</button>
      <div class="whosep"></div>
      <button type="button" role="menuitem" data-whoteam="1"><span class="av add" aria-hidden="true">+</span><span class="wn"><b>Add or edit people</b><small>${team.length} on the team</small></span></button></div>`:""}
-    <button type="button" class="whobtn" data-whomenu="1" aria-haspopup="menu" aria-expanded="${whoOpen}">${avatar(me)}<span class="wn"><b>${me?esc(me):"Everyone"}</b><small>${me?esc(roleOf(me)):"Tap to pick who you are"}</small></span><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 7.5 6 4.5l3 3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div></div>`;
+    <button type="button" class="whobtn" data-whomenu="1" aria-haspopup="menu" aria-expanded="${whoOpen}">${avatar(me)}<span class="wn"><b>${me?esc(me):"Everyone"}</b><small>${me?esc(titleOf(me)):"Tap to pick who you are"}</small></span><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 7.5 6 4.5l3 3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div></div>`;
   $("#side").innerHTML=h;
   $("#banner").innerHTML=offline?`<div class="banner">This preview isn't connected to the shared database, so changes last only until you close it. Open the published link to save work for your team.</div>`:"";
 }
@@ -3620,6 +3620,7 @@ function saveNote(){
 /* ===== Team roles ===== */
 const ROLES_T=["Project manager","Field supervisor","Excavation field supervisor","Operations"];
 const roleOf=name=>(team.find(p=>p.name===name)||{}).role||"Project manager";
+const titleOf=name=>{const t=team.find(p=>p.name===name)||{};return t.title||t.role||"Project manager"};   // what shows under a name (Owner · Master access, or the work role)
 const isOps=name=>!!name&&roleOf(name)==="Operations";
 // only the Operations account sees the Ops queue
 const pms=()=>team.filter(p=>(p.role||"Project manager")==="Project manager");

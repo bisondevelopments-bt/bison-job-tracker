@@ -66,9 +66,9 @@ dialog textarea{width:100%;min-height:90px;font:13px ui-monospace,monospace;bord
   async function load() { const r = await call({ action: "list" }); people = r.people; granter = !!r.can_grant_master; render(); }
   const sel = (name, opts, cur) => `<select data-f="${name}">${opts.map(([v, l]) => `<option value="${esc(v)}" ${v === (cur || "") ? "selected" : ""}>${esc(l)}</option>`).join("")}</select>`;
   function render() {
-    const lock = (p) => p.master && !granter;   // only James changes a master account
+    const lock = (p) => (p.master && !granter) || p.master_permanent;   // only James changes a master account; a permanent one nobody does
     const rows = people.map((p) => `<tr data-id="${p.id}" class="${p.active ? "" : "off"}">
-      <td><input data-f="name" value="${esc(p.name)}" aria-label="Name">${p.master ? `<span class="st master" title="Master access: everything in every app, switch to anyone, nothing read-only. Only James can change it.">Master</span>` : ""}</td>
+      <td><input data-f="name" value="${esc(p.name)}" aria-label="Name">${p.master ? `<span class="st master" title="${p.master_permanent ? "Permanent master access (owner): can't be removed, lowered or turned off." : "Master access: everything in every app, switch to anyone, nothing read-only. Only James can change it."}">${p.master_permanent ? "Master · Owner" : "Master"}</span>` : ""}</td>
       <td><input data-f="email" type="email" value="${esc(p.email || "")}" placeholder="Add email to invite" aria-label="Email" ${lock(p) ? "disabled" : ""}></td>
       <td>${lock(p) ? `<b>Master</b>` : granter && p.id !== hub.me.id ? sel("access", [["master", "Master"], ...ACCESS], p.master ? "master" : p.role) : p.master ? `<b>Master</b>` : sel("role", ACCESS, p.role)}</td>
       <td>${sel("work_role", [["", "No Job Tracker screens"], ...WORK.map((w) => [w, w])], p.work_role)}</td>

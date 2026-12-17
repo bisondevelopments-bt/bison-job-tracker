@@ -597,3 +597,21 @@ begin
 end $$;
 drop trigger if exists people_master_guard on public.people;
 create trigger people_master_guard before insert or update on public.people for each row execute function public.people_master_guard();
+
+-- Permanent master (Dec 2026): Allen Dixon owns the company, so his master access can't be removed, lowered or turned
+-- off from any app or by anyone signed in (James included). Only a direct database change by the owner of the
+-- database (the deploy) could undo it.
+alter table public.people add column if not exists master_permanent boolean not null default false;
+update public.people set master = true, master_permanent = true, role = 'admin', work_role = coalesce(work_role, 'Operations')
+ where lower(name) = 'allen dixon' and active and not master_permanent;
+create or replace function public.people_master_permanent() returns trigger language plpgsql as $$
+begin
+  if old.master_permanent and current_user in ('authenticated', 'anon', 'service_role') then
+    if not new.master or not new.master_permanent or new.role <> 'admin' or not new.active then
+      raise exception 'Allen''s master access is permanent and can''t be removed, lowered or turned off.';
+    end if;
+  end if;
+  return new;
+end $$;
+drop trigger if exists people_master_permanent on public.people;
+create trigger people_master_permanent before update on public.people for each row execute function public.people_master_permanent();

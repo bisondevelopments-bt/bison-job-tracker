@@ -41,7 +41,8 @@ Deno.serve(async (req) => {
       // Master access: only James (can_grant_master) gives it, takes it away, or changes a master's account.
       const granter = !!(me as any).can_grant_master;
       if ("master" in a) { if (!granter) return json({ code: "not_granted", message: "Only James can give or remove master access." }, 403); row.master = !!a.master; if (a.master) { row.role = "admin"; row.work_role = row.work_role ?? "Operations"; } }
-      if (a.id) { const { data: cur } = await sb.from("people").select("master").eq("id", a.id).single();
+      if (a.id) { const { data: cur } = await sb.from("people").select("master,master_permanent").eq("id", a.id).single();
+        if (cur?.master_permanent && (("master" in a && !a.master) || ("role" in a && a.role !== "admin"))) return json({ code: "not_granted", message: "Allen's master access is permanent." }, 403);
         if (cur?.master && !granter && ("role" in a || "email" in a)) return json({ code: "not_granted", message: "Only James can change a master account." }, 403);
         if ((row.master ?? cur?.master) && row.role && row.role !== "admin") return json({ code: "invalid", message: "A master account is always an admin. Remove master access first." }, 400); }
       const q = a.id ? sb.from("people").update(row).eq("id", a.id) : sb.from("people").insert(row);
@@ -92,7 +93,8 @@ Deno.serve(async (req) => {
 
     if (a.action === "active") {
       if (a.id === me.id && !a.active) return json({ code: "invalid", message: "You can't turn off your own sign-in." }, 400);
-      { const { data: cur } = await sb.from("people").select("master").eq("id", a.id).single();
+      { const { data: cur } = await sb.from("people").select("master,master_permanent").eq("id", a.id).single();
+        if (cur?.master_permanent && !a.active) return json({ code: "not_granted", message: "Allen's master access is permanent; his sign-in can't be turned off." }, 403);
         if (cur?.master && !(me as any).can_grant_master) return json({ code: "not_granted", message: "Only James can turn off a master account." }, 403); }
       const { data: p, error } = await sb.from("people").update({ active: !!a.active }).eq("id", a.id).select().single();
       if (error) throw error;

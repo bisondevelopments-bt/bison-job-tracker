@@ -4382,7 +4382,8 @@ function budgetHTML(j){
   const m=v=>coMoney(v),pct=r=>r.bud>0?Math.min(100,(r.spent+r.committed)/r.bud*100):0,over=r=>r.left<-0.005;
   const th=(h,r)=>`<th style="padding:8px 10px;text-align:${r?"right":"left"};font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;background:var(--panel2)">${h}</th>`;
   const unused=b.codes.filter(c=>!ids.includes(c.id));
-  return`<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:12px">
+  return`<div style="display:flex;justify-content:flex-end;margin-bottom:10px"><label class="plusbtn" style="cursor:pointer"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M5 20h14"/></svg>${budUp&&budUp.busy?"Reading…":"Upload budget"}<input type="file" hidden data-budup="${esc(j.id)}" accept=".xlsx,.xls,.csv,application/pdf,image/*" ${budUp&&budUp.busy?"disabled":""}></label></div>
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:12px">
     <div class="panel" style="padding:12px"><div class="dim small">Budget</div><b style="font-size:24px">${m(T.bud)}</b></div>
     <div class="panel" style="padding:12px"><div class="dim small">Spent (approved invoices)</div><b style="font-size:24px">${m(T.spent)}</b></div>
     <div class="panel" style="padding:12px"><div class="dim small">Committed (open POs)</div><b style="font-size:24px">${m(T.committed)}</b></div>
@@ -4402,6 +4403,73 @@ function budgetHTML(j){
      <button type="button" class="plusbtn" data-budadd="${esc(j.id)}">Add line</button></section>`:""}
    <p class="dim small" style="margin-top:8px">Same budget as BuildTrack. Tap a budget amount to change it. Spent counts approved invoices; committed is what's left on open POs. Signed change orders update the budget in BuildTrack.</p>`;
 }
+/* Upload budget: a spreadsheet (Excel/CSV), a PDF or a photo of the budget. Claude matches each line to a cost code;
+   you review the list, then it sets those budget lines (the file is kept in the home's Docs too). */
+let budUp=null;
+async function loadSheetJs(){if(window.XLSX)return window.XLSX;await new Promise((ok,no)=>{const sc=document.createElement("script");sc.src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js";sc.onload=ok;sc.onerror=()=>no(new Error("Couldn't load the spreadsheet reader"));document.head.appendChild(sc)});return window.XLSX}
+async function budRead(jid,file){
+  const b=BUD[jid];if(!b||!b.codes){toast("Open the Budget tab again in a moment");return}
+  budUp={jid,file,busy:true,rows:null,msg:""};render();
+  try{
+    let text="",images;
+    if(/\.(xlsx|xls|csv)$/i.test(file.name)){const X=await loadSheetJs(),wb=X.read(await file.arrayBuffer(),{type:"array"});
+      text=wb.SheetNames.slice(0,3).map(n=>"Sheet "+n+":\n"+X.utils.sheet_to_csv(wb.Sheets[n],{blankrows:false})).join("\n\n").slice(0,24000)}
+    else if(file.type==="application/pdf"){const r=await readPdf(file);text=r.text;if(!text&&r.image)images=[r.image]}
+    else images=[await shrinkImage(file)];
+    const sample=window.claude&&window.claude.use?await window.claude.use("sample").catch(()=>null):null;
+    if(!sample)throw new Error("The reader isn't available in this view");
+    const codes=b.codes.map(c=>`${c.id} | ${c.code} ${c.name}`).join("\n");
+    const prompt=`This is a construction budget for one home. Pull out every budget line with a dollar amount and match it to the closest cost code from this list (id | code name):
+${codes}
+Return JSON: {"lines":[{"label":"the line as written","cost_code_id":"an id from the list, or null if nothing fits","amount":number}]}. Skip totals, subtotals, headers and percentages. Combine lines that map to the same cost code only if the budget itself groups them; otherwise keep them separate.
+${text?"\nThe budget:\n"+text:""}`;
+    const r=await sample.json(prompt,{cache:false,modelTier:"default",...(images?{images}:{})});
+    const lines=(r&&Array.isArray(r.lines)?r.lines:[]).filter(l=>l&&isFinite(+l.amount)&&+l.amount!==0).map(l=>({label:String(l.label||""),cc:b.codes.some(c=>c.id===l.cost_code_id)?l.cost_code_id:"",amount:String(Math.round(+l.amount*100)/100),on:true}));
+    if(!lines.length)throw new Error("Couldn't find any budget lines with amounts in that file");
+    budUp={jid,file,busy:false,rows:lines,msg:""};render();budUpPaint();
+  }catch(e){budUp=null;render();toast(e.message||"Couldn't read that file")}
+}
+function budUpPaint(){
+  const u=budUp;if(!u||!u.rows)return;const b=BUD[u.jid];let d=document.getElementById("budUpDlg");
+  if(!d){d=document.createElement("dialog");d.id="budUpDlg";document.body.appendChild(d);
+    d.addEventListener("input",e=>{const t=e.target,[k,i]=String(t.dataset.bu||"").split("|");if(!budUp||!k)return;const r=budUp.rows[+i];if(k==="amt")r.amount=t.value;
+      if(k==="tot"){}const tt=d.querySelector("#buTot");if(tt)tt.textContent=coMoney(budUp.rows.filter(x=>x.on).reduce((s,x)=>s+(coNum(x.amount)||0),0))});
+    d.addEventListener("change",e=>{const t=e.target,[k,i]=String(t.dataset.bu||"").split("|");if(!budUp||!k)return;const r=budUp.rows[+i];if(k==="cc")r.cc=t.value;if(k==="on")r.on=t.checked;budUpPaint()});
+    d.addEventListener("click",budUpClick);d.addEventListener("cancel",e=>{e.preventDefault();d.close();budUp=null})}
+  const opts=cur=>`<option value="">— Pick a cost code —</option>`+b.codes.map(c=>`<option value="${esc(c.id)}"${c.id===cur?" selected":""}>${esc(c.code+" "+c.name)}</option>`).join("");
+  const on=u.rows.filter(x=>x.on),sums={};on.forEach(x=>{if(x.cc)sums[x.cc]=(sums[x.cc]||0)+(coNum(x.amount)||0)});
+  d.innerHTML=`<form class="dlg" method="dialog" onsubmit="return false" style="max-width:760px"><h2 style="margin:0 0 4px">Check the budget before saving</h2>
+    <p class="dim" style="margin:0 0 10px">Read from <b>${esc(u.file.name)}</b>. Fix any cost code or amount, untick lines you don't want, then save. Lines on the same cost code are added together.</p>
+    ${u.msg?`<p style="color:var(--red)">${esc(u.msg)}</p>`:""}
+    <div style="max-height:52vh;overflow:auto;border:1px solid var(--line);border-radius:8px"><table style="width:100%;border-collapse:collapse;min-width:0;font-size:14px"><tbody>
+    ${u.rows.map((r,i)=>`<tr style="border-bottom:1px solid var(--line);${r.on?"":"opacity:.45"}"><td style="padding:6px 8px;background:none;width:28px"><input type="checkbox" data-bu="on|${i}" ${r.on?"checked":""} aria-label="Use this line"></td>
+      <td style="padding:6px 8px;background:none">${esc(r.label)}<select data-bu="cc|${i}" style="display:block;margin-top:4px;width:100%;${r.cc?"":"border-color:var(--red)"}">${opts(r.cc)}</select></td>
+      <td style="padding:6px 8px;background:none;width:120px"><input data-bu="amt|${i}" value="${esc(r.amount)}" inputmode="decimal" style="width:110px;text-align:right"></td></tr>`).join("")}
+    </tbody></table></div>
+    <p style="margin:10px 0 0;text-align:right">Total <b id="buTot">${coMoney(on.reduce((s,x)=>s+(coNum(x.amount)||0),0))}</b> on ${Object.keys(sums).length} cost code${Object.keys(sums).length===1?"":"s"}</p>
+    <label style="display:flex;gap:6px;align-items:center;margin-top:8px;font-size:14px"><input type="checkbox" id="buReplace"> Replace the whole budget (cost codes not in this file go to $0)</label>
+    <div class="actions" style="display:flex;justify-content:space-between;gap:8px;margin-top:12px"><button type="button" class="btn" data-buact="x">Cancel</button><button type="button" class="plusbtn" data-buact="save">Save budget</button></div></form>`;
+  if(!d.open)d.showModal();
+}
+async function budUpClick(e){const t=e.target.closest("[data-buact]");if(!t||!budUp)return;const d=document.getElementById("budUpDlg");
+  if(t.dataset.buact==="x"){d.close();budUp=null;return}
+  const u=budUp,on=u.rows.filter(x=>x.on);if(on.some(x=>!x.cc)){u.msg="Pick a cost code for every ticked line (or untick it).";budUpPaint();return}
+  const sums={};on.forEach(x=>{sums[x.cc]=Math.round(((sums[x.cc]||0)+(coNum(x.amount)||0))*100)/100});
+  if(Object.values(sums).some(v=>v<0)){u.msg="A cost code adds up to less than $0.";budUpPaint();return}
+  const replace=d.querySelector("#buReplace").checked,sb=window.jtSupabase,b=BUD[u.jid],meId=window.jtHub&&window.jtHub.me&&window.jtHub.me.id,now=new Date().toISOString();
+  t.disabled=true;t.textContent="Saving…";
+  try{
+    for(const [cc,amt] of Object.entries(sums)){const l=b.lines.find(x=>x.cost_code_id===cc);
+      const r=l?await sb.from("bt_budget_lines").update({budgeted_amount:amt,updated_at:now,updated_by:meId||null}).eq("id",l.id)
+               :await sb.from("bt_budget_lines").insert({job_id:u.jid,cost_code_id:cc,budgeted_amount:amt,original_amount:amt,created_by:meId||null,updated_by:meId||null});
+      if(r.error)throw r.error}
+    if(replace)for(const l of b.lines)if(!(l.cost_code_id in sums)&&+l.budgeted_amount){const r=await sb.from("bt_budget_lines").update({budgeted_amount:0,updated_at:now,updated_by:meId||null}).eq("id",l.id);if(r.error)throw r.error}
+    // keep the file with the home's documents
+    try{if(assetsApi){const up=await assetsApi.upload(u.file,{type:u.file.type||"application/octet-stream"});await saveDocTo(u.jid,{name:"Budget "+fmt(TODAY),cat:"Other",asset:up.id,type:up.contentType,size:up.sizeBytes,added:TODAY,order:Date.now(),financial:true})}}catch(_){}
+    d.close();budUp=null;toast(`Budget saved: ${Object.keys(sums).length} cost codes`);await budLoad(u.jid);
+  }catch(err){t.disabled=false;t.textContent="Save budget";u.msg=/row-level|permission/i.test(err.message||"")?"Only this home's PM, Operations or accounting can change its budget.":(err.message||String(err));budUpPaint()}
+}
+document.addEventListener("change",e=>{const t=e.target;if(!t.dataset||!t.dataset.budup||!t.files||!t.files.length)return;const f=t.files[0];t.value="";budRead(t.dataset.budup,f)});
 async function budSave(jid,cc,amtTxt){
   const amt=Math.round((coNum(amtTxt)??NaN)*100)/100;if(!isFinite(amt)||amt<0){toast("Enter an amount of 0 or more");return}
   const sb=window.jtSupabase,b=BUD[jid]||{},l=(b.lines||[]).find(x=>x.cost_code_id===cc),meId=window.jtHub&&window.jtHub.me&&window.jtHub.me.id;

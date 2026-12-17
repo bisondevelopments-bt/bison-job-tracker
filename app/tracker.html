@@ -970,6 +970,7 @@ td .bar{height:7px}
 .whomenu.down{top:calc(100% + 6px);bottom:auto;left:auto;right:0;min-width:180px;box-shadow:0 12px 30px rgba(0,0,0,.35)}
 .co-steps{display:flex;gap:6px;margin:4px 0 12px;flex-wrap:wrap}.co-steps span{font-size:12px;padding:3px 10px;border-radius:999px;background:var(--panel2);color:var(--muted);font-weight:600}.co-steps span.on{background:var(--yellow);color:#1D2733}.co-steps span.done{background:var(--green-soft);color:var(--green)}
 .co-line{display:flex;gap:6px;margin-bottom:6px}
+.pdocadd{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:4px 0 8px}.pdocadd select{width:auto}.pdfin{font-size:12px;color:var(--muted);display:inline-flex;gap:4px;align-items:center}
 a.plusbtn,a.btn{text-decoration:none;display:inline-flex;align-items:center}
 a.btn,a.btn:visited{color:var(--ink)}a.plusbtn,a.plusbtn:visited{color:#1D2733}
 .cosgrid>*{min-width:0}.cosgrid table{min-width:0!important;table-layout:auto}.cosgrid th,.cosgrid td{background:none}.cosgrid td{overflow-wrap:anywhere}
@@ -1700,8 +1701,24 @@ function pipeDetail(p){const td=ptodos(p);
     <div class="pdutil">${utilsPanelHTML(p,"pipe")}</div>
     <div class="pacts"><button type="button" class="btn primary" data-pipe-start="${p.id}">Start build</button><button type="button" class="btn" data-pipe-edit="${p.id}">Edit</button><button type="button" class="linkbtn" data-pipe-rm="${p.id}">Remove</button></div>
     <small class="dim">Start build turns this into a full home with its build schedule and takes it off the pipeline.</small></div></div>`}
-function pipeDocs(p){const list=Object.entries(p.docs||{}).filter(([,d])=>d).sort((a,b)=>(b[1].order||0)-(a[1].order||0));if(!list.length)return"";
-  return`<b class="pdh">Documents</b><ul class="pdocs">${list.map(([,d])=>`<li><a href="${esc(docHref(d))}" target="_blank" rel="noopener">${esc(d.name)}</a> <small class="dim">${esc([d.cat,d.added?fmt(d.added):"",d.via==="email"?"from email":""].filter(Boolean).join(" · "))}</small>${d.summary?`<small class="dim">${esc(d.summary)}</small>`:""}</li>`).join("")}</ul>`}
+function pipeDocs(p){const list=Object.entries(p.docs||{}).filter(([,d])=>d).sort((a,b)=>(b[1].order||0)-(a[1].order||0));
+  // Add PDFs (or photos) to a pipeline deal: they stay with the home when it starts building.
+  const add=assetsApi?`<div class="pdocadd"><select data-pdcat="${p.id}" aria-label="Category">${DOC_CATS.filter(c=>c!=="Photos").map(c=>`<option ${c===(pdCat[p.id]||"Contracts")?"selected":""}>${c}</option>`).join("")}</select>
+    <label class="btn" style="cursor:pointer">${pdBusy===p.id?"Uploading…":"+ Add PDF"}<input type="file" accept="application/pdf,image/*" multiple hidden data-pdfile="${p.id}" ${pdBusy===p.id?"disabled":""}></label>
+    <label class="pdfin"><input type="checkbox" data-pdfin="${p.id}" ${pdFin[p.id]?"checked":""}> Has prices (hide from field supervisors)</label></div>`:"";
+  if(!list.length)return`<b class="pdh">Documents</b>${add}`;
+  return`<b class="pdh">Documents</b>${add}<ul class="pdocs">${list.map(([,d])=>`<li><a href="${esc(docHref(d))}" target="_blank" rel="noopener">${esc(d.name)}</a> <small class="dim">${esc([d.cat,d.added?fmt(d.added):"",d.via==="email"?"from email":""].filter(Boolean).join(" · "))}</small>${d.summary?`<small class="dim">${esc(d.summary)}</small>`:""}</li>`).join("")}</ul>`}
+let pdBusy=null;const pdCat={},pdFin={};
+document.addEventListener("change",async e=>{const t=e.target;
+  if(t.dataset.pdcat){pdCat[t.dataset.pdcat]=t.value;return}
+  if(t.dataset.pdfin){pdFin[t.dataset.pdfin]=t.checked;return}
+  if(!t.dataset.pdfile||!t.files||!t.files.length||!assetsApi)return;
+  const pid=t.dataset.pdfile,files=[...t.files],cat=pdCat[pid]||"Contracts",fin=!!pdFin[pid]||cat==="Invoices";t.value="";pdBusy=pid;render();let ok=0;
+  for(const f of files){try{toast(`Uploading ${ok+1} of ${files.length}…`);const r=await assetsApi.upload(f,{type:f.type});
+      await saveDocTo("p:"+pid,{name:f.name.replace(/\.[a-z0-9]+$/i,"").replace(/[_+]+/g," ").trim()||f.name,cat,asset:r.id,type:r.contentType,size:r.sizeBytes,added:TODAY,order:Date.now(),...(fin?{financial:true}:{})});ok++}
+    catch(err){console.error(err);toast({too_large:"Over 20 MB",unsupported_type:"Not a PDF or photo",not_granted:"Your access can't add files here"}[err&&err.code]||"Didn't upload, try again")}}
+  pdBusy=null;if(ok)toast(`Added ${ok} file${ok===1?"":"s"}`);render();
+});
 function pipeDialog(id){
   const x=id?pipeline.find(p=>p.id===id)||{}:{};
   let dlg=document.getElementById("pipeDlg");

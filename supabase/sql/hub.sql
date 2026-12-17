@@ -567,3 +567,33 @@ where d.data ? 'opts' and jsonb_typeof(d.data#>'{opts,extras}') = 'array'
   and ( (d.data#>'{state,p3-gas-rough-in}' is not null and d.data#>'{state,p3-gas-rough-in}' <> '{}'::jsonb
          and not coalesce((d.data#>>'{state,p3-gas-rough-in,na}')::boolean,false))
      or coalesce((d.data#>>'{state,p3-gas-rough-in--gas-rough-in-photos,done}'),'') <> '' );
+
+-- Master access (Dec 2026). A master has admin access everywhere (every page in every app, switch to anyone's view,
+-- nothing read-only) and is protected: only a person allowed to grant master (James Monroe) can give or take it away,
+-- change a master's access, or turn a master's sign-in off. A master is always an admin.
+alter table public.people add column if not exists master boolean not null default false;
+alter table public.people add column if not exists can_grant_master boolean not null default false;
+do $$ begin
+  if not exists (select 1 from public.people where can_grant_master) then
+    update public.people set can_grant_master = true where lower(name) = 'james monroe' and active;
+  end if;
+end $$;
+create or replace function public.is_master() returns boolean language sql stable security definer set search_path = public as $$
+  select coalesce((select master from public.people where auth_user_id = auth.uid() and active limit 1), false) $$;
+create or replace function public.can_grant_master() returns boolean language sql stable security definer set search_path = public as $$
+  select coalesce((select can_grant_master from public.people where auth_user_id = auth.uid() and active limit 1), false) $$;
+create or replace function public.people_master_guard() returns trigger language plpgsql as $$
+begin
+  if new.master then new.role := 'admin'; end if;
+  -- signed-in people writing directly (not the People & sign-ins server, which checks the same rules itself)
+  if current_user = 'authenticated' and not public.can_grant_master() then
+    if tg_op = 'INSERT' and (new.master or new.can_grant_master) then raise exception 'Only James can give master access.'; end if;
+    if tg_op = 'UPDATE' then
+      if new.master is distinct from old.master or new.can_grant_master is distinct from old.can_grant_master then raise exception 'Only James can give or remove master access.'; end if;
+      if old.master and (new.role is distinct from old.role or new.active is distinct from old.active or new.email is distinct from old.email) then raise exception 'Only James can change a master account.'; end if;
+    end if;
+  end if;
+  return new;
+end $$;
+drop trigger if exists people_master_guard on public.people;
+create trigger people_master_guard before insert or update on public.people for each row execute function public.people_master_guard();

@@ -21,6 +21,7 @@ Deno.serve(async (req) => {
       const { data: users } = await sb.auth.admin.listUsers({ perPage: 1000 });
       const byId = new Map((users?.users || []).map((u) => [u.id, u]));
       return json({
+        can_grant_master: !!(me as any).can_grant_master,
         people: people.map((p) => {
           const u = p.auth_user_id ? byId.get(p.auth_user_id) : null;
           const status = !p.active ? "off" : !u ? "no_login" : u.last_sign_in_at ? "active" : "invited";
@@ -37,6 +38,12 @@ Deno.serve(async (req) => {
       if ("role" in a) { if (!ROLES.includes(a.role)) return json({ code: "invalid", message: "Unknown role." }, 400); row.role = a.role; }
       if ("work_role" in a) { if (!WORK_ROLES.includes(a.work_role || "")) return json({ code: "invalid", message: "Unknown work role." }, 400); row.work_role = a.work_role || null; }
       if (a.id === me.id && (row.role && row.role !== "admin")) return json({ code: "invalid", message: "You can't remove your own admin access. Ask another admin." }, 400);
+      // Master access: only James (can_grant_master) gives it, takes it away, or changes a master's account.
+      const granter = !!(me as any).can_grant_master;
+      if ("master" in a) { if (!granter) return json({ code: "not_granted", message: "Only James can give or remove master access." }, 403); row.master = !!a.master; if (a.master) { row.role = "admin"; row.work_role = row.work_role ?? "Operations"; } }
+      if (a.id) { const { data: cur } = await sb.from("people").select("master").eq("id", a.id).single();
+        if (cur?.master && !granter && ("role" in a || "email" in a)) return json({ code: "not_granted", message: "Only James can change a master account." }, 403);
+        if ((cur?.master || row.master) && row.role && row.role !== "admin") return json({ code: "invalid", message: "A master account is always an admin. Remove master access first." }, 400); }
       const q = a.id ? sb.from("people").update(row).eq("id", a.id) : sb.from("people").insert(row);
       const { data, error } = await q.select().single();
       if (error) throw error;
@@ -85,6 +92,8 @@ Deno.serve(async (req) => {
 
     if (a.action === "active") {
       if (a.id === me.id && !a.active) return json({ code: "invalid", message: "You can't turn off your own sign-in." }, 400);
+      { const { data: cur } = await sb.from("people").select("master").eq("id", a.id).single();
+        if (cur?.master && !(me as any).can_grant_master) return json({ code: "not_granted", message: "Only James can turn off a master account." }, 403); }
       const { data: p, error } = await sb.from("people").update({ active: !!a.active }).eq("id", a.id).select().single();
       if (error) throw error;
       if (p.auth_user_id) await sb.auth.admin.updateUserById(p.auth_user_id, { ban_duration: a.active ? "none" : "876000h" });

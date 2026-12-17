@@ -32,7 +32,7 @@ export async function requirePerson(req: Request, roles?: string[]): Promise<Per
     return null;
   }
   if (claims.role !== "authenticated" || !claims.sub || (claims.exp && claims.exp * 1000 < Date.now())) return null;
-  const { data } = await admin().from("people").select("id,name,email,role,work_role,active").eq("auth_user_id", claims.sub).eq("active", true).maybeSingle();
+  const { data } = await admin().from("people").select("id,name,email,role,work_role,active,master,can_grant_master").eq("auth_user_id", claims.sub).eq("active", true).maybeSingle();
   if (!data) return null;
   if (roles && !roles.includes(data.role)) return null;
   return data as Person;

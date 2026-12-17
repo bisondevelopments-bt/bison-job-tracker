@@ -38,6 +38,8 @@ td input,td select{width:100%;padding:6px 8px}
 dialog{border:0;border-radius:10px;padding:20px;width:min(520px,94vw);background:var(--panel);color:var(--ink)}
 dialog textarea{width:100%;min-height:90px;font:13px ui-monospace,monospace;border:1px solid var(--line);border-radius:6px;padding:8px;background:var(--panel2);color:var(--ink)}
 @media (max-width:760px){.add{grid-template-columns:1fr 1fr}.add .btn{grid-column:1/-1}}
+.st.master{margin-left:6px;background:#3A2E00;border-color:var(--yellow,#F5B700);color:var(--yellow,#F5B700)}
+.mchk{display:inline-flex;align-items:center;gap:4px;margin-left:8px;font-size:13px;white-space:nowrap}
 </style></head><body>
 <main>
   <div class="top"><h1>People &amp; sign-ins</h1><a class="back" href="./">← Back to the Job Tracker</a></div>
@@ -59,18 +61,19 @@ dialog textarea{width:100%;min-height:90px;font:13px ui-monospace,monospace;bord
   await window.claude.use("db");
   const hub = window.jtHub;
   if (hub.role !== "admin") { $("#app").innerHTML = `<div class="panel">Only admins can manage people. You're signed in as ${esc(hub.me.name)}.</div>`; return; }
-  let people = [];
+  let people = [], granter = false;
   const call = (body) => hub.callFn("hub-admin", body);
-  async function load() { people = (await call({ action: "list" })).people; render(); }
+  async function load() { const r = await call({ action: "list" }); people = r.people; granter = !!r.can_grant_master; render(); }
   const sel = (name, opts, cur) => `<select data-f="${name}">${opts.map(([v, l]) => `<option value="${esc(v)}" ${v === (cur || "") ? "selected" : ""}>${esc(l)}</option>`).join("")}</select>`;
   function render() {
+    const lock = (p) => p.master && !granter;   // only James changes a master account
     const rows = people.map((p) => `<tr data-id="${p.id}" class="${p.active ? "" : "off"}">
-      <td><input data-f="name" value="${esc(p.name)}" aria-label="Name"></td>
-      <td><input data-f="email" type="email" value="${esc(p.email || "")}" placeholder="Add email to invite" aria-label="Email"></td>
-      <td>${sel("role", ACCESS, p.role)}</td>
+      <td><input data-f="name" value="${esc(p.name)}" aria-label="Name">${p.master ? `<span class="st master" title="Master access: everything in every app, switch to anyone, nothing read-only. Only James can change it.">Master</span>` : ""}</td>
+      <td><input data-f="email" type="email" value="${esc(p.email || "")}" placeholder="Add email to invite" aria-label="Email" ${lock(p) ? "disabled" : ""}></td>
+      <td>${lock(p) || p.master ? `<b>Admin</b>${granter ? "" : ""}` : sel("role", ACCESS, p.role)}${granter && p.active ? `<label class="mchk"><input type="checkbox" data-master ${p.master ? "checked" : ""} ${p.id === hub.me.id ? "disabled" : ""}> Master</label>` : ""}</td>
       <td>${sel("work_role", [["", "No Job Tracker screens"], ...WORK.map((w) => [w, w])], p.work_role)}</td>
       <td><span class="st ${p.status}">${STATUS[p.status]}</span></td>
-      <td><div class="acts">${p.active ? `<button class="btn sm ${p.status === "no_login" ? "primary" : ""}" data-invite ${p.email ? "" : "disabled"}>${p.status === "no_login" ? "Send invite" : "Resend link"}</button><button class="btn sm" data-off ${p.id === hub.me.id ? "disabled" : ""}>Turn off</button>` : `<button class="btn sm" data-on>Turn on</button>`}</div></td></tr>`).join("");
+      <td><div class="acts">${p.active ? `<button class="btn sm ${p.status === "no_login" ? "primary" : ""}" data-invite ${p.email ? "" : "disabled"}>${p.status === "no_login" ? "Send invite" : "Resend link"}</button><button class="btn sm" data-off ${p.id === hub.me.id || lock(p) ? "disabled" : ""}>Turn off</button>` : `<button class="btn sm" data-on>Turn on</button>`}</div></td></tr>`).join("");
     $("#app").innerHTML = `
     <form class="panel add" id="addForm">
       <label>Name<input name="name" required placeholder="Lucas Manning"></label>
@@ -81,6 +84,7 @@ dialog textarea{width:100%;min-height:90px;font:13px ui-monospace,monospace;bord
     </form>
     <div class="panel wrap"><table><thead><tr><th>Name</th><th>Email</th><th>Access</th><th>Job Tracker role</th><th>Sign-in</th><th></th></tr></thead><tbody>${rows || `<tr><td colspan="6">No one yet.</td></tr>`}</tbody></table></div>
     <div class="panel help">
+      <div><b>Master</b>: everything in every app, switch to anyone's view, nothing read-only. Only James can give it, take it away, or change a master's account.</div>
       <div><b>Admin</b>: everything in every app, and this page.</div>
       <div><b>Project manager</b>: jobs, tasks, schedules and files; job costs and budgets once BuildTrack joins.</div>
       <div><b>Field supervisor</b>: jobs, tasks, schedules and files. Never sees costs, budgets or financial documents.</div>
@@ -116,6 +120,9 @@ dialog textarea{width:100%;min-height:90px;font:13px ui-monospace,monospace;bord
         else toast(r.emailed ? `Invite emailed to ${p.email}` : "Couldn't send the invite");
         await load();
       }
+      if (e.target.closest("[data-master]")) { const on = e.target.checked;
+        if (on && !confirm(`Give ${p.name} master access? They'll have everything in every app, can switch to anyone's view, and nobody but you can change their account.`)) { e.target.checked = false; return; }
+        await call({ action: "save", id, master: on }); toast(on ? `${p.name} has master access` : `Master access removed from ${p.name}`); await load(); return; }
       if (e.target.closest("[data-off]")) { if (!confirm(`Turn off ${p.name}'s sign-in? They'll be signed out and can't get back in until you turn it on.`)) return; await call({ action: "active", id, active: false }); toast("Sign-in turned off"); await load(); }
       if (e.target.closest("[data-on]")) { await call({ action: "active", id, active: true }); toast("Sign-in turned back on"); await load(); }
     } catch (er) { toast(er.message); await load(); }

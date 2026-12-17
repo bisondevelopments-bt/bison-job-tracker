@@ -160,6 +160,7 @@
     add(); setTimeout(add, 500);
     document.addEventListener("click", (e) => {
       if (e.target.closest && e.target.closest("[data-btreceipt]")) { e.stopImmediatePropagation(); openReceipt(); return; }
+      if (e.target.closest && e.target.closest("[data-btdraw]")) { e.stopImmediatePropagation(); if (drawTok) window.open(BT_DRAW + drawTok, "_blank"); return; }
       const inv = e.target.closest && e.target.closest("[data-btinv]");
       if (inv) { e.stopImmediatePropagation(); const pm = viewAsPM(); if (pm) location.href = BT_INVOICES + (hub.role !== "project_manager" ? "&as=" + encodeURIComponent(pm.id) : ""); else if (adminAll()) location.href = BT_INVOICES.replace("?view=pm", "?view=queue"); return; }
       const co = e.target.closest && e.target.closest("[data-btco]");
@@ -249,9 +250,18 @@
     for (const p of T.people.values()) if (p.name === n) return p;
     return null;
   }
+  // "Record a draw": for whoever Operations turned the draw link on for (BuildTrack → Draws → Draw links).
+  const BT_DRAW = "https://bisondevelopments-bt.github.io/Construction-invoice-processor/draw.html?t=";
+  let drawTok = null, drawAsked = false;
+  async function askDraw() {
+    drawAsked = true;
+    try { const { data } = await sb.rpc("bt_draw_link_for"); if (data) { drawTok = data; try { if (typeof renderSide === "function") renderSide(); } catch (_) {} } } catch (_) {}
+  }
   window.jtReceiptBtn = function () {
     let p = null; try { p = hub.me ? receiptPerson() : null; } catch (_) {}
-    return p ? `<button class="btn ghost-dark" type="button" data-btreceipt="1">Send a receipt</button>` : "";
+    if (hub.me && !drawAsked) askDraw();
+    return (p ? `<button class="btn ghost-dark" type="button" data-btreceipt="1">Send a receipt</button>` : "")
+      + (drawTok ? `<button class="btn ghost-dark" type="button" data-btdraw="1">Record a draw</button>` : "");
   };
   async function openReceipt() {
     const p = receiptPerson(); if (!p) return;

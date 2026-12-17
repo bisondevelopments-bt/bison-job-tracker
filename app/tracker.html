@@ -4361,47 +4361,59 @@ document.addEventListener("click",async e=>{const g=e.target.closest&&e.target.c
 const BUD={};let budEdit=null;
 const budCan=()=>{const r=window.jtHub&&window.jtHub.role;return r==="admin"||r==="project_manager"||r==="accounting"};
 async function budLoad(jid){const sb=window.jtSupabase;if(!sb)return;BUD[jid]=BUD[jid]||{loading:true};
-  try{const [bl,cc,inv,po]=await Promise.all([sb.from("bt_budget_lines").select("*").eq("job_id",jid),sb.from("bt_cost_codes").select("id,code,name").order("code"),
+  try{const [bl,cc,inv,po]=await Promise.all([sb.from("bt_budget_lines").select("*").eq("job_id",jid),sb.from("bt_cost_codes").select("id,code,name,category_id").order("code"),
       sb.from("bt_invoices").select("cost_code_id,amount,status,po_id").eq("job_id",jid).neq("status","void"),sb.from("bt_purchase_orders").select("id,cost_code_id,amount,status").eq("job_id",jid).eq("status","open")]);
     const err=bl.error||cc.error||inv.error||po.error;if(err)throw err;
-    BUD[jid]={lines:bl.data||[],codes:cc.data||[],inv:inv.data||[],po:po.data||[],at:Date.now()}}
+    const cat=await sb.from("bt_cost_categories").select("id,name,sort_order");
+    BUD[jid]={lines:bl.data||[],codes:cc.data||[],cats:cat.data||[],inv:inv.data||[],po:po.data||[],at:Date.now()}}
   catch(e){BUD[jid]={err:e.message||String(e)}}
   if(view.mode==="job"&&view.jobId===jid&&view.tab==="budget")render()}
+// Same lines as BuildTrack: budget on top (yellow), actual right under it (green while under, red once over).
+function budTwin(budget,actual,h=7){const bb=Math.max(0,+budget||0),a=Math.max(0,+actual||0),mx=Math.max(bb,a)||1,over=a>bb&&bb>0;
+  const bar=(w,c)=>`<div style="height:${h}px;background:var(--panel2);border-radius:${h/2}px;overflow:hidden"><div style="height:100%;width:${Math.min(100,w/mx*100)}%;background:${c};border-radius:${h/2}px"></div></div>`;
+  return`<div style="display:grid;gap:3px;min-width:80px" title="Budget ${coMoney(bb)} · actual ${coMoney(a)}">${bar(bb,"#F5B700")}${bar(a,over?"var(--red)":"var(--green)")}</div>`;}
+function budKey(){const k=c=>`<span style="display:inline-block;width:12px;height:6px;background:${c};border-radius:3px;vertical-align:middle"></span>`;return`${k("#F5B700")} budget &nbsp;${k("var(--green)")} actual, under &nbsp;${k("var(--red)")} actual, over`;}
 function budgetHTML(j){
   const b=BUD[j.id];if(!b||(!b.loading&&!b.err&&Date.now()-b.at>60000)){budLoad(j.id)}
   if(!b||b.loading)return`<section class="panel"><p class="dim">Loading the budget…</p></section>`;
   if(b.err)return`<section class="panel"><p style="color:var(--red)">Couldn't load the budget: ${esc(b.err)}</p></section>`;
   const code=id=>b.codes.find(c=>c.id===id)||{code:"",name:"No cost code"};
   const ids=[...new Set([...b.lines.map(l=>l.cost_code_id),...b.inv.map(i=>i.cost_code_id),...b.po.map(p=>p.cost_code_id)].filter(x=>x!==undefined))];
-  const invOnPo=id=>b.inv.filter(i=>i.po_id===id).reduce((t,i)=>t+(+i.amount||0),0);
+  const ok=b.inv.filter(i=>i.status==="approved");
+  const invOnPo=id=>ok.filter(i=>i.po_id===id).reduce((t,i)=>t+(+i.amount||0),0);
   const rows=ids.map(id=>{const l=b.lines.find(x=>x.cost_code_id===id),bud=l?+l.budgeted_amount||0:0,orig=l&&l.original_amount!=null?+l.original_amount:null;
-      const spent=b.inv.filter(i=>i.cost_code_id===id).reduce((t,i)=>t+(+i.amount||0),0);
+      const spent=ok.filter(i=>i.cost_code_id===id).reduce((t,i)=>t+(+i.amount||0),0);
       const committed=b.po.filter(p=>p.cost_code_id===id).reduce((t,p)=>t+Math.max(0,(+p.amount||0)-invOnPo(p.id)),0);
       return{id,c:code(id),l,bud,orig,spent,committed,left:bud-spent-committed}}).sort((x,y)=>String(x.c.code).localeCompare(String(y.c.code),undefined,{numeric:true}));
   const T=rows.reduce((t,r)=>({bud:t.bud+r.bud,spent:t.spent+r.spent,committed:t.committed+r.committed}),{bud:0,spent:0,committed:0});T.left=T.bud-T.spent-T.committed;
   const m=v=>coMoney(v),pct=r=>r.bud>0?Math.min(100,(r.spent+r.committed)/r.bud*100):0,over=r=>r.left<-0.005;
   const th=(h,r)=>`<th style="padding:8px 10px;text-align:${r?"right":"left"};font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;background:var(--panel2)">${h}</th>`;
   const unused=b.codes.filter(c=>!ids.includes(c.id));
+  const catOf=id=>{const c=b.codes.find(x=>x.id===id);return(b.cats||[]).find(k=>k.id===c?.category_id)};
+  const gm=new Map();rows.forEach(r=>{const k=catOf(r.id),key=k?.id||"_";if(!gm.has(key))gm.set(key,{name:k?.name||"Other",sort:k?.sort_order??999,rows:[]});gm.get(key).rows.push(r);});
+  const groups=[...gm.values()].sort((x,y)=>x.sort-y.sort);
   return`<div style="display:flex;justify-content:flex-end;margin-bottom:10px"><label class="plusbtn" style="cursor:pointer"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M5 20h14"/></svg>${budUp&&budUp.busy?"Reading…":"Upload budget"}<input type="file" hidden data-budup="${esc(j.id)}" accept=".xlsx,.xls,.csv,application/pdf,image/*" ${budUp&&budUp.busy?"disabled":""}></label></div>
   <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:12px">
     <div class="panel" style="padding:12px"><div class="dim small">Budget</div><b style="font-size:24px">${m(T.bud)}</b></div>
     <div class="panel" style="padding:12px"><div class="dim small">Spent (approved invoices)</div><b style="font-size:24px">${m(T.spent)}</b></div>
-    <div class="panel" style="padding:12px"><div class="dim small">Committed (open POs)</div><b style="font-size:24px">${m(T.committed)}</b></div>
+    <div class="panel" style="padding:12px"><div class="dim small">On open POs</div><b style="font-size:24px">${m(T.committed)}</b></div>
     <div class="panel" style="padding:12px;${T.left<0?"background:var(--red-soft)":""}"><div class="dim small">Left</div><b style="font-size:24px;${T.left<0?"color:var(--red)":""}">${m(T.left)}</b></div></div>
-   <section class="panel" style="padding:0;overflow:auto"><table class="budtbl" style="width:100%;border-collapse:collapse;font-size:14px;min-width:640px"><thead><tr>${th("Cost code")}${th("Budget",1)}${th("Spent",1)}${th("Committed",1)}${th("Left",1)}${th("")}</tr></thead><tbody>
-    ${rows.length?rows.map(r=>`<tr style="border-top:1px solid var(--line)"><td style="padding:9px 10px">${esc((r.c.code?r.c.code+" ":"")+r.c.name)}${r.orig!=null&&Math.abs(r.orig-r.bud)>0.005?`<small class="dim" style="display:block">Original ${m(r.orig)}</small>`:""}</td>
+   <section class="panel" style="padding:0;overflow:auto"><table class="budtbl" style="width:100%;border-collapse:collapse;font-size:14px;min-width:640px"><thead><tr>${th("Cost code")}${th("Budget",1)}${th("Spent",1)}${th("On open POs",1)}${th("Left",1)}${th("")}</tr></thead><tbody>
+    ${rows.length?groups.map(g=>{const gb=g.rows.reduce((t,r)=>t+r.bud,0),gs=g.rows.reduce((t,r)=>t+r.spent,0),gc=g.rows.reduce((t,r)=>t+r.committed,0),gl=gb-gs-gc;
+      return`<tr style="background:var(--panel2)"><td style="padding:7px 10px;font-weight:700;font-size:12px;text-transform:uppercase;letter-spacing:.04em">${esc(g.name)}</td><td style="padding:7px 10px;text-align:right;font-weight:700">${m(gb)}</td><td style="padding:7px 10px;text-align:right;font-weight:700">${m(gs)}</td><td style="padding:7px 10px;text-align:right;font-weight:700">${gc?m(gc):"—"}</td><td style="padding:7px 10px;text-align:right;font-weight:700;${gl<-0.005?"color:var(--red)":""}">${m(gl)}</td><td></td></tr>`
+      +g.rows.map(r=>`<tr style="border-top:1px solid var(--line)"><td style="padding:9px 10px">${esc((r.c.code?r.c.code+" ":"")+r.c.name)}${r.orig!=null&&Math.abs(r.orig-r.bud)>0.005?`<small class="dim" style="display:block">Original ${m(r.orig)}</small>`:""}</td>
       <td style="padding:9px 10px;text-align:right;white-space:nowrap">${budEdit===j.id+"|"+r.id?`<input data-budamt="${esc(r.id)}" value="${r.bud||""}" inputmode="decimal" style="width:110px;text-align:right" autofocus>`:`<button type="button" class="linkbtn" data-budedit="${esc(r.id)}" title="Change the budget">${m(r.bud)}</button>`}</td>
-      <td style="padding:9px 10px;text-align:right">${m(r.spent)}</td><td style="padding:9px 10px;text-align:right;color:var(--muted)">${r.committed?m(r.committed):"—"}</td>
+      <td style="padding:9px 10px;text-align:right">${r.spent?m(r.spent):"—"}</td><td style="padding:9px 10px;text-align:right;color:var(--muted)">${r.committed?m(r.committed):"—"}</td>
       <td style="padding:9px 10px;text-align:right;font-weight:700;${over(r)?"color:var(--red)":""}">${m(r.left)}</td>
-      <td style="padding:9px 10px;width:120px"><div style="height:8px;border-radius:99px;background:var(--panel2);overflow:hidden"><div style="height:100%;width:${pct(r)}%;background:${over(r)?"var(--red)":"var(--green)"}"></div></div></td></tr>`).join("")
+      <td style="padding:9px 10px;width:150px">${r.bud>0?`<div style="display:flex;align-items:center;gap:6px"><div style="flex:1">${budTwin(r.bud,r.spent)}</div><span class="small" style="width:34px;text-align:right;${r.spent>r.bud?"color:var(--red)":""}">${Math.round(r.spent/r.bud*100)}%</span></div>`:r.spent>0?`<span class="small" style="color:var(--red);font-weight:700">No budget</span>`:""}</td></tr>`).join("");}).join("")
       :`<tr><td colspan="6" style="padding:18px;text-align:center" class="dim">No budget yet for this home. Add the first line below.</td></tr>`}
-    ${rows.length?`<tr style="border-top:2px solid var(--line)"><td style="padding:9px 10px"><b>Total</b></td><td style="padding:9px 10px;text-align:right"><b>${m(T.bud)}</b></td><td style="padding:9px 10px;text-align:right"><b>${m(T.spent)}</b></td><td style="padding:9px 10px;text-align:right"><b>${m(T.committed)}</b></td><td style="padding:9px 10px;text-align:right;${T.left<0?"color:var(--red)":""}"><b>${m(T.left)}</b></td><td></td></tr>`:""}
-   </tbody></table></section>
+    ${rows.length?`<tr style="border-top:2px solid var(--line)"><td style="padding:9px 10px"><b>Total</b></td><td style="padding:9px 10px;text-align:right"><b>${m(T.bud)}</b></td><td style="padding:9px 10px;text-align:right"><b>${m(T.spent)}</b></td><td style="padding:9px 10px;text-align:right"><b>${m(T.committed)}</b></td><td style="padding:9px 10px;text-align:right;${T.left<0?"color:var(--red)":""}"><b>${m(T.left)}</b></td><td style="padding:9px 10px">${T.bud>0?budTwin(T.bud,T.spent):""}</td></tr>`:""}
+   </tbody></table><p class="dim small" style="margin:0;padding:8px 10px;border-top:1px solid var(--line)">${budKey()}</p></section>
    ${budCan()?`<section class="panel" style="margin-top:12px;display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap">
      <label class="f" style="margin:0;flex:1;min-width:220px">Add a budget line<select id="budNewCode"><option value="">Choose a cost code</option>${unused.map(c=>`<option value="${esc(c.id)}">${esc(c.code+" "+c.name)}</option>`).join("")}</select></label>
      <label class="f" style="margin:0">Amount<input id="budNewAmt" inputmode="decimal" placeholder="0.00" style="width:130px"></label>
      <button type="button" class="plusbtn" data-budadd="${esc(j.id)}">Add line</button></section>`:""}
-   <p class="dim small" style="margin-top:8px">Same budget as BuildTrack. Tap a budget amount to change it. Spent counts approved invoices; committed is what's left on open POs. Signed change orders update the budget in BuildTrack.</p>`;
+   <p class="dim small" style="margin-top:8px">Same budget as BuildTrack. Tap a budget amount to change it. Spent counts approved invoices; on open POs is what's left on POs not yet billed. Signed change orders update the budget in BuildTrack.</p>`;
 }
 /* Upload budget: a spreadsheet (Excel/CSV), a PDF or a photo of the budget. Claude matches each line to a cost code;
    you review the list, then it sets those budget lines (the file is kept in the home's Docs too). */

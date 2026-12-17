@@ -1926,10 +1926,11 @@ function jobHTML(){
   const j=jobs.find(x=>x.id===view.jobId),s=stats(j);
   let h=`<div class="top"><div class="toprow">${renaming===j.id?`<input id="nameEdit" class="nameedit" data-keep="home-name" aria-label="Home name" value="${esc(j.name)}">`:`<h2><button type="button" class="namebtn" data-rename="${j.id}" title="Click to rename">${esc(j.name)}<span class="pen" aria-hidden="true">Edit</span></button></h2>`}<div class="topright">${dueChip(j)}${statusDisplay(j)}</div></div>
   ${headerMeta(j)}${archBanner(j,s)}
-  <div class="tabs">${["overview","list","subs","docs","photos"].map(t=>`<button data-tab="${t}" class="${view.tab===t?"on":""}">${{overview:"Overview",list:"Tasks",board:"Board",timeline:"Timeline",subs:"Subs"+(subList(j).length?` (${subList(j).length})`:""),docs:"Docs"+(docList(j).length?` (${docList(j).length})`:""),photos:"Photos"+(photoList(j).length?` (${photoList(j).length})`:"")}[t]}</button>`).join("")}
+  <div class="tabs">${["overview","list",...(budCan()?["budget"]:[]),"subs","docs","photos"].map(t=>`<button data-tab="${t}" class="${view.tab===t?"on":""}">${{overview:"Overview",list:"Tasks",budget:"Budget",board:"Board",timeline:"Timeline",subs:"Subs"+(subList(j).length?` (${subList(j).length})`:""),docs:"Docs"+(docList(j).length?` (${docList(j).length})`:""),photos:"Photos"+(photoList(j).length?` (${photoList(j).length})`:"")}[t]}</button>`).join("")}
   <div class="right">${view.tab==="list"?`<label class="toggle"><input type="checkbox" id="hideDone" ${hideDone?"checked":""}> Hide done</label>`:""}<div class="addproj homeplus"><button class="plusbtn" type="button" data-addproj aria-haspopup="menu" aria-expanded="false" aria-label="Add to this home"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Add</button><div class="whomenu addmenu down" role="menu" aria-label="Add to this home" hidden><button type="button" role="menuitem" data-coreq="${j.id}">Change order</button><button type="button" role="menuitem" data-poreq="${j.id}">Purchase order</button></div></div><button class="btn" data-act="editjob">Edit home</button></div></div></div><div class="body">`;
   if(view.tab==="board")view.tab="list";
-  h+=view.tab==="photos"?photosHTML(j):view.tab==="list"?listHTML(j):view.tab==="subs"?subsHTML(j):view.tab==="docs"?docsHTML(j):overviewTabHTML(j);   // the Timeline tab was removed (Dec 2026); anything else lands on Overview
+  if(view.tab==="budget"&&!budCan())view.tab="overview";
+  h+=view.tab==="budget"?budgetHTML(j):view.tab==="photos"?photosHTML(j):view.tab==="list"?listHTML(j):view.tab==="subs"?subsHTML(j):view.tab==="docs"?docsHTML(j):overviewTabHTML(j);   // the Timeline tab was removed (Dec 2026); anything else lands on Overview
   return h+`</div>`;
 }
 
@@ -4352,6 +4353,70 @@ document.addEventListener("click",async e=>{const g=e.target.closest&&e.target.c
 }
 </script>
 <script>
+/* Budget tab (PMs, Operations, Master, accounting; never field supervisors): BuildTrack's budget for the home by cost code,
+   with what's committed on open POs, what's been spent (approved invoices), and what's left. PMs and Operations can change it. */
+const BUD={};let budEdit=null;
+const budCan=()=>{const r=window.jtHub&&window.jtHub.role;return r==="admin"||r==="project_manager"||r==="accounting"};
+async function budLoad(jid){const sb=window.jtSupabase;if(!sb)return;BUD[jid]=BUD[jid]||{loading:true};
+  try{const [bl,cc,inv,po]=await Promise.all([sb.from("bt_budget_lines").select("*").eq("job_id",jid),sb.from("bt_cost_codes").select("id,code,name").order("code"),
+      sb.from("bt_invoices").select("cost_code_id,amount,status,po_id").eq("job_id",jid).neq("status","void"),sb.from("bt_purchase_orders").select("id,cost_code_id,amount,status").eq("job_id",jid).eq("status","open")]);
+    const err=bl.error||cc.error||inv.error||po.error;if(err)throw err;
+    BUD[jid]={lines:bl.data||[],codes:cc.data||[],inv:inv.data||[],po:po.data||[],at:Date.now()}}
+  catch(e){BUD[jid]={err:e.message||String(e)}}
+  if(view.mode==="job"&&view.jobId===jid&&view.tab==="budget")render()}
+function budgetHTML(j){
+  const b=BUD[j.id];if(!b||(!b.loading&&!b.err&&Date.now()-b.at>60000)){budLoad(j.id)}
+  if(!b||b.loading)return`<section class="panel"><p class="dim">Loading the budget…</p></section>`;
+  if(b.err)return`<section class="panel"><p style="color:var(--red)">Couldn't load the budget: ${esc(b.err)}</p></section>`;
+  const code=id=>b.codes.find(c=>c.id===id)||{code:"",name:"No cost code"};
+  const ids=[...new Set([...b.lines.map(l=>l.cost_code_id),...b.inv.map(i=>i.cost_code_id),...b.po.map(p=>p.cost_code_id)].filter(x=>x!==undefined))];
+  const invOnPo=id=>b.inv.filter(i=>i.po_id===id).reduce((t,i)=>t+(+i.amount||0),0);
+  const rows=ids.map(id=>{const l=b.lines.find(x=>x.cost_code_id===id),bud=l?+l.budgeted_amount||0:0,orig=l&&l.original_amount!=null?+l.original_amount:null;
+      const spent=b.inv.filter(i=>i.cost_code_id===id).reduce((t,i)=>t+(+i.amount||0),0);
+      const committed=b.po.filter(p=>p.cost_code_id===id).reduce((t,p)=>t+Math.max(0,(+p.amount||0)-invOnPo(p.id)),0);
+      return{id,c:code(id),l,bud,orig,spent,committed,left:bud-spent-committed}}).sort((x,y)=>String(x.c.code).localeCompare(String(y.c.code),undefined,{numeric:true}));
+  const T=rows.reduce((t,r)=>({bud:t.bud+r.bud,spent:t.spent+r.spent,committed:t.committed+r.committed}),{bud:0,spent:0,committed:0});T.left=T.bud-T.spent-T.committed;
+  const m=v=>coMoney(v),pct=r=>r.bud>0?Math.min(100,(r.spent+r.committed)/r.bud*100):0,over=r=>r.left<-0.005;
+  const th=(h,r)=>`<th style="padding:8px 10px;text-align:${r?"right":"left"};font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;background:var(--panel2)">${h}</th>`;
+  const unused=b.codes.filter(c=>!ids.includes(c.id));
+  return`<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:12px">
+    <div class="panel" style="padding:12px"><div class="dim small">Budget</div><b style="font-size:24px">${m(T.bud)}</b></div>
+    <div class="panel" style="padding:12px"><div class="dim small">Spent (approved invoices)</div><b style="font-size:24px">${m(T.spent)}</b></div>
+    <div class="panel" style="padding:12px"><div class="dim small">Committed (open POs)</div><b style="font-size:24px">${m(T.committed)}</b></div>
+    <div class="panel" style="padding:12px;${T.left<0?"background:var(--red-soft)":""}"><div class="dim small">Left</div><b style="font-size:24px;${T.left<0?"color:var(--red)":""}">${m(T.left)}</b></div></div>
+   <section class="panel" style="padding:0;overflow:auto"><table class="budtbl" style="width:100%;border-collapse:collapse;font-size:14px;min-width:640px"><thead><tr>${th("Cost code")}${th("Budget",1)}${th("Spent",1)}${th("Committed",1)}${th("Left",1)}${th("")}</tr></thead><tbody>
+    ${rows.length?rows.map(r=>`<tr style="border-top:1px solid var(--line)"><td style="padding:9px 10px">${esc((r.c.code?r.c.code+" ":"")+r.c.name)}${r.orig!=null&&Math.abs(r.orig-r.bud)>0.005?`<small class="dim" style="display:block">Original ${m(r.orig)}</small>`:""}</td>
+      <td style="padding:9px 10px;text-align:right;white-space:nowrap">${budEdit===j.id+"|"+r.id?`<input data-budamt="${esc(r.id)}" value="${r.bud||""}" inputmode="decimal" style="width:110px;text-align:right" autofocus>`:`<button type="button" class="linkbtn" data-budedit="${esc(r.id)}" title="Change the budget">${m(r.bud)}</button>`}</td>
+      <td style="padding:9px 10px;text-align:right">${m(r.spent)}</td><td style="padding:9px 10px;text-align:right;color:var(--muted)">${r.committed?m(r.committed):"—"}</td>
+      <td style="padding:9px 10px;text-align:right;font-weight:700;${over(r)?"color:var(--red)":""}">${m(r.left)}</td>
+      <td style="padding:9px 10px;width:120px"><div style="height:8px;border-radius:99px;background:var(--panel2);overflow:hidden"><div style="height:100%;width:${pct(r)}%;background:${over(r)?"var(--red)":"var(--green)"}"></div></div></td></tr>`).join("")
+      :`<tr><td colspan="6" style="padding:18px;text-align:center" class="dim">No budget yet for this home. Add the first line below.</td></tr>`}
+    ${rows.length?`<tr style="border-top:2px solid var(--line)"><td style="padding:9px 10px"><b>Total</b></td><td style="padding:9px 10px;text-align:right"><b>${m(T.bud)}</b></td><td style="padding:9px 10px;text-align:right"><b>${m(T.spent)}</b></td><td style="padding:9px 10px;text-align:right"><b>${m(T.committed)}</b></td><td style="padding:9px 10px;text-align:right;${T.left<0?"color:var(--red)":""}"><b>${m(T.left)}</b></td><td></td></tr>`:""}
+   </tbody></table></section>
+   ${budCan()?`<section class="panel" style="margin-top:12px;display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap">
+     <label class="f" style="margin:0;flex:1;min-width:220px">Add a budget line<select id="budNewCode"><option value="">Choose a cost code</option>${unused.map(c=>`<option value="${esc(c.id)}">${esc(c.code+" "+c.name)}</option>`).join("")}</select></label>
+     <label class="f" style="margin:0">Amount<input id="budNewAmt" inputmode="decimal" placeholder="0.00" style="width:130px"></label>
+     <button type="button" class="plusbtn" data-budadd="${esc(j.id)}">Add line</button></section>`:""}
+   <p class="dim small" style="margin-top:8px">Same budget as BuildTrack. Tap a budget amount to change it. Spent counts approved invoices; committed is what's left on open POs. Signed change orders update the budget in BuildTrack.</p>`;
+}
+async function budSave(jid,cc,amtTxt){
+  const amt=Math.round((coNum(amtTxt)??NaN)*100)/100;if(!isFinite(amt)||amt<0){toast("Enter an amount of 0 or more");return}
+  const sb=window.jtSupabase,b=BUD[jid]||{},l=(b.lines||[]).find(x=>x.cost_code_id===cc),meId=window.jtHub&&window.jtHub.me&&window.jtHub.me.id;
+  const r=l?await sb.from("bt_budget_lines").update({budgeted_amount:amt,updated_at:new Date().toISOString(),updated_by:meId||null}).eq("id",l.id)
+           :await sb.from("bt_budget_lines").insert({job_id:jid,cost_code_id:cc,budgeted_amount:amt,original_amount:amt,created_by:meId||null,updated_by:meId||null});
+  if(r.error){toast(/row-level|permission/i.test(r.error.message)?"Only this home's PM, Operations or accounting can change its budget":r.error.message);return}
+  budEdit=null;toast("Budget saved");await budLoad(jid);
+}
+document.addEventListener("click",e=>{
+  const ed=e.target.closest("[data-budedit]");if(ed){budEdit=view.jobId+"|"+ed.dataset.budedit;render();setTimeout(()=>{const i=document.querySelector("[data-budamt]");if(i){i.focus();i.select()}},30);return}
+  const ad=e.target.closest("[data-budadd]");if(ad){const cc=($("#budNewCode")||{}).value,amt=($("#budNewAmt")||{}).value;if(!cc){toast("Choose a cost code");return}budSave(ad.dataset.budadd,cc,amt)}
+});
+document.addEventListener("keydown",e=>{const i=e.target.closest&&e.target.closest("[data-budamt]");if(!i)return;
+  if(e.key==="Enter"){e.preventDefault();budSave(view.jobId,i.dataset.budamt,i.value)}if(e.key==="Escape"){budEdit=null;render()}});
+document.addEventListener("focusout",e=>{const i=e.target.closest&&e.target.closest("[data-budamt]");if(i&&budEdit)setTimeout(()=>{if(budEdit&&document.activeElement!==i)budSave(view.jobId,i.dataset.budamt,i.value)},120)});
+(function budLive(){const sb=window.jtSupabase;if(!sb){setTimeout(budLive,1500);return}
+  try{const re=()=>{if(view.tab==="budget"&&view.jobId){clearTimeout(budLive.t);budLive.t=setTimeout(()=>budLoad(view.jobId),400)}};
+    sb.channel("bud").on("postgres_changes",{event:"*",schema:"public",table:"bt_budget_lines"},re).on("postgres_changes",{event:"*",schema:"public",table:"bt_invoices"},re).on("postgres_changes",{event:"*",schema:"public",table:"bt_purchase_orders"},re).subscribe()}catch(_){}})();
 /* Change order from a home's + menu, all inside the Job Tracker (field supervisors may not have BuildTrack).
    Same steps as BuildTrack's window: The job, Line items, Who signs, Review.
    The home's PM and Operations see prices and can save a draft or send it for signatures (PM signs first, then the customer).

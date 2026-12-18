@@ -4601,14 +4601,14 @@ function coReqPaint(){
     <ul style="margin:8px 0 0 18px">${r.lines.filter(x=>x.desc.trim()).map(x=>`<li>${esc(x.desc)}${r.canPrice&&coNum(x.price)!=null?` — ${coMoney(coNum(x.price))}`:""}</li>`).join("")||"<li class='dim'>No lines</li>"}</ul>
     ${r.canPrice?`<p style="margin:6px 0 0">Total to customer: <b>${coMoney(coReqTotal())}</b></p>`:""}${+r.days?`<p style="margin:6px 0 0">Days added: ${+r.days}</p>`:""}
     <p class="dim" style="margin:6px 0 0">Customer: ${esc(r.cust.map(c=>c.name).filter(Boolean).join(" & ")||"not set")}</p></div>
-    <p class="dim">${r.canPrice?`Sending locks it and emails ${esc(j.pm||"the PM")} the signing link first. The customer gets theirs once the PM signs.`:`This goes to ${esc(j.pm||"Operations")} as a draft. They add the prices and send it for signatures.`}</p>`;
+    <p class="dim">${r.canPrice?`Sending locks it and emails ${esc(j.pm||"the PM")} the signing link first. The customer gets theirs once the PM signs. With the customer in front of you? Tap <b>Sign now with the customer</b>: the PM signs on this device, then hand it to the customer.`:`This goes to ${esc(j.pm||"Operations")} as a draft. They add the prices and send it for signatures.`}</p>`;
   d.innerHTML=`<form class="dlg" method="dialog" onsubmit="return false"><h2 style="margin:0 0 2px">${r.seq?`Change order #${r.seq}`:"Start change order"}</h2>
     <div class="co-steps">${st.map((t,i)=>`<span class="${i+1===r.step?"on":i+1<r.step?"done":""}">${i+1}. ${t}</span>`).join("")}</div>
     ${r.msg?`<p style="color:var(--red);margin:0 0 8px">${esc(r.msg)}</p>`:""}${b}
     <div class="actions" style="display:flex;justify-content:space-between;gap:8px;margin-top:14px;flex-wrap:wrap">
       ${r.step>1?`<button type="button" class="btn" data-crgo="${r.step-1}">Back</button>`:`<button type="button" class="btn" data-crclose="1">Cancel</button>`}
       <div style="display:flex;gap:8px">${r.canPrice?`<button type="button" class="btn" data-crsave="0" ${r.busy?"disabled":""}>Save draft</button>`:""}
-      ${r.step<4?`<button type="button" class="btn primary" data-crgo="${r.step+1}">${r.step===3?"Review":"Next"}</button>`:r.canPrice?`<button type="button" class="btn primary" data-crsave="1" ${r.busy?"disabled":""}>${r.busy?"Sending…":"Send for signatures"}</button>`:`<button type="button" class="btn primary" data-crsend="1" ${r.busy?"disabled":""}>${r.busy?"Sending…":"Send to PM"}</button>`}</div></div></form>`;
+      ${r.step<4?`<button type="button" class="btn primary" data-crgo="${r.step+1}">${r.step===3?"Review":"Next"}</button>`:r.canPrice?`<button type="button" class="btn" data-crsave="1" ${r.busy?"disabled":""}>${r.busy?"Sending…":"Send for signatures"}</button><button type="button" class="btn primary" data-crsave="2" ${r.busy?"disabled":""} title="The PM signs, then hand this device to the customer">Sign now with the customer</button>`:`<button type="button" class="btn primary" data-crsend="1" ${r.busy?"disabled":""}>${r.busy?"Sending…":"Send to PM"}</button>`}</div></div></form>`;
   if(!d.open)d.showModal();
 }
 function coReqClose(){const d=document.getElementById("coReqDlg");if(d&&d.open)d.close();coReq=null;if(view.mode==="cos")cosLoad()}
@@ -4626,6 +4626,8 @@ async function coReqSave(send){
       const {data,error}=await sb.from("bt_co_docs").insert({...row,co_seq:n}).select("id,co_seq").single();if(!error){id=data.id;seq=data.co_seq;break}if(error.code!=="23505"||k>2)throw error}
     if(!send){coReqClose();toast(`Change order #${seq} saved as a draft`);return}
     const {data:dd,error:e2}=await sb.rpc("bt_co_send",{p_id:id});if(e2)throw e2;
+    // Signing in person: open the signing page on this device. The PM signs, then it switches straight over to the customer.
+    if(send==="here"){coReqClose();location.href=CO_SIGN+encodeURIComponent(dd.pm_token)+"&then=customer&from=jt";return}
     let note="";try{const {data:nn,error:e3}=await sb.functions.invoke("bt-co-sign",{body:{action:"notify",t:dd.pm_token}});if(e3||!nn||!nn.sent)note=" (couldn't email the PM the link; it's in BuildTrack)"}catch(_){note=" (couldn't email the PM the link)"}
     coReqClose();toast(`Change order #${seq} sent. ${j&&j.pm?j.pm:"The PM"} signs first, then the customer${note}`)}
   catch(err){r.busy=false;r.msg=(err&&err.message)||String(err);coReqPaint()}
@@ -4639,7 +4641,7 @@ async function coReqClick(e){
   if(t.dataset.crgo){const n=+t.dataset.crgo;if(n>r.step){if(r.step===1&&!r.title.trim()){r.msg="Say what's changing.";coReqPaint();return}
       if(r.step===2&&!r.lines.some(x=>x.desc.trim())){r.msg="Add at least one line.";coReqPaint();return}}
     r.msg="";r.step=n;coReqPaint();return}
-  if(t.dataset.crsave){coReqSave(t.dataset.crsave==="1");return}
+  if(t.dataset.crsave){coReqSave(t.dataset.crsave==="0"?false:t.dataset.crsave==="2"?"here":true);return}
   if(t.dataset.crsend){r.busy=true;r.msg="";coReqPaint();
     try{const {data,error}=await window.jtSupabase.rpc("bt_co_request",{p_job:r.jid,p_title:r.title,p_reason:r.reason,p_lines:r.lines.map(x=>({desc:x.desc})),p_days:parseInt(r.days,10)||0,p_customers:r.cust});
       if(error)throw error;const j=jobs.find(x=>x.id===r.jid);coReqClose();toast(`Change order #${data} sent to ${j&&j.pm?j.pm:"the PM"} to price and send`)}

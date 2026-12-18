@@ -245,7 +245,7 @@ async function emailMessage(gmailId: string, pick: (list: Meta[]) => Meta[] = ()
 }
 type Att = { index: number; filename: string; type: string; bytes: Uint8Array; size: number };
 function attachmentsOf(parsed: Row): Att[] {
-  return (parsed.attachments || []).map((a: Meta) => ({ index: a.index, filename: a.filename, type: a.type, bytes: a.content || new Uint8Array(0), size: a.size }));
+  return (parsed.attachments || []).map((a: Meta) => ({ index: a.index, filename: a.filename, type: guessType(a.filename || "", a.type), bytes: a.content || new Uint8Array(0), size: a.size }));
 }
 // The attachment someone named (by number or file name), or the only one.
 function chooseAtt<T extends { index: number; filename: string }>(list: T[], which: unknown): T | undefined {

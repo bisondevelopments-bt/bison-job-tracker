@@ -63,7 +63,12 @@ jobs:
                 code=$(curl -sS -o /tmp/out.json -w '%{http_code}' -X POST "https://api.supabase.com/v1/projects/$REF/database/query" \
                   -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" --data-binary @/tmp/q.json)
                 cat /tmp/out.json; echo; test "$code" -lt 300; }
-          q "$(cat supabase/sql/hub.sql)"
+          # A deadlock means someone was using the app at that moment and nothing changed: try again (up to 3 times).
+          for try in 1 2 3; do
+            if q "$(cat supabase/sql/hub.sql)"; then break; fi
+            grep -qi "deadlock\|40P01" /tmp/out.json && [ "$try" -lt 3 ] || exit 1
+            echo "Deadlock; trying again in 20 seconds."; sleep 20
+          done
           if [ -n "$TEAM_EMAIL" ]; then q "select public.hub_bootstrap('$(echo "$TEAM_EMAIL" | sed "s/'/''/g")') as result"; fi
       - name: Sign-in settings (invites only, emails from the Bison Gmail)
         env:

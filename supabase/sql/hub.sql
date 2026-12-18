@@ -650,3 +650,8 @@ update public.people set role = 'crew'
 
 -- Dec 18: the Lot Pipeline used to save doublewides as 'manufactured'; the apps use 'mfg'.
 update public.jobs set home_type = 'mfg' where home_type = 'manufactured';
+
+-- Hub version: BuildTrack and the Lot Pipeline say which version their database script needs
+-- ("-- needs-hub-version: N" at the top), and their deploys wait for it. Raise it (date + 2 digits) whenever
+-- this file adds something an app's script relies on.
+create or replace function public.hub_version() returns bigint language sql immutable as $$ select 2026121801::bigint $$;

@@ -4428,6 +4428,21 @@ document.addEventListener("click",async e=>{const t=e.target.closest("[data-budw
    you review the list, then it sets those budget lines (the file is kept in the home's Docs too). */
 let budUp=null;
 async function loadSheetJs(){if(window.XLSX)return window.XLSX;await new Promise((ok,no)=>{const sc=document.createElement("script");sc.src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js";sc.onload=ok;sc.onerror=()=>no(new Error("Couldn't load the spreadsheet reader"));document.head.appendChild(sc)});return window.XLSX}
+// Budget PDFs: read every page, rebuild each printed row (pdf.js gives words, not lines), and keep only rows that carry a
+// non-zero dollar amount plus the section headings, so long 8+ page estimates fit and nothing past page 3 is lost.
+async function budPdfText(file){
+  const lib=await loadPdfjs(),pdf=await lib.getDocument({data:new Uint8Array(await file.arrayBuffer())}).promise;const out=[];
+  for(let i=1;i<=Math.min(pdf.numPages,40);i++){const pg=await pdf.getPage(i),tc=await pg.getTextContent(),rows=new Map();
+    for(const it of tc.items){if(!it.str||!it.str.trim())continue;const y=Math.round(it.transform[5]/3)*3;if(!rows.has(y))rows.set(y,[]);rows.get(y).push([it.transform[4],it.str.trim()])}
+    [...rows.entries()].sort((a,b)=>b[0]-a[0]).forEach(([,w])=>out.push(w.sort((a,b)=>a[0]-b[0]).map(x=>x[1]).join("  ")))}
+  const money=/\$\s?-?[\d,]*[1-9][\d,]*(\.\d\d)?|\$\s?0?\.(0[1-9]|[1-9]\d)/;
+  let text=out.filter(l=>money.test(l)||/^\s*\d{3,5}\s+[A-Za-z]/.test(l)).join("\n");
+  if(text.length>60000)text=text.slice(0,60000);
+  let image=null;
+  if(text.length<80){const pg=await pdf.getPage(1),v=pg.getViewport({scale:1}),k=Math.min(2,1400/v.width),vp=pg.getViewport({scale:k});
+    const c=document.createElement("canvas");c.width=vp.width;c.height=vp.height;await pg.render({canvasContext:c.getContext("2d"),viewport:vp}).promise;image=await canvasBlob(c)}
+  return{text,image,pages:pdf.numPages};
+}
 async function budRead(jid,file){
   const b=BUD[jid];if(!b||!b.codes){toast("Open the Budget tab again in a moment");return}
   budUp={jid,file,busy:true,rows:null,msg:""};render();
@@ -4435,19 +4450,22 @@ async function budRead(jid,file){
     let text="",images;
     if(/\.(xlsx|xls|csv)$/i.test(file.name)){const X=await loadSheetJs(),wb=X.read(await file.arrayBuffer(),{type:"array"});
       text=wb.SheetNames.slice(0,3).map(n=>"Sheet "+n+":\n"+X.utils.sheet_to_csv(wb.Sheets[n],{blankrows:false})).join("\n\n").slice(0,24000)}
-    else if(file.type==="application/pdf"){const r=await readPdf(file);text=r.text;if(!text&&r.image)images=[r.image]}
+    else if(file.type==="application/pdf"||/\.pdf$/i.test(file.name)){const r=await budPdfText(file);text=r.text;if(!text&&r.image)images=[r.image]}
     else images=[await shrinkImage(file)];
     const sample=window.claude&&window.claude.use?await window.claude.use("sample").catch(()=>null):null;
     if(!sample)throw new Error("The reader isn't available in this view");
     const codes=b.codes.map(c=>`${c.id} | ${c.code} ${c.name}`).join("\n");
     const prompt=`This is a construction budget for one home. Pull out every budget line with a dollar amount and match it to the closest cost code from this list (id | code name):
 ${codes}
-Return JSON: {"lines":[{"label":"the line as written","cost_code_id":"an id from the list, or null if nothing fits","amount":number}]}. Skip totals, subtotals, headers and percentages. Combine lines that map to the same cost code only if the budget itself groups them; otherwise keep them separate.
+Return JSON: {"lines":[{"label":"the line as written","cost_code_id":"an id from the list, or null if nothing fits","amount":number}],"printed_total":number|null}. Skip totals, subtotals, section/category totals, headers, percentages and lines that are $0. When a line shows quantity, unit cost and total, use the line's total. A "Material & Labor" line goes on the code that fits the trade best (the install/labor code if there is one). Combine lines that map to the same cost code only if the budget itself groups them; otherwise keep them separate. Go through the whole budget, every page, to the end. Leave out contingency, markup, overhead and profit lines (they aren't cost codes). Also return "printed_total": the budget's printed total of the line items BEFORE any contingency or markup (a number), or null if it doesn't show one.
 ${text?"\nThe budget:\n"+text:""}`;
     const r=await sample.json(prompt,{cache:false,modelTier:"default",...(images?{images}:{})});
     const lines=(r&&Array.isArray(r.lines)?r.lines:[]).filter(l=>l&&isFinite(+l.amount)&&+l.amount!==0).map(l=>({label:String(l.label||""),cc:b.codes.some(c=>c.id===l.cost_code_id)?l.cost_code_id:"",amount:String(Math.round(+l.amount*100)/100),on:true}));
     if(!lines.length)throw new Error("Couldn't find any budget lines with amounts in that file");
-    budUp={jid,file,busy:false,rows:lines,msg:""};render();budUpPaint();
+    // check against the total printed on the budget, so a missed page or line shows up before saving
+    const got=lines.reduce((t,l)=>t+(+l.amount||0),0),pt=r&&isFinite(+r.printed_total)&&+r.printed_total>0?+r.printed_total:null;
+    const msg=pt&&Math.abs(got-pt)>Math.max(1,pt*0.005)?`The budget says its total is ${coMoney(pt)}, but these lines add up to ${coMoney(got)} (${got<pt?coMoney(pt-got)+" short":coMoney(got-pt)+" over"}). Check for missing or doubled lines before saving.`:"";
+    budUp={jid,file,busy:false,rows:lines,msg,printed:pt};render();budUpPaint();
   }catch(e){budUp=null;render();toast(e.message||"Couldn't read that file")}
 }
 function budUpPaint(){

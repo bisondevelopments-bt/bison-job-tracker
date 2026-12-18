@@ -4364,8 +4364,8 @@ async function budLoad(jid){const sb=window.jtSupabase;if(!sb)return;BUD[jid]=BU
   try{const [bl,cc,inv,po]=await Promise.all([sb.from("bt_budget_lines").select("*").eq("job_id",jid),sb.from("bt_cost_codes").select("id,code,name,category_id").order("code"),
       sb.from("bt_invoices").select("cost_code_id,amount,status,po_id").eq("job_id",jid).neq("status","void"),sb.from("bt_purchase_orders").select("id,cost_code_id,amount,status").eq("job_id",jid).eq("status","open")]);
     const err=bl.error||cc.error||inv.error||po.error;if(err)throw err;
-    const cat=await sb.from("bt_cost_categories").select("id,name,sort_order");
-    BUD[jid]={lines:bl.data||[],codes:cc.data||[],cats:cat.data||[],inv:inv.data||[],po:po.data||[],at:Date.now()}}
+    const [cat,wk]=await Promise.all([sb.from("bt_cost_categories").select("id,name,sort_order"),sb.from("bt_work_progress").select("cost_code_id,pct,auto_pct,override_pct,tasks_total,tasks_done,last_done_on").eq("job_id",jid)]);
+    BUD[jid]={lines:bl.data||[],codes:cc.data||[],cats:cat.data||[],inv:inv.data||[],po:po.data||[],work:new Map((wk.error?[]:wk.data||[]).map(w=>[w.cost_code_id,w])),at:Date.now()}}
   catch(e){BUD[jid]={err:e.message||String(e)}}
   if(view.mode==="job"&&view.jobId===jid&&view.tab==="budget")render()}
 // Same lines as BuildTrack: budget on top (yellow), actual right under it (green while under, red once over).
@@ -4374,7 +4374,7 @@ function budTwin(budget,actual,h=7){const bb=Math.max(0,+budget||0),a=Math.max(0
   return`<div style="display:grid;gap:3px;min-width:80px" title="Budget ${coMoney(bb)} · actual ${coMoney(a)}">${bar(bb,"#F5B700")}${bar(a,over?"var(--red)":"var(--green)")}</div>`;}
 function budKey(){const k=c=>`<span style="display:inline-block;width:12px;height:6px;background:${c};border-radius:3px;vertical-align:middle"></span>`;return`${k("#F5B700")} budget &nbsp;${k("var(--green)")} actual, under &nbsp;${k("var(--red)")} actual, over`;}
 function budgetHTML(j){
-  const b=BUD[j.id];if(!b||(!b.loading&&!b.err&&Date.now()-b.at>60000)){budLoad(j.id)}
+  const b=BUD[j.id];if(!b||(!b.loading&&!b.err&&Date.now()-b.at>10000)){budLoad(j.id)}
   if(!b||b.loading)return`<section class="panel"><p class="dim">Loading the budget…</p></section>`;
   if(b.err)return`<section class="panel"><p style="color:var(--red)">Couldn't load the budget: ${esc(b.err)}</p></section>`;
   const code=id=>b.codes.find(c=>c.id===id)||{code:"",name:"No cost code"};
@@ -4398,23 +4398,32 @@ function budgetHTML(j){
     <div class="panel" style="padding:12px"><div class="dim small">Spent (approved invoices)</div><b style="font-size:24px">${m(T.spent)}</b></div>
     <div class="panel" style="padding:12px"><div class="dim small">On open POs</div><b style="font-size:24px">${m(T.committed)}</b></div>
     <div class="panel" style="padding:12px;${T.left<0?"background:var(--red-soft)":""}"><div class="dim small">Left</div><b style="font-size:24px;${T.left<0?"color:var(--red)":""}">${m(T.left)}</b></div></div>
-   <section class="panel" style="padding:0;overflow:auto"><table class="budtbl" style="width:100%;border-collapse:collapse;font-size:14px;min-width:640px"><thead><tr>${th("Cost code")}${th("Budget",1)}${th("Spent",1)}${th("On open POs",1)}${th("Left",1)}${th("")}</tr></thead><tbody>
+   <section class="panel" style="padding:0;overflow:auto"><table class="budtbl" style="width:100%;border-collapse:collapse;font-size:14px;min-width:640px"><thead><tr>${th("Cost code")}${th("Budget",1)}${th("Spent",1)}${th("On open POs",1)}${th("Left",1)}${th("")}${th("Work done",1)}</tr></thead><tbody>
     ${rows.length?groups.map(g=>{const gb=g.rows.reduce((t,r)=>t+r.bud,0),gs=g.rows.reduce((t,r)=>t+r.spent,0),gc=g.rows.reduce((t,r)=>t+r.committed,0),gl=gb-gs-gc;
-      return`<tr style="background:var(--panel2)"><td style="padding:7px 10px;font-weight:700;font-size:12px;text-transform:uppercase;letter-spacing:.04em">${esc(g.name)}</td><td style="padding:7px 10px;text-align:right;font-weight:700">${m(gb)}</td><td style="padding:7px 10px;text-align:right;font-weight:700">${m(gs)}</td><td style="padding:7px 10px;text-align:right;font-weight:700">${gc?m(gc):"—"}</td><td style="padding:7px 10px;text-align:right;font-weight:700;${gl<-0.005?"color:var(--red)":""}">${m(gl)}</td><td></td></tr>`
+      return`<tr style="background:var(--panel2)"><td style="padding:7px 10px;font-weight:700;font-size:12px;text-transform:uppercase;letter-spacing:.04em">${esc(g.name)}</td><td style="padding:7px 10px;text-align:right;font-weight:700">${m(gb)}</td><td style="padding:7px 10px;text-align:right;font-weight:700">${m(gs)}</td><td style="padding:7px 10px;text-align:right;font-weight:700">${gc?m(gc):"—"}</td><td style="padding:7px 10px;text-align:right;font-weight:700;${gl<-0.005?"color:var(--red)":""}">${m(gl)}</td><td></td><td></td></tr>`
       +g.rows.map(r=>`<tr style="border-top:1px solid var(--line)"><td style="padding:9px 10px">${esc((r.c.code?r.c.code+" ":"")+r.c.name)}${r.orig!=null&&Math.abs(r.orig-r.bud)>0.005?`<small class="dim" style="display:block">Original ${m(r.orig)}</small>`:""}</td>
       <td style="padding:9px 10px;text-align:right;white-space:nowrap">${budEdit===j.id+"|"+r.id?`<input data-budamt="${esc(r.id)}" value="${r.bud||""}" inputmode="decimal" style="width:110px;text-align:right" autofocus>`:`<button type="button" class="linkbtn" data-budedit="${esc(r.id)}" title="Change the budget">${m(r.bud)}</button>`}</td>
       <td style="padding:9px 10px;text-align:right">${r.spent?m(r.spent):"—"}</td><td style="padding:9px 10px;text-align:right;color:var(--muted)">${r.committed?m(r.committed):"—"}</td>
       <td style="padding:9px 10px;text-align:right;font-weight:700;${over(r)?"color:var(--red)":""}">${m(r.left)}</td>
-      <td style="padding:9px 10px;width:150px">${r.bud>0?`<div style="display:flex;align-items:center;gap:6px"><div style="flex:1">${budTwin(r.bud,r.spent)}</div><span class="small" style="width:34px;text-align:right;${r.spent>r.bud?"color:var(--red)":""}">${Math.round(r.spent/r.bud*100)}%</span></div>`:r.spent>0?`<span class="small" style="color:var(--red);font-weight:700">No budget</span>`:""}</td></tr>`).join("");}).join("")
-      :`<tr><td colspan="6" style="padding:18px;text-align:center" class="dim">No budget yet for this home. Add the first line below.</td></tr>`}
-    ${rows.length?`<tr style="border-top:2px solid var(--line)"><td style="padding:9px 10px"><b>Total</b></td><td style="padding:9px 10px;text-align:right"><b>${m(T.bud)}</b></td><td style="padding:9px 10px;text-align:right"><b>${m(T.spent)}</b></td><td style="padding:9px 10px;text-align:right"><b>${m(T.committed)}</b></td><td style="padding:9px 10px;text-align:right;${T.left<0?"color:var(--red)":""}"><b>${m(T.left)}</b></td><td style="padding:9px 10px">${T.bud>0?budTwin(T.bud,T.spent):""}</td></tr>`:""}
+      <td style="padding:9px 10px;width:150px">${r.bud>0?`<div style="display:flex;align-items:center;gap:6px"><div style="flex:1">${budTwin(r.bud,r.spent)}</div><span class="small" style="width:34px;text-align:right;${r.spent>r.bud?"color:var(--red)":""}">${Math.round(r.spent/r.bud*100)}%</span></div>`:r.spent>0?`<span class="small" style="color:var(--red);font-weight:700">No budget</span>`:""}</td>${budWork(j,b,r.id)}</tr>`).join("");}).join("")
+      :`<tr><td colspan="7" style="padding:18px;text-align:center" class="dim">No budget yet for this home. Add the first line below.</td></tr>`}
+    ${rows.length?`<tr style="border-top:2px solid var(--line)"><td style="padding:9px 10px"><b>Total</b></td><td style="padding:9px 10px;text-align:right"><b>${m(T.bud)}</b></td><td style="padding:9px 10px;text-align:right"><b>${m(T.spent)}</b></td><td style="padding:9px 10px;text-align:right"><b>${m(T.committed)}</b></td><td style="padding:9px 10px;text-align:right;${T.left<0?"color:var(--red)":""}"><b>${m(T.left)}</b></td><td style="padding:9px 10px">${T.bud>0?budTwin(T.bud,T.spent):""}</td><td></td></tr>`:""}
    </tbody></table><p class="dim small" style="margin:0;padding:8px 10px;border-top:1px solid var(--line)">${budKey()}</p></section>
    ${budCan()?`<section class="panel" style="margin-top:12px;display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap">
      <label class="f" style="margin:0;flex:1;min-width:220px">Add a budget line<select id="budNewCode"><option value="">Choose a cost code</option>${unused.map(c=>`<option value="${esc(c.id)}">${esc(c.code+" "+c.name)}</option>`).join("")}</select></label>
      <label class="f" style="margin:0">Amount<input id="budNewAmt" inputmode="decimal" placeholder="0.00" style="width:130px"></label>
      <button type="button" class="plusbtn" data-budadd="${esc(j.id)}">Add line</button></section>`:""}
-   <p class="dim small" style="margin-top:8px">Same budget as BuildTrack. Tap a budget amount to change it. Spent counts approved invoices; on open POs is what's left on POs not yet billed. Signed change orders update the budget in BuildTrack.</p>`;
+   <p class="dim small" style="margin-top:8px">Same budget as BuildTrack. Tap a budget amount to change it. Spent counts approved invoices; on open POs is what's left on POs not yet billed. Signed change orders update the budget in BuildTrack. Work done comes from this home's checklist as tasks are checked off; for work that's partly done (e.g. drywall 50%), tap it and set the %. Billing sees it in BuildTrack for draws.</p>`;
 }
+// Work done on a budget line: from the checklist (tasks linked to that cost code), or a % the PM set for partly-done work.
+function budWork(j,b,id){const w=b.work&&b.work.get(id),pct=w?+w.pct||0:0,can=window.jtHub&&(window.jtHub.role==="admin"||(window.jtHub.role==="project_manager"&&me===j.pm));
+  const lbl=w&&(w.tasks_total||w.override_pct!=null)?(Math.round(pct*10)/10)+"%":"—",sub=w?(w.override_pct!=null?"set by PM":w.tasks_total?`${w.tasks_done}/${w.tasks_total} tasks`:""):"";
+  const inner=`<b style="${pct>=100?"color:var(--green)":""}">${lbl}</b>${sub?`<small class="dim" style="display:block;font-weight:400;white-space:nowrap">${sub}</small>`:""}`;
+  return`<td style="padding:9px 10px;text-align:right">${can?`<button type="button" class="linkbtn" data-budwork="${esc(id)}" data-cur="${w&&w.override_pct!=null?+w.override_pct:""}" title="Set % done by hand">${inner}</button>`:inner}</td>`}
+document.addEventListener("click",async e=>{const t=e.target.closest("[data-budwork]");if(!t)return;const sb=window.jtSupabase,jid=view.jobId,id=t.dataset.budwork,b=BUD[jid]||{},c=(b.codes||[]).find(x=>x.id===id)||{};
+  const v=prompt(`% done for ${c.code||""} ${c.name||""}\n\nFor work that's partly done (e.g. drywall 50%). Leave blank to go back to the checklist.`,t.dataset.cur);if(v===null)return;const x=v.trim().replace("%","");
+  const r=x===""?await sb.from("bt_work_override").delete().eq("job_id",jid).eq("cost_code_id",id):(isFinite(+x)&&+x>=0&&+x<=100)?await sb.from("bt_work_override").upsert({job_id:jid,cost_code_id:id,pct:+x,set_at:new Date().toISOString()}):{error:{message:"Enter a number from 0 to 100."}};
+  if(r.error)toast(r.error.message);else{toast(x===""?"Back to the checklist":"Set to "+x+"%");budLoad(jid)}});
 /* Upload budget: a spreadsheet (Excel/CSV), a PDF or a photo of the budget. Claude matches each line to a cost code;
    you review the list, then it sets those budget lines (the file is kept in the home's Docs too). */
 let budUp=null;
@@ -4499,7 +4508,7 @@ document.addEventListener("keydown",e=>{const i=e.target.closest&&e.target.close
 document.addEventListener("focusout",e=>{const i=e.target.closest&&e.target.closest("[data-budamt]");if(i&&budEdit)setTimeout(()=>{if(budEdit&&document.activeElement!==i)budSave(view.jobId,i.dataset.budamt,i.value)},120)});
 (function budLive(){const sb=window.jtSupabase;if(!sb){setTimeout(budLive,1500);return}
   try{const re=()=>{if(view.tab==="budget"&&view.jobId){clearTimeout(budLive.t);budLive.t=setTimeout(()=>budLoad(view.jobId),400)}};
-    sb.channel("bud").on("postgres_changes",{event:"*",schema:"public",table:"bt_budget_lines"},re).on("postgres_changes",{event:"*",schema:"public",table:"bt_invoices"},re).on("postgres_changes",{event:"*",schema:"public",table:"bt_purchase_orders"},re).subscribe()}catch(_){}})();
+    sb.channel("bud").on("postgres_changes",{event:"*",schema:"public",table:"bt_budget_lines"},re).on("postgres_changes",{event:"*",schema:"public",table:"bt_invoices"},re).on("postgres_changes",{event:"*",schema:"public",table:"bt_purchase_orders"},re).on("postgres_changes",{event:"*",schema:"public",table:"bt_work_override"},re).subscribe()}catch(_){}})();
 /* Change order from a home's + menu, all inside the Job Tracker (field supervisors may not have BuildTrack).
    Same steps as BuildTrack's window: The job, Line items, Who signs, Review.
    The home's PM and Operations see prices and can save a draft or send it for signatures (PM signs first, then the customer).

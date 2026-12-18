@@ -1930,7 +1930,7 @@ function jobHTML(){
   let h=`<div class="top"><div class="toprow">${renaming===j.id?`<input id="nameEdit" class="nameedit" data-keep="home-name" aria-label="Home name" value="${esc(j.name)}">`:`<h2><button type="button" class="namebtn" data-rename="${j.id}" title="Click to rename">${esc(j.name)}<span class="pen" aria-hidden="true">Edit</span></button></h2>`}<div class="topright">${dueChip(j)}${statusDisplay(j)}</div></div>
   ${headerMeta(j)}${archBanner(j,s)}
   <div class="tabs">${["overview","list",...(budCan()?["budget"]:[]),"subs","docs","photos"].map(t=>`<button data-tab="${t}" class="${view.tab===t?"on":""}">${{overview:"Overview",list:"Tasks",budget:"Budget",board:"Board",timeline:"Timeline",subs:"Subs"+(subList(j).length?` (${subList(j).length})`:""),docs:"Docs"+(docList(j).length?` (${docList(j).length})`:""),photos:"Photos"+(photoList(j).length?` (${photoList(j).length})`:"")}[t]}</button>`).join("")}
-  <div class="right">${view.tab==="list"?`<label class="toggle"><input type="checkbox" id="hideDone" ${hideDone?"checked":""}> Hide done</label>`:""}<div class="addproj homeplus"><button class="plusbtn" type="button" data-addproj aria-haspopup="menu" aria-expanded="false" aria-label="Add to this home"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Add</button><div class="whomenu addmenu down" role="menu" aria-label="Add to this home" hidden><button type="button" role="menuitem" data-coreq="${j.id}">Change order</button><button type="button" role="menuitem" data-poreq="${j.id}">Purchase order</button></div></div><button class="btn" data-act="editjob">Edit home</button></div></div></div><div class="body">`;
+  <div class="right">${view.tab==="list"?`<label class="toggle"><input type="checkbox" id="hideDone" ${hideDone?"checked":""}> Hide done</label>`:""}<div class="addproj homeplus"><button class="plusbtn" type="button" data-addproj aria-haspopup="menu" aria-expanded="false" aria-label="Add to this home"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Add</button><div class="whomenu addmenu down" role="menu" aria-label="Add to this home" hidden><button type="button" role="menuitem" data-coreq="${j.id}">Change order</button><button type="button" role="menuitem" data-poreq="${j.id}">Purchase order</button>${lwCan()?`<button type="button" role="menuitem" data-lwreq="${j.id}">Lien waiver</button>`:""}</div></div><button class="btn" data-act="editjob">Edit home</button></div></div></div><div class="body">`;
   if(view.tab==="board")view.tab="list";
   if(view.tab==="budget"&&!budCan())view.tab="overview";
   h+=view.tab==="budget"?budgetHTML(j):view.tab==="photos"?photosHTML(j):view.tab==="list"?listHTML(j):view.tab==="subs"?subsHTML(j):view.tab==="docs"?docsHTML(j):overviewTabHTML(j);   // the Timeline tab was removed (Dec 2026); anything else lands on Overview
@@ -2880,7 +2880,7 @@ function overviewTabHTML(j){
 }
 
 /* ===== Docs tab ===== */
-const DOC_CATS=["Permits","Plans","Contracts","Invoices","Inspections","Photos","Other"];
+const DOC_CATS=["Permits","Plans","Contracts","Invoices","Lien waivers","Inspections","Photos","Other"];
 const DOC_TYPES=["application/pdf","image/png","image/jpeg","image/gif","image/webp"];
 let assetsApi=null,docDraft={cat:"Permits",name:"",url:""},uploading=false;
 
@@ -4719,6 +4719,118 @@ function coPickHome(){
     <div class="actions" style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px"><button class="btn" value="cancel">Cancel</button></div></form>`;
   d.showModal();d.querySelector("#coPickSel").onchange=ev=>{const v=ev.target.value;if(v){d.close();coReqOpen(v)}};
 }
+/* ---------- Lien waivers (+ Add > Lien waiver) ----------
+   The home's PM or Operations fills one in for a sub or supplier; the sub signs it on their phone from a private link
+   (BuildTrack's lw-sign.html, function bt-lw-sign). Signed copies are filed in the home's Docs under "Lien waivers".
+   Not every sub needs one, so this is only used when it's asked for. Field supervisors don't see it (it shows amounts). */
+const LW_SIGN="https://bisondevelopments-bt.github.io/Construction-invoice-processor/lw-sign.html?t=";
+const LW_KINDS=[
+  ["conditional_progress","Conditional · progress","Before you pay part of their bill. Only counts once the payment clears."],
+  ["unconditional_progress","Unconditional · progress","After a partial payment has cleared."],
+  ["conditional_final","Conditional · final","Before the last payment. Only counts once it clears."],
+  ["unconditional_final","Unconditional · final","After the last payment has cleared. Releases everything."]];
+const lwKindName=k=>(LW_KINDS.find(x=>x[0]===k)||[,"Lien waiver"])[1];
+function lwCan(){const r=(window.jtHub||{}).role;return r==="admin"||r==="project_manager"}
+let LW=null;
+const lwMoney=n=>"$"+(Math.round((+n||0)*100)/100).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
+const lwDay=s=>s?new Date(s+"T12:00:00").toLocaleDateString("en-US",{month:"long",day:"numeric",year:"numeric"}):"";
+function lwAddr(){const a=LW&&LW.addr||{};return[a.street||(jobs.find(x=>x.id===LW.jid)||{}).name||"",[a.city,[a.state,a.zip].filter(Boolean).join(" ")].filter(Boolean).join(", ")].filter(Boolean).join(", ")}
+// Standard wording (Tennessee has no required form). Saved on the waiver when it's made, so it can't change after it's sent.
+function lwBody(f){
+  const amt=lwMoney(coNum(f.amount)||0),addr=lwAddr(),thru=lwDay(f.through),co=f.company||"the undersigned",B="Bison Developments, LLC";
+  const ex=" This release does not cover any retention, extra work not yet paid for, or the exceptions listed below.";
+  const paidSubs=" The undersigned states that everyone it hired or bought materials from for this work has been paid, or will be paid from this payment.";
+  if(f.kind==="conditional_progress")return`Upon receipt by ${co} of a payment from ${B} in the amount of ${amt}${f.ref?` (${f.ref})`:""}, and once that payment has cleared the bank, ${co} waives and releases any mechanic's lien, notice, bond or other claim it has on the property at ${addr}, and against ${B}, for labor, services, equipment and materials furnished to that property through ${thru||"the date of this waiver"}.${ex} If the payment is not received or does not clear, this waiver has no effect.${paidSubs}`;
+  if(f.kind==="unconditional_progress")return`${co} has been paid and has received a progress payment of ${amt}${f.ref?` (${f.ref})`:""} from ${B}. ${co} waives and releases any mechanic's lien, notice, bond or other claim it has on the property at ${addr}, and against ${B}, for labor, services, equipment and materials furnished to that property through ${thru||"the date of this waiver"}.${ex}${paidSubs}\n\nNOTICE: This waiver is unconditional and says you have been paid. Do not sign it unless you have received the payment and it has cleared.`;
+  if(f.kind==="conditional_final")return`Upon receipt by ${co} of a final payment from ${B} in the amount of ${amt}${f.ref?` (${f.ref})`:""}, and once that payment has cleared the bank, ${co} waives and releases all mechanic's lien, notice, bond and other claims it has on the property at ${addr}, and against ${B}, for all labor, services, equipment and materials it has furnished to that property, except the exceptions listed below. If the payment is not received or does not clear, this waiver has no effect.${paidSubs}`;
+  return`${co} has been paid in full, including a final payment of ${amt}${f.ref?` (${f.ref})`:""}, by ${B}. ${co} waives and releases all mechanic's lien, notice, bond and other claims it has on the property at ${addr}, and against ${B}, for all labor, services, equipment and materials it has furnished to that property, except the exceptions listed below. The undersigned states that everyone it hired or bought materials from for this work has been paid in full.\n\nNOTICE: This waiver is unconditional and says you have been paid in full. Do not sign it unless you have received the final payment and it has cleared.`;
+}
+async function lwOpen(jid){
+  const sb=window.jtSupabase,j=jobs.find(x=>x.id===jid);if(!sb||!j)return;
+  if(!lwCan()){toast("Only project managers and Operations can make lien waivers");return}
+  LW={jid,step:"list",list:null,addr:null,busy:false,msg:"",f:lwBlank()};lwPaint();
+  try{const [{data:a},{data:l,error}]=await Promise.all([sb.from("jobs").select("street,city,state,zip").eq("id",jid).maybeSingle(),
+      sb.from("bt_lien_waivers").select("id,company,signer_name,signer_email,signer_phone,kind,amount,through_date,status,token,created_at,emailed_at,email_note,signed_at,sig_name").eq("job_id",jid).order("created_at",{ascending:false})]);
+    if(error)throw error;if(!LW||LW.jid!==jid)return;LW.addr=a||{};LW.list=l||[];if(!LW.list.length)LW.step="form";lwPaint()}
+  catch(e){if(LW){LW.list=[];LW.msg=e.message||String(e);lwPaint()}}
+}
+async function lwReload(){if(!LW)return;const {data}=await window.jtSupabase.from("bt_lien_waivers").select("id,company,signer_name,signer_email,signer_phone,kind,amount,through_date,status,token,created_at,emailed_at,email_note,signed_at,sig_name").eq("job_id",LW.jid).order("created_at",{ascending:false});if(LW&&data){LW.list=data;lwPaint()}}
+function lwBlank(){return{pick:"",vendor_id:null,company:"",name:"",phone:"",email:"",kind:"conditional_progress",amount:"",through:new Date().toLocaleDateString("en-CA"),ref:"",exceptions:"",emailNow:true}}
+function lwEl(){let d=document.getElementById("lwDlg");if(!d){d=document.createElement("dialog");d.id="lwDlg";document.body.appendChild(d);
+  d.addEventListener("input",e=>{const t=e.target;if(!LW||!t.dataset.lw)return;LW.f[t.dataset.lw]=t.type==="checkbox"?t.checked:t.value;if(t.dataset.lw==="pick")lwPick(t.value)});
+  d.addEventListener("change",e=>{const t=e.target;if(LW&&t.name==="lwkind"){LW.f.kind=t.value;lwPaint()}});
+  d.addEventListener("click",lwClick);d.addEventListener("cancel",e=>{e.preventDefault();lwClose()})}return d}
+function lwPick(v){const f=LW.f,j=jobs.find(x=>x.id===LW.jid)||{};
+  if(v==="other"){Object.assign(f,{vendor_id:null,company:"",name:"",phone:"",email:""});lwPaint();return}
+  const s=(j.subcons||{})[v];if(!s)return;const k=s.cid?contacts.find(x=>x.id===s.cid):null,pp=k?primaryOf(k):null;
+  Object.assign(f,{vendor_id:s.cid||null,company:s.company||(k&&k.company)||s.contact||"",name:(pp&&pp.name)||s.contact||"",phone:(pp&&pp.phone)||s.phone||"",email:(pp&&pp.email)||s.email||(k&&k.email)||""});lwPaint()}
+function lwPaint(){
+  const d=lwEl(),r=LW,j=jobs.find(x=>x.id===r.jid)||{name:""},f=r.f;let b="";
+  const inp=(k,ph,extra="")=>`<input data-lw="${k}" value="${esc(f[k]??"")}" placeholder="${esc(ph)}" ${extra}>`;
+  if(r.step==="list"){
+    const st=w=>w.status==="signed"?`<span class="pill" style="background:var(--green-soft,#DDF0E3);color:var(--green,#2E7D4F)">Signed${w.signed_at?" "+new Date(w.signed_at).toLocaleDateString():""}</span>`:w.status==="void"?`<span class="pill" style="background:var(--bg2,#eee);color:var(--text2,#666)">Void</span>`:`<span class="pill" style="background:#FFF3C4;color:#8A6400">Waiting to sign</span>`;
+    b=r.list==null?`<p class="dim">Loading…</p>`:!r.list.length?`<p class="dim">No lien waivers on this home yet.</p>`:`<div style="display:flex;flex-direction:column;gap:8px">${r.list.map(w=>`<div class="panel" style="padding:10px">
+      <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center"><b>${esc(w.company)}</b>${st(w)}</div>
+      <div class="dim" style="margin:2px 0 6px">${esc(lwKindName(w.kind))} · ${lwMoney(w.amount)}${/progress$/.test(w.kind)&&w.through_date?` · through ${esc(lwDay(w.through_date))}`:""}${w.status==="sent"?` · ${esc(w.signer_name||"no signer named")}${w.emailed_at?" · emailed "+new Date(w.emailed_at).toLocaleDateString():""}${w.email_note?` · <span style="color:var(--red)">${esc(w.email_note)}</span>`:""}`:w.sig_name?` · signed by ${esc(w.sig_name)}`:""}</div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap">${w.status==="sent"?`<button type="button" class="btn sm" data-lwa="text" data-id="${w.id}">Text</button><button type="button" class="btn sm" data-lwa="email" data-id="${w.id}">Email</button><button type="button" class="btn sm" data-lwa="copy" data-id="${w.id}">Copy link</button><button type="button" class="btn sm" data-lwa="open" data-id="${w.id}">Sign here</button><button type="button" class="btn sm" data-lwa="void" data-id="${w.id}">Void</button>`
+        :w.status==="signed"?`<button type="button" class="btn sm" data-lwa="pdf" data-id="${w.id}">Signed copy</button>`:""}</div></div>`).join("")}</div>`;
+  }else if(r.step==="form"){
+    const subs=subList(j);
+    b=`<label class="f">Sub or supplier<select data-lw="pick"><option value="">— Pick from this home's subs —</option>${subs.map(([id,s])=>`<option value="${esc(id)}" ${f.pick===id?"selected":""}>${esc(s.company||s.contact||"Sub")}${s.trade?" · "+esc(s.trade):""}</option>`).join("")}<option value="other" ${f.pick==="other"?"selected":""}>Someone else (type it in)</option></select></label>
+      <label class="f">Company name *${inp("company","e.g. K Dixon Construction")}</label>
+      <div class="two"><label class="f">Who signs *${inp("name","Name")}</label><label class="f">Their phone${inp("phone","Phone",'type="tel"')}</label></div>
+      <label class="f">Their email${inp("email","Email",'type="email"')}</label>
+      <div class="f" style="margin-top:6px"><b style="display:block;margin-bottom:4px">Type of waiver</b>${LW_KINDS.map(([k,n,h])=>`<label style="display:flex;gap:8px;align-items:flex-start;padding:6px 0;cursor:pointer"><input type="radio" name="lwkind" value="${k}" ${f.kind===k?"checked":""} style="margin-top:3px"><span><b>${n}</b><br><small class="dim">${h}</small></span></label>`).join("")}</div>
+      <div class="two"><label class="f">${/final$/.test(f.kind)?"Final payment amount":"Payment amount"} *${inp("amount","0.00",'inputmode="decimal"')}</label>${/progress$/.test(f.kind)?`<label class="f">Covers work through${inp("through","",'type="date"')}</label>`:"<span></span>"}</div>
+      <label class="f">Check # or payment (optional)${inp("ref","e.g. Check #1042")}</label>
+      <label class="f">Exceptions (optional)<textarea data-lw="exceptions" rows="2" placeholder="Anything still in dispute that this waiver doesn't release. Leave blank for none.">${esc(f.exceptions)}</textarea></label>`;
+  }else{
+    b=`<div class="panel" style="padding:12px"><b>${esc(lwKindName(f.kind))} lien waiver</b><p class="dim" style="margin:4px 0 8px">${esc(f.company)} · ${lwMoney(coNum(f.amount))} · ${esc(lwAddr())}</p>
+      <p style="white-space:pre-wrap;margin:0;font-size:14px;line-height:1.45">${esc(lwBody(f))}</p><p style="margin:8px 0 0;font-size:14px"><b>Exceptions:</b> ${esc(f.exceptions||"None")}</p></div>
+      <p class="dim" style="margin:8px 0">${esc(f.name)} signs it on their phone. The wording can't be changed after it's made; void it and make a new one if something's wrong.</p>
+      ${/\S+@\S+\.\S+/.test(f.email)?`<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" data-lw="emailNow" ${f.emailNow?"checked":""}> Email the signing link to ${esc(f.email)} now</label>`:`<p class="dim">No email, so you'll text it or copy the link next.</p>`}`;
+  }
+  const title=r.step==="list"?"Lien waivers":r.step==="form"?"New lien waiver":"Check the lien waiver";
+  d.innerHTML=`<form class="dlg" method="dialog" onsubmit="return false"><h2 style="margin:0 0 2px">${title}</h2><p class="dim" style="margin:0 0 10px">${esc(j.name)}</p>
+    ${r.msg?`<p style="color:var(--red);margin:0 0 8px">${esc(r.msg)}</p>`:""}${b}
+    <div class="actions" style="display:flex;justify-content:space-between;gap:8px;margin-top:14px;flex-wrap:wrap">
+      ${r.step==="list"?`<button type="button" class="btn" data-lwgo="close">Close</button><button type="button" class="btn primary" data-lwgo="form">+ New lien waiver</button>`
+       :r.step==="form"?`<button type="button" class="btn" data-lwgo="${r.list&&r.list.length?"list":"close"}">${r.list&&r.list.length?"Back":"Cancel"}</button><button type="button" class="btn primary" data-lwgo="review">Next</button>`
+       :`<button type="button" class="btn" data-lwgo="form">Back</button><button type="button" class="btn primary" data-lwgo="create" ${r.busy?"disabled":""}>${r.busy?"Making it…":"Make lien waiver"}</button>`}</div></form>`;
+  if(!d.open)d.showModal();
+}
+function lwClose(){const d=document.getElementById("lwDlg");if(d&&d.open)d.close();LW=null}
+async function lwClick(e){
+  const g=e.target.closest("[data-lwgo]"),a=e.target.closest("[data-lwa]");if(!LW||(!g&&!a))return;const r=LW,sb=window.jtSupabase;
+  if(g){const to=g.dataset.lwgo;r.msg="";
+    if(to==="close")return lwClose();
+    if(to==="form"){if(r.step==="list")r.f=lwBlank();r.step="form";return lwPaint()}
+    if(to==="list"){r.step="list";return lwPaint()}
+    if(to==="review"){const f=r.f,amt=coNum(f.amount);
+      if(!f.company.trim())r.msg="Add the company name.";else if(!f.name.trim())r.msg="Add who signs it.";else if(amt==null||amt<0)r.msg="Add the payment amount.";
+      else if(f.email.trim()&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(f.email.trim()))r.msg="That email doesn't look right.";
+      if(!r.msg)r.step="review";return lwPaint()}
+    if(to==="create"){const f=r.f;r.busy=true;lwPaint();
+      try{const row={job_id:r.jid,vendor_id:f.vendor_id,company:f.company.trim(),signer_name:f.name.trim(),signer_email:f.email.trim()||null,signer_phone:f.phone.trim()||null,
+          kind:f.kind,amount:coNum(f.amount),through_date:/progress$/.test(f.kind)&&f.through?f.through:null,payment_ref:f.ref.trim()||null,exceptions:f.exceptions.trim()||null,body:lwBody(f)};
+        const {data,error}=await sb.from("bt_lien_waivers").insert(row).select("id,token").single();if(error)throw error;
+        let note="";if(f.emailNow&&row.signer_email){try{const {data:n,error:e2}=await sb.functions.invoke("bt-lw-sign",{body:{action:"notify",t:data.token}});note=e2||!n||!n.sent?` Couldn't email it${n&&n.reason?": "+n.reason:""}. Text it or copy the link.`:` Emailed to ${row.signer_email}.`}catch(_){note=" Couldn't email it. Text it or copy the link."}}
+        r.busy=false;r.step="list";toast("Lien waiver made."+note);await lwReload();if(!LW)return;LW.msg=note.startsWith(" Couldn't")?note.trim():"";lwPaint()}
+      catch(err){r.busy=false;r.msg=err.message||String(err);lwPaint()}}
+    return}
+  const w=(r.list||[]).find(x=>x.id===a.dataset.id);if(!w)return;const act=a.dataset.lwa,u=LW_SIGN+w.token,j=jobs.find(x=>x.id===r.jid)||{};
+  if(act==="text"){const first=String(w.signer_name||"").split(/\s+/)[0]||"there",ios=/iPhone|iPad|Mac/.test(navigator.userAgent)?"&":"?";
+    location.href=`sms:${encodeURIComponent(w.signer_phone||"")}${ios}body=${encodeURIComponent(`Hi ${first}, this is Bison Developments. Please review and sign the lien waiver for ${j.name} (${lwMoney(w.amount)}) with your finger here: ${u}`)}`}
+  else if(act==="copy"){try{await navigator.clipboard.writeText(u);toast("Link copied")}catch(_){prompt("Copy this link",u)}}
+  else if(act==="open")location.href=u+"&from=jt";
+  else if(act==="email"){a.disabled=true;try{const {data:n,error}=await sb.functions.invoke("bt-lw-sign",{body:{action:"notify",t:w.token}});toast(!error&&n&&n.sent?`Emailed to ${n.to.join(", ")}`:`Couldn't email it${n&&n.reason?": "+n.reason:""}`)}catch(_){toast("Couldn't email it")}await lwReload()}
+  else if(act==="void"){if(!confirm(`Void the lien waiver for ${w.company}? The link stops working.`))return;
+    const {error}=await sb.from("bt_lien_waivers").update({status:"void",voided_at:new Date().toISOString(),updated_at:new Date().toISOString()}).eq("id",w.id);if(error)toast(error.message);await lwReload()}
+  else if(act==="pdf"){const win=window.open("about:blank","_blank");try{const {data:n,error}=await sb.functions.invoke("bt-lw-sign",{body:{action:"pdf",t:w.token}});if(error||!n||!n.url)throw new Error("not ready");if(win)win.location=n.url;else location.href=n.url}catch(_){if(win)win.close();toast("The signed copy isn't ready yet. It's also in this home's Docs.")}}
+}
+document.addEventListener("click",e=>{const b=e.target.closest("[data-lwreq]");if(b){e.stopPropagation();document.querySelectorAll(".addmenu").forEach(x=>x.hidden=true);lwOpen(b.dataset.lwreq)}});
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&LW&&LW.step==="list")lwReload()});
+window.addEventListener("pageshow",()=>{if(LW&&LW.step==="list")lwReload()});
 document.addEventListener("click",e=>{const b=e.target.closest("[data-coreq]");if(b){e.stopPropagation();document.querySelectorAll(".addmenu").forEach(x=>x.hidden=true);coReqOpen(b.dataset.coreq)}});
 /* Purchase orders, inside the Job Tracker (same POs and numbers as BuildTrack).
    Field supervisors, PMs and Operations can all make one. A field supervisor's is a request with no prices; it waits

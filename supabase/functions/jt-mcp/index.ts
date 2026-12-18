@@ -259,7 +259,7 @@ type Tool = { name: string; title: string; description: string; inputSchema: Row
 const str = (description: string, extra: Row = {}) => ({ type: "string", description, ...extra });
 
 // The trade lines on a home's Subs tab (same list as the app)
-const TRADE_LINES = ["Excavation", "Concrete / Footers", "Block", "Septic / Sewer", "Home Set-up", "Framing", "Roofing", "Siding", "Gutters", "Plumbing", "HVAC", "Electrical", "Gas", "Insulation", "Drywall", "Cabinets", "Trim", "Flooring", "Tile", "Paint", "Garage Door", "Cleaning", "Landscaping"];
+const TRADE_LINES = ["Excavation", "Concrete / Footers", "Block", "Septic / Sewer", "Home Set-up", "Framing", "Roofing", "Siding", "Gutters", "Plumbing", "HVAC", "Electrical", "Gas", "Insulation", "Drywall", "Cabinets", "Countertops", "Trim", "Flooring", "Tile", "Paint", "Garage Door", "Cleaning", "Landscaping"];
 
 const TOOLS: Tool[] = [
   {

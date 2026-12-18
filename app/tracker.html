@@ -1229,7 +1229,7 @@ const SCHEDULE=[
   ["Insulation",DAT,["Moisture Barrier"]],
   ["Additional Concrete",["start","end","done"],["HVAC Pads",["Sidewalks",["done"],{extras:"sidewalk"}],["Concrete Drive",["done"],{extras:"drive"}]]]]},
  {id:"p4",home:"site",name:"Phase 4: Interior",dates:true,tasks:[
-  ["Drywall",ORD],["Door/Trim",ORD],["Floors",ORD],["Paint Rough in",["done"]],["Cabinets",ORD],
+  ["Drywall",ORD],["Door/Trim",ORD],["Floors",ORD],["Paint Rough in",["done"]],["Cabinets",ORD],["Countertops",ORD],
   ["Tile",DAT,[["Tile Shower",["done"],{extras:"tileShower"}],["Tile Bathroom Floors",["done"],{extras:"tileFloor"}],["Tile Backsplash",["done"],{extras:"tileBacksplash"}]],{extras:["tileShower","tileFloor","tileBacksplash"]}],
   ["Fireplace",["ready","ordered","drop","start","end","done"],[],{extras:"fireplace"}],
   ["Electrical Trim out",["done"]],["Call in final Electrical",["ready","ordered","pf","done"],[],undefined,"electrical-state-final"],["Insulation Trimout",["done"]],
@@ -3101,7 +3101,7 @@ function subList(j){return Object.entries(j.subcons||{}).filter(([k,v])=>v).sort
 // Which trades a home needs, read from its own task list (N/A tasks and options not on this home drop out)
 const TRADE_TASKS=[["Excavation",/site-prep|stake-out-site|bush-hog|final-grade|exterior-final/],["Concrete / Footers",/footers|pour-slab|concrete|install-piers/],["Block",/install-block/],
  ["Septic / Sewer",/septic|sewer/],["Home Set-up",/set-up-home|tie-in-siding/],["Framing",/lumber-package|install-decks|build-decks/],["Roofing",/roofing/],["Siding",/p3-siding/],["Gutters",/gutters/],
- ["Plumbing",/plumbing|water-line/],["HVAC",/hvac/],["Electrical",/electric/],["Gas",/gas-rough/],["Insulation",/insulation|vapor-barrier/],["Drywall",/drywall/],["Cabinets",/cabinets/],
+ ["Plumbing",/plumbing|water-line/],["HVAC",/hvac/],["Electrical",/electric/],["Gas",/gas-rough/],["Insulation",/insulation|vapor-barrier/],["Drywall",/drywall/],["Cabinets",/cabinets/],["Countertops",/countertops/],
  ["Trim",/door-trim|interior-trim/],["Flooring",/floors/],["Tile",/-tile/],["Paint",/paint/],["Garage Door",/garage-door/],["Cleaning",/final-clean/],["Landscaping",/landscaping/]];
 function tradeLines(j){const keys=allItems(j).filter(t=>!isNA(j,t)).flatMap(t=>[t.key,...(t.subs||[]).map(x=>x.key)]);return TRADE_TASKS.filter(([,re])=>keys.some(k=>re.test(k))).map(([t])=>t)}
 const hasTrade=(str,t)=>String(str||"").toLowerCase().split(/[,;]+/).map(x=>x.trim()).some(x=>x===t.toLowerCase()||(t==="Septic / Sewer"&&/septic|sewer/.test(x))||(t==="Concrete / Footers"&&/concrete|footer/.test(x)));

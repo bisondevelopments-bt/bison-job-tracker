@@ -26,7 +26,7 @@ const SCHEDULE=[
   ["Insulation",DAT,["Moisture Barrier"]],
   ["Additional Concrete",["start","end","done"],["HVAC Pads",["Sidewalks",["done"],{extras:"sidewalk"}],["Concrete Drive",["done"],{extras:"drive"}]]]]},
  {id:"p4",home:"site",name:"Phase 4: Interior",dates:true,tasks:[
-  ["Drywall",ORD],["Door/Trim",ORD],["Floors",ORD],["Paint Rough in",["done"]],["Cabinets",ORD],
+  ["Drywall",ORD],["Door/Trim",ORD],["Floors",ORD],["Paint Rough in",["done"]],["Cabinets",ORD],["Countertops",ORD],
   ["Tile",DAT,[["Tile Shower",["done"],{extras:"tileShower"}],["Tile Bathroom Floors",["done"],{extras:"tileFloor"}],["Tile Backsplash",["done"],{extras:"tileBacksplash"}]],{extras:["tileShower","tileFloor","tileBacksplash"]}],
   ["Fireplace",["ready","ordered","drop","start","end","done"],[],{extras:"fireplace"}],
   ["Electrical Trim out",["done"]],["Call in final Electrical",["ready","ordered","pf","done"],[],undefined,"electrical-state-final"],["Insulation Trimout",["done"]],

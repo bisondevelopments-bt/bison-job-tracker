@@ -1,0 +1,41 @@
+# Walks one test lot through all three Bison apps (Lot Pipeline -> Job Tracker -> BuildTrack) on a scratch
+# Postgres database inside GitHub, never the live hub. Runs on every push here, every morning, and by hand.
+# A failure means the three apps' database scripts no longer hand off to each other correctly.
+name: Hub walkthrough test
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "17 11 * * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  walkthrough:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: test
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      PGHOST: localhost
+      PGPORT: "5432"
+      PGUSER: postgres
+      PGPASSWORD: test
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: jt
+      - uses: actions/checkout@v4
+        with:
+          repository: bisondevelopments-bt/construction-invoice-processor
+          path: bt
+      - uses: actions/checkout@v4
+        with:
+          repository: bisondevelopments-bt/bison-lead-gen
+          path: lg
+      - name: Lot to invoice, signed in as each kind of person
+        run: jt/tests/hub-e2e/run.sh jt bt lg

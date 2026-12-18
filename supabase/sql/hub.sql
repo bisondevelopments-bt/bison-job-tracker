@@ -67,7 +67,7 @@ create table if not exists public.jobs (
   zip             text,
   county          text,
   in_city         boolean,
-  home_type       text,          -- site / manufactured
+  home_type       text,          -- site / mfg
   build_days      integer,
   pm_id           uuid references public.people (id) on delete set null,
   supervisor_id   uuid references public.people (id) on delete set null,
@@ -647,3 +647,6 @@ create trigger people_master_permanent before update on public.people for each r
 alter table public.people add column if not exists goes_by text;   -- nickname; the receipt page says "Hey <goes_by>" (first name when empty)
 update public.people set role = 'crew'
  where role = 'field_supervisor' and auth_user_id is null and coalesce(work_role, '') = '' and not coalesce(master, false);
+
+-- Dec 18: the Lot Pipeline used to save doublewides as 'manufactured'; the apps use 'mfg'.
+update public.jobs set home_type = 'mfg' where home_type = 'manufactured';

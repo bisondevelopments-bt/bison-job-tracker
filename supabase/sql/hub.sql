@@ -192,6 +192,10 @@ create table if not exists public.activity_log (
   changed     text[]          -- which fields changed (two levels deep inside data/extra)
 );
 create index if not exists activity_row_idx on public.activity_log (tbl, row_id, at desc);
+-- Dec 18: one log for all three apps. app says which app the change belongs to (job-tracker / buildtrack / lot-pipeline);
+-- detail holds what a named action was about (e.g. a Lot Pipeline mark, or a lot going under contract).
+alter table public.activity_log add column if not exists detail jsonb;
+create index if not exists activity_app_idx on public.activity_log (app, at desc);
 
 create or replace function public.hub_changed_keys(a jsonb, b jsonb) returns text[]
 language sql immutable as $$
@@ -217,6 +221,13 @@ language sql immutable as $$
   ) t
 $$;
 
+-- Which app a table belongs to, by its name: bt_ BuildTrack, lg_ the Lot Pipeline, everything else the Job Tracker
+-- (the shared tables are edited there).
+create or replace function public.hub_app_of(t text) returns text language sql immutable as $$
+  select case when t like 'bt\_%' then 'buildtrack' when t like 'lg\_%' then 'lot-pipeline' else 'job-tracker' end
+$$;
+update public.activity_log set app = 'buildtrack' where tbl like 'bt\_%' and app <> 'buildtrack';
+
 create or replace function public.hub_log() returns trigger
 language plpgsql security definer set search_path = public as $$
 declare o jsonb := case when tg_op <> 'INSERT' then to_jsonb(old) end;
@@ -232,11 +243,21 @@ begin
        || public.hub_changed_keys(o->'extra', n->'extra');
     if ch = '{}' then return null; end if;
   end if;
-  insert into public.activity_log (actor, actor_name, tbl, row_id, action, changed)
+  insert into public.activity_log (actor, actor_name, app, tbl, row_id, action, changed)
     values (auth.uid(), (select name from public.people where auth_user_id = auth.uid() limit 1),
-            tg_table_name, rid, lower(tg_op), ch);
+            public.hub_app_of(tg_table_name), tg_table_name, rid, lower(tg_op), ch);
   return null;
 end $$;
+
+-- Named actions an app wants on the record (not a plain row change), e.g. "marked a lot ★" in the Lot Pipeline.
+-- Apps call it from their own security-definer functions; the person is whoever is signed in.
+create or replace function public.hub_log_action(p_tbl text, p_row_id text, p_action text, p_detail jsonb default null)
+returns void language sql security definer set search_path = public as $$
+  insert into public.activity_log (actor, actor_name, app, tbl, row_id, action, detail)
+  values (auth.uid(), (select name from public.people where auth_user_id = auth.uid() limit 1),
+          public.hub_app_of(p_tbl), p_tbl, p_row_id, p_action, p_detail)
+$$;
+revoke all on function public.hub_log_action(text, text, text, jsonb) from public, anon, authenticated;
 
 do $$
 declare t text;

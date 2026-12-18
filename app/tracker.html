@@ -4601,7 +4601,7 @@ function coReqPaint(){
     <ul style="margin:8px 0 0 18px">${r.lines.filter(x=>x.desc.trim()).map(x=>`<li>${esc(x.desc)}${r.canPrice&&coNum(x.price)!=null?` — ${coMoney(coNum(x.price))}`:""}</li>`).join("")||"<li class='dim'>No lines</li>"}</ul>
     ${r.canPrice?`<p style="margin:6px 0 0">Total to customer: <b>${coMoney(coReqTotal())}</b></p>`:""}${+r.days?`<p style="margin:6px 0 0">Days added: ${+r.days}</p>`:""}
     <p class="dim" style="margin:6px 0 0">Customer: ${esc(r.cust.map(c=>c.name).filter(Boolean).join(" & ")||"not set")}</p></div>
-    <p class="dim">${r.canPrice?`Sending locks it and emails ${esc(j.pm||"the PM")} the signing link first. The customer gets theirs once the PM signs. With the customer in front of you? Tap <b>Sign now with the customer</b>: the PM signs on this device, then hand it to the customer.`:`This goes to ${esc(j.pm||"Operations")} as a draft. They add the prices and send it for signatures.`}</p>`;
+    <p class="dim">${r.canPrice?`${me&&me===j.pm?"Send for signatures locks it and opens it for you to sign right here. Once you sign, the customer's link is emailed to them.":`Sending locks it and emails ${esc(j.pm||"the PM")} the signing link first. The customer gets theirs once the PM signs.`} When everyone has signed, copies go to the customer and the Bison office and it's saved to this home's Docs. With the customer in front of you? Tap <b>Sign now with the customer</b>: the PM signs on this device, then hand it to the customer.`:`This goes to ${esc(j.pm||"Operations")} as a draft. They add the prices and send it for signatures.`}</p>`;
   d.innerHTML=`<form class="dlg" method="dialog" onsubmit="return false"><h2 style="margin:0 0 2px">${r.seq?`Change order #${r.seq}`:"Start change order"}</h2>
     <div class="co-steps">${st.map((t,i)=>`<span class="${i+1===r.step?"on":i+1<r.step?"done":""}">${i+1}. ${t}</span>`).join("")}</div>
     ${r.msg?`<p style="color:var(--red);margin:0 0 8px">${esc(r.msg)}</p>`:""}${b}
@@ -4627,7 +4627,9 @@ async function coReqSave(send){
     if(!send){coReqClose();toast(`Change order #${seq} saved as a draft`);return}
     const {data:dd,error:e2}=await sb.rpc("bt_co_send",{p_id:id});if(e2)throw e2;
     // Signing in person: open the signing page on this device. The PM signs, then it switches straight over to the customer.
-    if(send==="here"){coReqClose();location.href=CO_SIGN+encodeURIComponent(dd.pm_token)+"&then=customer&from=jt";return}
+    if(send==="here"){coReqClose();coSignDlg(dd.pm_token,true);return}
+    // The home's PM is the one sending: sign right here instead of getting an email to themselves
+    if(me&&j&&me===j.pm){coReqClose();coSignDlg(dd.pm_token,false);return}
     let note="";try{const {data:nn,error:e3}=await sb.functions.invoke("bt-co-sign",{body:{action:"notify",t:dd.pm_token}});if(e3||!nn||!nn.sent)note=" (couldn't email the PM the link; it's in BuildTrack)"}catch(_){note=" (couldn't email the PM the link)"}
     coReqClose();toast(`Change order #${seq} sent. ${j&&j.pm?j.pm:"The PM"} signs first, then the customer${note}`)}
   catch(err){r.busy=false;r.msg=(err&&err.message)||String(err);coReqPaint()}
@@ -4650,6 +4652,23 @@ async function coReqClick(e){
 /* Sidebar "Change orders": the list opens here in the Job Tracker. A PM sees the ones waiting on his signature and his drafts;
    Operations sees every one still open. Drafts open in the change order window; signing opens the signing page. */
 const CO_SIGN="https://bisondevelopments-bt.github.io/Construction-invoice-processor/co-sign.html?t=";
+/* Signing window: the signing page opens inside the Job Tracker, so nobody leaves the app. inPerson = after the PM signs,
+   the same window switches to the customer (hand them the device). When everyone has signed, the signed copy is emailed
+   to the customer(s), the PM and the Bison office inbox, and saved to the home's Docs (done by the signing service). */
+function coSignDlg(token,inPerson){
+  let d=document.getElementById("coSignDlg");
+  if(!d){d=document.createElement("dialog");d.id="coSignDlg";d.style.cssText="width:min(720px,calc(100vw - 16px));max-width:none;height:calc(100vh - 24px);max-height:none;padding:0;border:0;border-radius:14px;overflow:hidden;background:#F4F6F5";document.body.appendChild(d);
+    d.addEventListener("cancel",e=>{e.preventDefault();coSignClose()});d.addEventListener("click",e=>{if(e.target.closest("[data-cosignx]"))coSignClose()})}
+  d.innerHTML=`<div style="display:flex;flex-direction:column;height:100%"><div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;background:#1D2733;color:#fff;border-bottom:3px solid #F5B700"><b>Sign change order</b><button type="button" class="btn" data-cosignx="1" style="background:#fff">Close</button></div>
+    <iframe title="Sign change order" src="${CO_SIGN+encodeURIComponent(token)}&from=jt&embed=1${inPerson?"&then=customer":""}" style="flex:1;width:100%;border:0;background:#F4F6F5"></iframe></div>`;
+  d.dataset.inperson=inPerson?"1":"";if(!d.open)d.showModal();
+}
+function coSignClose(){const d=document.getElementById("coSignDlg");if(d&&d.open)d.close();if(view.mode==="cos")cosLoad()}
+window.addEventListener("message",e=>{const m=e.data;if(!m||m.type!=="bison-co-signed"||e.origin!==location.origin)return;const d=document.getElementById("coSignDlg");if(!d||!d.open)return;
+  if(m.status==="approved"){toast("Signed by everyone. Copies emailed to the customer and the Bison office, and saved to Docs.");setTimeout(coSignClose,2500)}
+  else if(m.status==="customer"&&!d.dataset.inperson){toast("Signed. The customer's signing link was emailed to them.");setTimeout(coSignClose,1500)}
+  else if(m.status==="customer"&&d.dataset.inperson&&!m.next)setTimeout(coSignClose,1500)});
+document.addEventListener("click",e=>{const b=e.target.closest("[data-cosigndlg]");if(b){e.preventDefault();coSignDlg(b.dataset.cosigndlg,!!b.dataset.then)}});
 const coCustList=r=>(r.customers&&r.customers.length?r.customers:(r.customer_name?[{name:r.customer_name,phone:r.customer_phone,email:r.customer_email}]:[]));
 const coNextCust=r=>{const sg=r.bt_co_signatures||[],n=coCustList(r).length;for(let i=0;i<n;i++)if(!sg.some(s=>s.role==="customer"&&(s.signer||0)===i))return i;return 0};
 const coLinkFor=(r,role)=>CO_SIGN+encodeURIComponent(role==="pm"?r.pm_token:((r.cust_tokens||[r.cust_token])[coNextCust(r)]||r.cust_token||""));
@@ -4713,15 +4732,15 @@ function cosDetailHTML(r){
   const full=`style="width:100%;margin-bottom:8px;justify-content:center"`;
   let act="";
   if(r.status==="pm")act=`<p class="dim small" style="text-transform:uppercase;letter-spacing:.06em;font-weight:700;margin:0 0 8px">Step 1 · ${esc(pm.name||"PM")} signs</p>
-    <a class="plusbtn" ${full} href="${CO_SIGN+encodeURIComponent(r.pm_token||"")}&from=jt">PM signs on this device</a>
-    <a class="btn" ${full} href="${CO_SIGN+encodeURIComponent(r.pm_token||"")}&then=customer&from=jt">Customer signs on this device</a>
+    <button type="button" class="plusbtn" ${full} data-cosigndlg="${esc(r.pm_token||"")}">PM signs on this device</button>
+    <button type="button" class="btn" ${full} data-cosigndlg="${esc(r.pm_token||"")}" data-then="1">PM + customer sign on this device</button>
     <p class="dim small" style="margin:-2px 0 10px">Both on this device: the PM signs first, then it switches over for the customer.</p>
     <div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn" style="flex:1" data-cosact="textpm">Text PM</button><button class="btn" style="flex:1" data-cosact="email">Email PM</button><button class="btn" style="flex:1" data-cosact="copy|pm">Copy link</button></div>
     ${r.emailed_pm_at?`<p class="small" style="color:var(--green);margin:8px 0 0">✓ Emailed to ${esc(pm.name||"")} ${when(r.emailed_pm_at)}</p>`:""}
     <p class="dim small" style="margin:8px 0 0">Once ${esc(pm.name||"the PM")} signs, each customer's Text and Copy link show up here (and they're emailed automatically).</p>`;
   else if(r.status==="customer"){const left=custs.map((c,i)=>({c,i})).filter(x=>!coCustSig(r,x.i));
     act=`<p class="dim small" style="text-transform:uppercase;letter-spacing:.06em;font-weight:700;margin:0 0 8px">Step 2 · ${esc(left.map(x=>x.c.name).join(" & ")||"Customer")} sign${left.length>1?"":"s"}</p>
-    <a class="plusbtn" ${full} href="${CO_SIGN+encodeURIComponent(coCustTok(r,left[0]?left[0].i:0))}&from=jt">Customer signs on this device</a>
+    <button type="button" class="plusbtn" ${full} data-cosigndlg="${esc(coCustTok(r,left[0]?left[0].i:0))}" data-then="1">Customer signs on this device</button>
     ${left.map(({c,i})=>`<div style="margin-top:8px"><div style="font-weight:600;margin-bottom:4px">${esc(c.name||"Customer "+(i+1))}${c.phone?` <span class="dim" style="font-weight:400">· ${esc(c.phone)}</span>`:""}</div>
       <div style="display:flex;gap:6px"><button class="btn" style="flex:1" data-cosact="textc|${i}">Text ${esc(String(c.name||"customer").split(/\s+/)[0])}</button><button class="btn" style="flex:1" data-cosact="copy|${i}">Copy link</button></div></div>`).join("")}
     <button class="btn" style="width:100%;margin-top:8px;justify-content:center" data-cosact="email">Email ${left.length>1?"everyone who hasn't signed":"customer"}</button>

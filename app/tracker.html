@@ -50,6 +50,12 @@ aside{background:#1D2733;color:#E9EDF0;display:flex;flex-direction:column;overfl
 
 main{overflow:auto;min-width:0}
 .top{padding:22px 28px 0}
+.undorow{position:sticky;top:0;z-index:40;display:flex;align-items:center;gap:10px;padding:8px 28px 0;pointer-events:none}
+.undobtn{pointer-events:auto;display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--panel);color:var(--ink,#1D2733);border-radius:10px;padding:7px 12px;font:600 14px inherit;cursor:pointer;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.undobtn:disabled{opacity:.4;cursor:default;box-shadow:none}
+.undobtn:not(:disabled):hover{border-color:var(--yellow)}
+.undolbl{font-size:13px;color:var(--muted);pointer-events:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (max-width:820px){.undorow{padding:8px 16px 0}}
 .top h2{font-size:30px}
 .meta{color:var(--muted);margin-top:4px;display:flex;flex-wrap:wrap;gap:4px 18px}
 .meta b{color:var(--ink);font-weight:600}
@@ -1190,6 +1196,7 @@ dialog.cimdlg{width:min(1180px,96vw)}
   <aside id="side"></aside>
   <main>
     <button class="btn menu" id="menuBtn" aria-label="Open menu">☰ Homes</button>
+    <div class="undorow"><button type="button" class="undobtn" id="undoBtn" disabled title="Undo the last change (Ctrl+Z)" aria-label="Undo"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg><span>Undo</span></button><span class="undolbl" id="undoLbl"></span></div>
     <div id="banner"></div>
     <div id="main"></div>
   </main>
@@ -1547,6 +1554,26 @@ function phaseOf(key){return SCHEDULE.find(p=>key.startsWith(p.id+"-"))||SCHEDUL
 
 /* ===== Data layer ===== */
 function report(e){console.error(e);toast(e&&e.code==="quota_exceeded"?"Storage is full. Delete finished homes to make room.":"That change didn't save. Try again.")}
+/* ===== Undo (button at the top left, or Ctrl/Cmd+Z): every change to a home saves what it replaced, so a mis-tap
+   (a task checked by accident, a date changed) can be put back. Keeps the last 30 changes for this visit. ===== */
+const UNDO={stack:[],replaying:false};
+const undoPlain=v=>v&&typeof v==="object"&&!Array.isArray(v);
+function undoInvert(cur,p){const inv={};for(const k in p){const c=cur?cur[k]:undefined;
+  inv[k]=undoPlain(p[k])&&undoPlain(c)?undoInvert(c,p[k]):c===undefined?null:JSON.parse(JSON.stringify(c))}return inv}
+function undoLabel(job,p){
+  const keys=p.state?Object.keys(p.state):[];
+  if(keys.length){let all=[];try{all=schedFor(job.tpl).flatMap(ph=>ph.items.flatMap(t=>[t,...(t.subs||[])]))}catch(_){}
+    const k=keys.find(x=>p.state[x]&&"done" in p.state[x])||keys[0],t=all.find(x=>x.key===k),x=p.state[k]||{};
+    const nm=t?t.name:"a task";return("done" in x?(x.done?"checked off ":"un-checked ")+nm:"changed "+nm)+" · "+job.name}
+  return"changed "+(Object.keys(p).filter(k=>k!=="doneOn")[0]||"a home")+" · "+job.name}
+function undoPush(job,p){UNDO.stack.push({id:job.id,inv:undoInvert(job,p),label:undoLabel(job,p),at:Date.now()});if(UNDO.stack.length>30)UNDO.stack.shift();undoPaint()}
+function undoPaint(){const b=document.getElementById("undoBtn"),l=document.getElementById("undoLbl");if(!b)return;const top=UNDO.stack[UNDO.stack.length-1];
+  b.disabled=!top;b.title=top?"Undo: "+top.label+" (Ctrl+Z)":"Nothing to undo";if(l)l.textContent=top?"Undo "+top.label:""}
+async function undoLast(){const e=UNDO.stack.pop();if(!e)return;UNDO.replaying=true;
+  try{await store.patch(e.id,e.inv);toast("Undone: "+e.label)}catch(err){UNDO.stack.push(e);report(err)}finally{UNDO.replaying=false;undoPaint()}}
+document.addEventListener("click",e=>{if(e.target.closest("#undoBtn"))undoLast()});
+document.addEventListener("keydown",e=>{if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&e.key.toLowerCase()==="z"){const a=document.activeElement;
+  if(a&&(/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)||a.isContentEditable))return;if(document.querySelector("dialog[open]"))return;e.preventDefault();undoLast()}});
 function merge(a,b){for(const k in b){if(b[k]&&typeof b[k]==="object"&&!Array.isArray(b[k])){a[k]=merge(a[k]&&typeof a[k]==="object"?a[k]:{},b[k])}else a[k]=b[k]}return a}
 const store={
   async addJob(d){if(db){const r=await db.collection("jobs").add(d);return r.id}const id=uid();jobs.push({id,...d});render();return id},
@@ -1555,6 +1582,7 @@ const store={
     const job=jobs.find(j=>j.id===id),sw=p.state&&Object.entries(p.state).some(([k,x])=>k.startsWith("p2-")&&x&&(x.done===true||x.pf==="pass"));
     if(sw&&job&&!job.footerDate&&!("footerDate" in p)){p={...p,footerDate:TODAY};setTimeout(()=>toast("Site work started today. That's day 0: the countdown has started."),2700)}
     if(p.state){let st=null;for(const k in p.state){const x=p.state[k];if(x&&"done" in x&&!("doneOn" in x)){st=st||{...p.state};st[k]={...x,doneOn:x.done?TODAY:""}}}if(st)p={...p,state:st}}
+    if(!UNDO.replaying&&job)undoPush(job,p);
     if(db)return db.doc("jobs/"+id).update(p);merge(jobs.find(j=>j.id===id),p);render()},
   async delJob(id){if(db)return db.doc("jobs/"+id).delete();jobs=jobs.filter(j=>j.id!==id);render()},
   async setTeam(m){if(db)return db.doc("config/team").set({members:m});team=m;render()}

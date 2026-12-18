@@ -9,6 +9,9 @@ import json, os, re, shutil, sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SITE = os.path.join(ROOT, "site")
 SUPABASE_JS = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js"
+# Changes whenever the shared hub file or the adapter changes, so browsers pick up the new copy right away.
+import hashlib
+HUB_V = hashlib.sha256(b"".join(open(os.path.join(ROOT, f), "rb").read() for f in ("bison-hub.js", "jt-adapter.js"))).hexdigest()[:10]
 
 url = os.environ.get("SUPABASE_URL", "").strip().rstrip("/")
 anon = os.environ.get("SUPABASE_ANON_KEY", "").strip()
@@ -28,7 +31,8 @@ HEAD = f"""<meta name="theme-color" content="#1D2733">
 <link rel="icon" href="icon-192.png?v=2">
 <script src="config.js"></script>
 <script src="{SUPABASE_JS}"></script>
-<script src="jt-adapter.js"></script>
+<script src="bison-hub.js?v={HUB_V}"></script>
+<script src="jt-adapter.js?v={HUB_V}"></script>
 """
 
 def page(src_name, out_name):
@@ -50,7 +54,7 @@ page("app/connect.html", "connect.html")
 
 open(os.path.join(SITE, "config.js"), "w").write(
     "window.JT_CONFIG=" + json.dumps({"url": url, "anon": anon, "teamEmail": team}) + ";\n")
-for f in ("jt-adapter.js", "sw.js"):
+for f in ("bison-hub.js", "jt-adapter.js", "sw.js"):
     shutil.copy(os.path.join(ROOT, f), SITE)
 for f in os.listdir(os.path.join(ROOT, "static")):
     shutil.copy(os.path.join(ROOT, "static", f), SITE)

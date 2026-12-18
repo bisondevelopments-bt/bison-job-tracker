@@ -12,13 +12,12 @@
 (function () {
   "use strict";
   const CFG = window.JT_CONFIG || {};
-  // Invite and password-reset links land here with #...type=invite|recovery; note it before the client reads the link.
-  const LINK_TYPE = ((location.hash || "").match(/type=(invite|recovery|signup|magiclink)/) || [])[1] || "";
-  const sb = window.supabase.createClient(CFG.url, CFG.anon, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
+  const H = window.BisonHub; // shared with BuildTrack and the Lot Pipeline (bison-hub.js)
+  const LINK_TYPE = H.LINK_TYPE;
+  const sb = H.connect(CFG);
   window.jtSupabase = sb;
 
-  const lsGet = (k) => { try { return localStorage.getItem(k); } catch (_) { return null; } };
-  const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (_) {} };
+  const lsGet = H.lsGet, lsSet = H.lsSet;
   // The app reads its "You are" name as it starts, so set it from the last signed-in person right away.
   if (lsGet("jt_person_name") && !lsGet("jt_me_set_" + lsGet("jt_person_id"))) {
     lsSet("jt_me", lsGet("jt_person_name")); lsSet("jt_me_set_" + lsGet("jt_person_id"), "1");
@@ -33,74 +32,8 @@
   const ready = new Promise((r) => (resolveReady = r));
   hub.ready = ready;
 
-  const STYLE = `<style>
-#jt-login{position:fixed;inset:0;z-index:9999;display:grid;place-items:center;background:#1D2733;font:16px/1.45 "Barlow",system-ui,-apple-system,sans-serif;padding:16px;overflow:auto}
-#jt-login form{background:#fff;color:#1D2733;border-radius:12px;padding:28px 24px;width:min(380px,100%);display:grid;gap:14px;box-shadow:0 20px 50px rgba(0,0,0,.35)}
-#jt-login .b{display:flex;align-items:center;gap:10px;font:700 24px "Barlow Semi Condensed","Barlow",system-ui,sans-serif}
-#jt-login .m{width:32px;height:32px;background:#F5B700;border-radius:5px;display:grid;place-items:center;font-size:19px}
-#jt-login label{display:grid;gap:5px;font-size:14px;font-weight:600;color:#5C6975}
-#jt-login input{font:inherit;color:#1D2733;border:1px solid #D2D8D5;border-radius:6px;padding:10px 12px}
-#jt-login input:focus{outline:3px solid #F5B700;outline-offset:1px}
-#jt-login button{font:inherit;font-weight:700;border:0;border-radius:6px;padding:11px;background:#F5B700;color:#1D2733;cursor:pointer}
-#jt-login button.link{background:none;padding:0;font-weight:600;color:#2F5F8A;justify-self:start;font-size:14px}
-#jt-login button:disabled{opacity:.6}
-#jt-login p{margin:0;font-size:14px;min-height:20px;color:#B83227}#jt-login p.ok{color:#2E7D4F}
-#jt-login .note{color:#5C6975;font-size:14px;margin:-6px 0 0}</style>`;
-  const BRAND = `<div class="b"><span class="m">J</span>Job Tracker</div>`;
-  function screen(html) {
-    let el = document.getElementById("jt-login");
-    if (!el) { el = document.createElement("div"); el.id = "jt-login"; document.body.appendChild(el); }
-    el.innerHTML = STYLE + html;
-    return el;
-  }
-  function loginScreen(msg) {
-    const el = screen(`<form autocomplete="on">${BRAND}
-<label>Email<input id="jt-email" type="email" autocomplete="username" required></label>
-<label>Password<input id="jt-pass" type="password" autocomplete="current-password" required></label>
-<button id="jt-go">Sign in</button><button type="button" class="link" id="jt-forgot">Forgot your password?</button><p id="jt-msg" role="alert"></p></form>`);
-    const m = el.querySelector("#jt-msg");
-    if (msg) m.textContent = msg;
-    el.querySelector("#jt-email").value = lsGet("jt_last_email") || "";
-    el.querySelector("form").onsubmit = async (e) => {
-      e.preventDefault();
-      const btn = el.querySelector("#jt-go");
-      const email = el.querySelector("#jt-email").value.trim();
-      btn.disabled = true; btn.textContent = "Signing in…"; m.textContent = "";
-      const { data, error } = await sb.auth.signInWithPassword({ email, password: el.querySelector("#jt-pass").value });
-      btn.disabled = false; btn.textContent = "Sign in";
-      if (error) { m.textContent = "That email or password didn't work."; return; }
-      lsSet("jt_last_email", email);
-      afterSignIn(data.session, true);
-    };
-    el.querySelector("#jt-forgot").onclick = async () => {
-      const email = el.querySelector("#jt-email").value.trim();
-      if (!email) { m.textContent = "Type your email above first."; return; }
-      await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname });
-      m.className = "ok"; m.textContent = "If that email is on the team, a link to set a new password is on its way.";
-    };
-    setTimeout(() => el.querySelector(lsGet("jt_last_email") ? "#jt-pass" : "#jt-email").focus(), 50);
-  }
-  function setPasswordScreen(session, kind) {
-    const el = screen(`<form autocomplete="on">${BRAND}
-<p class="note">${kind === "invite" ? "Welcome! Choose a password for your Job Tracker sign-in." : "Choose a new password."}</p>
-<input type="email" autocomplete="username" value="${(session.user.email || "").replace(/"/g, "")}" hidden>
-<label>New password<input id="jt-p1" type="password" autocomplete="new-password" minlength="8" required></label>
-<label>Type it again<input id="jt-p2" type="password" autocomplete="new-password" minlength="8" required></label>
-<button id="jt-go">Save password</button><p id="jt-msg" role="alert"></p></form>`);
-    const m = el.querySelector("#jt-msg");
-    el.querySelector("form").onsubmit = async (e) => {
-      e.preventDefault();
-      const p1 = el.querySelector("#jt-p1").value, p2 = el.querySelector("#jt-p2").value;
-      if (p1 !== p2) { m.textContent = "The two passwords don't match."; return; }
-      if (p1.length < 8) { m.textContent = "Use at least 8 characters."; return; }
-      const { error } = await sb.auth.updateUser({ password: p1 });
-      if (error) { m.textContent = error.message || "Couldn't save the password."; return; }
-      lsSet("jt_last_email", session.user.email || "");
-      history.replaceState(null, "", location.pathname + location.search);
-      afterSignIn(session, true);
-    };
-    setTimeout(() => el.querySelector("#jt-p1").focus(), 50);
-  }
+  const login = H.signIn(sb, { key: "jt", app: "Job Tracker", mark: "J", onSignedIn: (s, fresh) => afterSignIn(s, fresh) });
+  const loginScreen = (msg) => login.login(msg);
 
   async function afterSignIn(session, fresh) {
     const { data: me, error } = await sb.rpc("hub_me");
@@ -119,7 +52,7 @@
       location.replace(location.pathname + location.search);
       return;
     }
-    const el = document.getElementById("jt-login"); if (el) el.remove();
+    login.close();
     await swReady; await sendToken(session);
     try { await loadAll(); } catch (e) { console.error(e); }
     ensureChannel();
@@ -133,13 +66,7 @@
   hub.signOut = () => sb.auth.signOut();
   if (/[?&]logout\b/.test(location.search)) sb.auth.signOut();
 
-  const boot = async () => {
-    const { data } = await sb.auth.getSession();
-    const s = data.session;
-    if (s && (LINK_TYPE === "invite" || LINK_TYPE === "recovery")) return setPasswordScreen(s, LINK_TYPE);
-    if (s) afterSignIn(s, false); else loginScreen();
-  };
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", login.boot); else login.boot();
 
   // Small additions to the app once it's running: who's signed in, read-only notice, People page for admins.
   function decorate() {
@@ -780,61 +707,11 @@
   });
 
   /* ---------- server functions ---------- */
-  async function callFn(name, body) {
-    const { data, error } = await sb.functions.invoke(name, { body });
-    if (error) {
-      let info = {};
-      try { info = await error.context.json(); } catch (_) {}
-      throw err(info.code || "unavailable", info.message || error.message);
-    }
-    return data;
-  }
+  const callFn = (name, body) => H.callFn(sb, name, body);
   hub.callFn = callFn;
 
-  /* ---------- sample (AI) ---------- */
-  const b64 = (blob) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(",")[1] || ""); r.onerror = () => rej(r.error); r.readAsDataURL(blob); });
-  function parseJSON(t) {
-    const s = String(t || "").replace(/^```(?:json)?\s*|\s*```$/g, "").trim();
-    try { return JSON.parse(s); } catch (_) {}
-    const m = s.match(/[\[{][\s\S]*[\]}]/);
-    if (m) { try { return JSON.parse(m[0]); } catch (_) {} }
-    throw err("invalid_json", "The answer wasn't valid JSON");
-  }
-  async function run(input, opts, wantJson) {
-    opts = opts || {};
-    const sig = opts.signal;
-    const stop = () => { if (sig && sig.aborted) throw err("cancelled", "Stopped"); };
-    let msgs = typeof input === "string" ? [{ role: "user", content: input }] : input.map((m) => ({ role: m.role, content: String(m.content) }));
-    if (opts.images) {
-      const list = opts.images instanceof Blob ? [opts.images] : Array.from(opts.images);
-      const imgs = await Promise.all(list.slice(0, 5).map(async (b) => ({ media_type: b.type || "image/jpeg", data: await b64(b) })));
-      for (let i = msgs.length - 1; i >= 0; i--) if (msgs[i].role === "user") { msgs[i].images = imgs; break; }
-    }
-    const tools = (opts.tools || []).map((t) => ({ name: t.name, description: t.description || "", input_schema: t.inputSchema || { type: "object", properties: {} } }));
-    let text = "", truncated = false;
-    for (let round = 0; round < 8; round++) {
-      stop();
-      const r = await callFn("jt-ai", { messages: msgs, tools, tier: opts.modelTier || "default", json: !!wantJson });
-      stop();
-      text = r.text || "";
-      truncated = r.stop === "truncated";
-      if (!r.tool_calls || !r.tool_calls.length) break;
-      msgs = msgs.concat([{ role: "assistant", content: text, tool_calls: r.tool_calls }]);
-      for (const c of r.tool_calls) {
-        const t = (opts.tools || []).find((x) => x.name === c.name);
-        let out;
-        try { out = t ? await t.execute(c.input || {}, { signal: sig }) : { error: "No such tool" }; }
-        catch (e) { out = { error: String((e && e.message) || e) }; }
-        msgs.push({ role: "tool", tool_call_id: c.id, content: typeof out === "string" ? out : JSON.stringify(out === undefined ? null : out) });
-      }
-    }
-    if (opts.onText && text) opts.onText({ text, delta: text });
-    return { text, truncated, modelTierApplied: opts.modelTier || "default" };
-  }
-  const sampleApi = Object.assign((input, opts) => run(input, opts, false), {
-    json: async (input, opts) => parseJSON((await run(input, opts, true)).text),
-    limits: async () => ({ maxInputBytes: 65536, images: { maxCount: 5, maxBytes: 5 * 1024 * 1024, mediaTypes: ["image/png", "image/jpeg", "image/gif", "image/webp"] }, tools: true }),
-  });
+  /* ---------- sample (AI): shared ---------- */
+  const sampleApi = H.sample(sb);
 
   /* ---------- mcp (Gmail send) ---------- */
   async function callTool(server, tool, args) {
@@ -843,17 +720,7 @@
   }
   const mcpApi = Object.freeze({ callTool, server: async (name) => new Proxy({}, { get: (_, t) => (args) => callTool(name, t, args).then((r) => r.payload) }) });
 
-  /* ---------- downloads ---------- */
-  const downloadsApi = Object.freeze({
-    async save({ filename, data, mimeType }) {
-      const blob = data instanceof Blob ? data : new Blob([data], { type: mimeType || "application/octet-stream" });
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(blob); a.download = filename || "download";
-      document.body.appendChild(a); a.click(); a.remove();
-      setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-      return { saved: true };
-    },
-  });
+  const downloadsApi = H.downloads;
 
   const APIS = { db, assets: assetsApi, sample: sampleApi, mcp: mcpApi, downloads: downloadsApi };
   window.claude = Object.freeze({ use: (name) => ready.then(() => APIS[name] || null) });

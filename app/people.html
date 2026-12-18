@@ -51,10 +51,10 @@ dialog textarea{width:100%;min-height:90px;font:13px ui-monospace,monospace;bord
 <div class="toast" id="toast"></div>
 <script>
 (async () => {
-  const ACCESS = [["admin","Admin"],["project_manager","Project manager"],["field_supervisor","Field supervisor"],["accounting","Accounting"],["crew","Crew (receipts only, no sign-in)"]];
+  const ACCESS = [["admin","Admin"],["project_manager","Project manager"],["field_supervisor","Field supervisor"],["accounting","Accounting"],["crew","Crew (receipts only, no sign-in)"],["sales_rep","Sales rep (Lot Pipeline only)"]];
   const WORK = ["Project manager","Field supervisor","Excavation field supervisor","Operations"];
   const STATUS = { active: "Signed in", invited: "Invite sent", no_login: "No sign-in yet", off: "Turned off" };
-  const DEFAULT_WORK = { admin: "Operations", project_manager: "Project manager", field_supervisor: "Field supervisor", accounting: "", crew: "" };
+  const DEFAULT_WORK = { admin: "Operations", project_manager: "Project manager", field_supervisor: "Field supervisor", accounting: "", crew: "", sales_rep: "" };
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const $ = (s) => document.querySelector(s);
   const toast = (m) => { const t = $("#toast"); t.textContent = m; t.style.display = "block"; clearTimeout(toast.h); toast.h = setTimeout(() => (t.style.display = "none"), 3500); };
@@ -73,7 +73,7 @@ dialog textarea{width:100%;min-height:90px;font:13px ui-monospace,monospace;bord
       <td>${lock(p) ? `<b>Master</b>` : granter && p.id !== hub.me.id ? sel("access", [["master", "Master"], ...ACCESS], p.master ? "master" : p.role) : p.master ? `<b>Master</b>` : sel("role", ACCESS, p.role)}</td>
       <td>${sel("work_role", [["", "No Job Tracker screens"], ...WORK.map((w) => [w, w])], p.work_role)}</td>
       <td><span class="st ${p.status}">${STATUS[p.status]}</span></td>
-      <td><div class="acts">${p.active ? `<button class="btn sm ${p.status === "no_login" ? "primary" : ""}" data-invite ${p.email && p.role !== "crew" ? "" : "disabled"}>${p.status === "no_login" ? "Send invite" : "Resend link"}</button><button class="btn sm" data-off ${p.id === hub.me.id || lock(p) ? "disabled" : ""}>Turn off</button>` : `<button class="btn sm" data-on>Turn on</button>`}</div></td></tr>`).join("");
+      <td><div class="acts">${p.active ? `<button class="btn sm ${p.status === "no_login" ? "primary" : ""}" data-invite ${p.email && p.role !== "crew" && p.role !== "sales_rep" ? "" : "disabled"}>${p.status === "no_login" ? "Send invite" : "Resend link"}</button><button class="btn sm" data-off ${p.id === hub.me.id || lock(p) ? "disabled" : ""}>Turn off</button>` : `<button class="btn sm" data-on>Turn on</button>`}</div></td></tr>`).join("");
     $("#app").innerHTML = `
     <form class="panel add" id="addForm">
       <label>Name<input name="name" required placeholder="Lucas Manning"></label>

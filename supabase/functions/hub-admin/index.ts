@@ -2,7 +2,7 @@
 // The invite email comes from the shared Bison Gmail (set up as the sign-in email sender by the deploy).
 import { admin, cors, json, requirePerson } from "../_shared/auth.ts";
 
-const ROLES = ["admin", "project_manager", "field_supervisor", "accounting", "crew"];
+const ROLES = ["admin", "project_manager", "field_supervisor", "accounting", "crew", "sales_rep"];
 const WORK_ROLES = ["Project manager", "Field supervisor", "Excavation field supervisor", "Operations", ""];
 const SITE = (Deno.env.get("HUB_SITE_URL") || "").replace(/\/?$/, "/");
 const isEmail = (s: string) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(s);
@@ -58,6 +58,7 @@ Deno.serve(async (req) => {
       if (error) throw error;
       if (!p.email) return json({ code: "invalid", message: "Add their email first." }, 400);
       if (!p.active) return json({ code: "invalid", message: "Turn their sign-in back on first." }, 400);
+      if (p.role === "sales_rep") return json({ code: "invalid", message: "Invite sales reps from the Lot Pipeline (Team), so their link opens the Lot Pipeline." }, 400);
       if (p.role === "crew") return json({ code: "invalid", message: "Crew don't sign in. They use their receipt link from BuildTrack. Change their access first if they need a sign-in." }, 400);
       const redirectTo = SITE || undefined;
       let link: string | null = null, emailed = false;

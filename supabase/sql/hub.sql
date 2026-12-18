@@ -9,6 +9,8 @@
 --   project_manager   jobs, tasks, schedules, files (and job costs once BuildTrack joins)
 --   field_supervisor  jobs, tasks, schedules, files; never financial documents or costs
 --   accounting        jobs read-only here; owns the books in BuildTrack
+--   crew              no sign-in; sends receipts through a personal receipt link (BuildTrack)
+--   sales_rep         Lot Pipeline only; my_role() treats them as having no hub role, so they see nothing in the Job Tracker or BuildTrack
 
 create extension if not exists pgcrypto;
 
@@ -21,7 +23,7 @@ create table if not exists public.people (
   name          text not null,
   email         text unique,
   phone         text,
-  role          text not null default 'project_manager' check (role in ('admin','project_manager','field_supervisor','accounting','crew')),
+  role          text not null default 'project_manager' check (role in ('admin','project_manager','field_supervisor','accounting','crew','sales_rep')),
   work_role     text,            -- Job Tracker screens: Project manager / Field supervisor / Excavation field supervisor / Operations
   active        boolean not null default true,
   created_at    timestamptz not null default now(),
@@ -33,11 +35,12 @@ create unique index if not exists people_name_active_idx on public.people (lower
 -- Who is signed in, and what may they do. security definer so the check itself isn't blocked by the rules it enforces.
 create or replace function public.hub_me() returns public.people
 language sql stable security definer set search_path = public as $$
-  select p.* from public.people p where p.auth_user_id = auth.uid() and p.active limit 1
+  select p.* from public.people p where p.auth_user_id = auth.uid() and p.active and p.role <> 'sales_rep' limit 1
 $$;
 create or replace function public.my_role() returns text
 language sql stable security definer set search_path = public as $$
-  select p.role from public.people p where p.auth_user_id = auth.uid() and p.active limit 1
+  -- sales reps use only the Lot Pipeline, which checks their role itself (lg_allowed); for every other app they have no role
+  select nullif(p.role, 'sales_rep') from public.people p where p.auth_user_id = auth.uid() and p.active limit 1
 $$;
 create or replace function public.hub_person_id() returns uuid
 language sql stable security definer set search_path = public as $$
@@ -552,7 +555,7 @@ delete from public.connector_requests where at < now() - interval '14 days';
 alter table public.people drop constraint if exists people_role_check;
 update public.people set role = 'project_manager' where role = 'pm';
 alter table public.people alter column role set default 'project_manager';
-alter table public.people add constraint people_role_check check (role in ('admin','project_manager','field_supervisor','accounting','crew'));
+alter table public.people add constraint people_role_check check (role in ('admin','project_manager','field_supervisor','accounting','crew','sales_rep'));
 
 -- Renamed to my_role(); nothing uses the old name any more.
 drop function if exists public.hub_role();

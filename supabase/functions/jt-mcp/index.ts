@@ -654,6 +654,7 @@ const TOOLS: Tool[] = [
         // a first name alone ("Jacob") may match one person; a full name that isn't on the team never falls back to someone else
         if (!hit.length && !/\s/.test(q)) hit = people.filter((p: Row) => p.name.toLowerCase().split(/\s+/)[0] === q);
         if (hit.length !== 1) fail(hit.length ? `"${raw}" matches ${hit.map((p: Row) => p.name).join(", ")}. Use the full name.` : `No one named "${raw}" on the team. Use list_people.`);
+        if (hit[0].role === "crew" || hit[0].role === "sales_rep") fail(`${hit[0].name} doesn't use the Job Tracker, so they wouldn't see a notice.`);
         if (a.cost && hit[0].role === "field_supervisor") fail(`${hit[0].name} is a field supervisor; cost notices can't go to field supervisors.`);
         if (!ids.includes(hit[0].id)) { ids.push(hit[0].id); names.push(hit[0].name); }
       }

@@ -2983,7 +2983,7 @@ function docsHTML(j){
       const meta=[d.added?fmt(d.added):"",sizeTxt(d.size),d.via==="email"?"from email":""].filter(Boolean).join(" · ");
       return`<li title="${esc(d.summary||"")}">${img?`<img class="thumb" src="${esc(docHref(d))}" alt="">`:`<span class="thumb ico">${d.asset?(d.type==="application/pdf"?"PDF":"IMG"):"URL"}</span>`}
        <div class="dmain"><a href="${esc(docHref(d))}" target="_blank" rel="noopener">${esc(d.name)}</a><small>${esc(meta)}${d.gmailUrl?` · <a href="${esc(d.gmailUrl)}" target="_blank" rel="noopener">email</a>`:""}</small></div>
-       ${d.asset?`<button type="button" class="linkbtn plain" data-docmail="${esc(docHref(d))}" data-name="${esc(d.name)}" data-type="${esc(d.type||"")}">Email</button>`:""}<button type="button" class="linkbtn" data-docrm="${id}">Remove</button></li>`}).join("")}</ul></section>`;
+       ${d.asset?`<button type="button" class="linkbtn plain" data-docmail="${esc(docHref(d))}" data-name="${esc(d.name)}" data-type="${esc(d.type||"")}">Email</button>`:""}${docRmOk()?`<button type="button" class="linkbtn" data-docrm="${id}">Remove</button>`:""}</li>`}).join("")}</ul></section>`;
   }
   return h;
 }
@@ -3116,7 +3116,9 @@ function addDocLink(){
   store.patch(view.jobId,{docs:{["d-"+uid()]:{name:name||url.replace(/^https?:\/\//i,"").slice(0,60),cat:docDraft.cat,url,added:TODAY,order:Date.now()}}}).then(()=>toast("Link added")).catch(report);
   docDraft.url="";docDraft.name="";render();
 }
-function removeDoc(id){
+// Removing a document is for Operations only (admin role, which includes Master); the database enforces it too.
+const docRmOk=()=>!!(window.jtHub&&window.jtHub.role==="admin");
+function removeDoc(id){if(!docRmOk()){toast("Only Operations can remove documents");return}
   const j=jobs.find(x=>x.id===view.jobId),d=j&&(j.docs||{})[id];if(!d)return;
   store.patch(view.jobId,{docs:{[id]:null},...(d.permit?{permits:{[d.permit]:{doc:""}}}:{})}).then(()=>{toast("Removed");if(d.asset&&assetsApi)assetsApi.delete(d.asset).catch(()=>{})}).catch(report);
 }

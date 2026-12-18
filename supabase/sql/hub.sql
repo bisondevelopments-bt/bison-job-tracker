@@ -360,9 +360,13 @@ create policy buyers_write on public.buyers for all    to authenticated using (p
 -- documents: field supervisors never see financial ones; only admins, PMs and accounting add or change financial ones
 create policy docs_read on public.documents for select to authenticated
   using (public.my_role() is not null and (sensitivity = 'general' or public.can_see_costs()));
-create policy docs_write on public.documents for all to authenticated
+-- adding and changing documents as before; REMOVING one is Operations only (admin, which includes Master), so nothing gets removed by accident (Dec 18)
+create policy docs_insert on public.documents for insert to authenticated
+  with check (case when sensitivity = 'financial' then public.can_see_costs() else public.hub_is('{admin,project_manager,field_supervisor}') end);
+create policy docs_update on public.documents for update to authenticated
   using      (case when sensitivity = 'financial' then public.can_see_costs() else public.hub_is('{admin,project_manager,field_supervisor}') end)
   with check (case when sensitivity = 'financial' then public.can_see_costs() else public.hub_is('{admin,project_manager,field_supervisor}') end);
+create policy docs_delete on public.documents for delete to authenticated using (public.is_admin());
 
 -- Job Tracker records: staff read; admins, PMs and field supervisors edit
 create policy jtdocs_read  on public.jt_docs for select to authenticated using (public.my_role() is not null);

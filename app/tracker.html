@@ -920,6 +920,11 @@ table td:nth-child(n+2),table th:nth-child(n+2){border-left:1px solid var(--line
  .ttable tr.subtr:has(>td:nth-child(3):not(:empty)){flex-wrap:wrap}
  .ttable tr.subtr:has(>td:nth-child(3):not(:empty)) .tn{flex:0 0 100%}
  .ttable tr.subtr:has(>td:nth-child(3):not(:empty))>td:nth-child(3){margin-left:30px}
+ /* the inspection button is too wide to share a line with the date icons, so it always gets its own line */
+ .ttable tr.subtr.inspsub{flex-wrap:wrap}
+ .ttable tr.subtr.inspsub .tn{flex:0 0 100%}
+ .ttable tr.subtr.inspsub>td:nth-child(3),.ttable tr.subtr.inspsub>td:nth-child(3):empty+td{margin-left:30px}
+ .inspcall{max-width:100%;white-space:normal;text-align:left}
 }
 .pill,.hstat{font-size:12px;padding:1px 8px}
 td .bar{height:7px}

@@ -1108,11 +1108,12 @@ const TOOLS: Tool[] = [
   },
   {
     name: "update_contact", title: "Update a contact",
-    description: "Fill in or correct one contact's phone, email or contact person, and add a line to its notes. Give the company exactly as list_contacts shows it. Only the fields you pass change.",
+    description: "Fill in or correct one contact's phone, email or contact person, replace its insurance line (GL / WC expirations), and add a line to its notes. Give the company exactly as list_contacts shows it. Only the fields you pass change.",
     inputSchema: { type: "object", required: ["company"], properties: {
       company: str("The company exactly as list_contacts shows it."),
       phone: str("New phone number."), email: str("New email address."), contact: str("Contact person's name."),
       note: str("A line to add to the end of the notes."),
+      insurance: str("Replaces the insurance part of the notes (every part that starts with GL, WC, No GL or No WC), e.g. 'GL exp 1/14/27 · WC exp 4/9/27' or 'GL exp 3/8/27 · WC exempt (exp 8/20/27)'. Other notes, such as 'Insurance: <agent>', stay as they are."),
     } },
     run: async (a, { me }) => asPerson(me, async (tx) => {
       const name = String(a.company || "").trim();
@@ -1123,8 +1124,15 @@ const TOOLS: Tool[] = [
         fail(hit.length ? `More than one contact is called "${name}".` : `No contact called "${name}".` + (like.length ? " Close matches: " + like.map((r: Row) => r.company).join("; ") : ""));
       }
       const clean = (v: unknown) => blank(v) ? null : String(v).trim();
-      const phone = clean(a.phone), email = clean(a.email), contact = clean(a.contact), note = clean(a.note);
-      if (!phone && !email && !contact && !note) fail("Nothing to change.");
+      const phone = clean(a.phone), email = clean(a.email), contact = clean(a.contact), note = clean(a.note), ins = clean(a.insurance);
+      if (!phone && !email && !contact && !note && !ins) fail("Nothing to change.");
+      if (ins) {
+        const cur = String((await tx`select notes from public.vendors where id = ${hit[0].id}`)[0]?.notes || "");
+        const parts = cur.split(" · ").map((x) => x.trim()).filter(Boolean), isIns = (x: string) => /^(no\s+)?(gl|wc)\b/i.test(x);
+        const at = parts.findIndex(isIns), keep = parts.filter((x) => !isIns(x)), add = ins.split(/\s*·\s*/).filter(Boolean);
+        keep.splice(at < 0 ? 0 : Math.min(at, keep.length), 0, ...add);
+        await tx`update public.vendors set notes = ${keep.join(" · ")}, updated_at = now() where id = ${hit[0].id}`;
+      }
       const r = (await tx`update public.vendors set
           phone = coalesce(${phone}, phone), email = coalesce(${email}, email), contact = coalesce(${contact}, contact),
           notes = case when ${note}::text is null then notes when coalesce(notes, '') = '' then ${note}::text else notes || ' · ' || ${note}::text end,

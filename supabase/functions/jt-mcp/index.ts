@@ -310,6 +310,8 @@ const TOOLS: Tool[] = [
         out.phases = SCH.phasesFor(j).map((p: Row) => ({ phase: p.name, tasks: SCH.phaseItems(j, p).filter((t: Row) => showDone || !SCH.isDone(j, t)).map((t: Row) => taskLine(j, t)) }));
         if (j.permits) out.permits = j.permits;
         if (j.footerDate) out.site_work_started = j.footerDate;
+        // Setup File answers: who handles the dumpster, port-a-john, 811 ticket, water, electric and electrician, and what was sent
+        if (j.setup) out.setup_file = j.setup;
       }
       return out;
     }),

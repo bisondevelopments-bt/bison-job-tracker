@@ -50,6 +50,16 @@ aside{background:#1D2733;color:#E9EDF0;display:flex;flex-direction:column;overfl
 
 main{overflow:auto;min-width:0}
 .top{padding:22px 28px 0}
+.fsbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:12px;padding:10px 14px;border:1px solid var(--yellow);border-left-width:5px;border-radius:8px;background:var(--panel);font-size:14px}
+.fsgo{background:var(--yellow)!important;border-color:var(--yellow)!important;color:#1D2733!important;font-weight:700;padding:9px 16px!important;font-size:15px!important}
+dialog#fsDlg{width:min(620px,96vw);box-sizing:border-box}.fsdlg{min-width:0;gap:12px}.fsdlg>*{min-width:0}.fsdlg h3{margin:0;font-size:20px}.fsdlg p{margin:0}.fsdlg input:not([type=radio]),.fsdlg select,.fsdlg textarea{width:100%;box-sizing:border-box;font:inherit}
+.fshead{display:flex;justify-content:space-between;align-items:center;gap:10px}.fshead small{display:block;color:var(--muted);font-size:13px}.fshead b{font-size:16px}.fshead .bx{font-size:24px;line-height:1;width:40px;height:40px;flex:none}
+.fsprog{display:flex;gap:4px;list-style:none;margin:0;padding:0}.fsprog li{flex:1;height:6px;border-radius:3px;background:var(--line)}.fsprog .ok{background:var(--green)}.fsprog .on{background:var(--yellow)}.fsstep{font-size:13px;color:var(--muted)}
+.fspicks{display:grid;gap:6px}.fspicks label{display:flex;align-items:center;gap:12px;padding:11px 12px;border:1px solid var(--line);border-radius:8px;cursor:pointer;min-width:0}.fspicks label.on{border-color:var(--yellow);box-shadow:inset 0 0 0 1px var(--yellow)}.fspicks input{width:20px;height:20px;flex:none;margin:0}.fspicks span{min-width:0}.fspicks b{display:block;overflow-wrap:anywhere}.fspicks small,.fssum small{display:block;color:var(--muted);font-size:13px;overflow-wrap:anywhere}
+.fsmore{align-items:end}.fslinks{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center}.fsnote{padding:9px 12px;border-radius:8px;background:var(--panel2);border:1px solid var(--line);font-size:14px}.fsnote.ok{border-color:var(--green)}.fserr{color:var(--red);font-weight:600}
+.fspre{margin:0;padding:12px;background:var(--panel2);border:1px solid var(--line);border-radius:8px;font:13px/1.5 var(--font);white-space:pre-wrap;overflow-wrap:anywhere}
+.fsacts{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;position:sticky;bottom:0;background:var(--panel);padding:10px 0 2px;border-top:1px solid var(--line)}.fsacts .btn{min-height:44px}.fsright{display:flex;gap:8px;flex-wrap:wrap}
+.fssum{list-style:none;margin:0;padding:0;border:1px solid var(--line);border-radius:8px}.fssum li+li{border-top:1px solid var(--line)}.fssum button{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;gap:12px;width:100%;padding:10px 12px}.fssum button:focus-visible{outline:2px solid var(--yellow)}.fssum i{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-weight:700;font-size:13px;background:var(--yellow);color:#1D2733;flex:none}.fssum i.ok{background:var(--green);color:#fff}
 .undorow{position:sticky;top:0;z-index:40;display:flex;align-items:center;gap:10px;padding:8px 28px 0;pointer-events:none}
 .undobtn{pointer-events:auto;display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--panel);color:var(--ink,#1D2733);border-radius:10px;padding:7px 12px;font:600 14px inherit;cursor:pointer;box-shadow:0 1px 3px rgba(0,0,0,.08)}
 .undobtn:disabled{opacity:.4;cursor:default;box-shadow:none}
@@ -1587,7 +1597,7 @@ const store={
     const job=jobs.find(j=>j.id===id),sw=p.state&&Object.entries(p.state).some(([k,x])=>k.startsWith("p2-")&&x&&(x.done===true||x.pf==="pass"));
     if(sw&&job&&!job.footerDate&&!("footerDate" in p)){p={...p,footerDate:TODAY};setTimeout(()=>toast("Site work started today. That's day 0: the countdown has started."),2700)}
     if(p.state){let st=null;for(const k in p.state){const x=p.state[k];if(x&&"done" in x&&!("doneOn" in x)){st=st||{...p.state};st[k]={...x,doneOn:x.done?TODAY:""}}}if(st)p={...p,state:st}}
-    if(!UNDO.replaying&&job)undoPush(job,p);
+    if(!UNDO.replaying&&job&&!p.setup)undoPush(job,p);   // Setup File steps stay put: undoing one could hide that an email already went out
     if(db)return db.doc("jobs/"+id).update(p);merge(jobs.find(j=>j.id===id),p);render()},
   async delJob(id){if(db)return db.doc("jobs/"+id).delete();jobs=jobs.filter(j=>j.id!==id);render()},
   async setTeam(m){if(db)return db.doc("config/team").set({members:m});team=m;render()}
@@ -1961,9 +1971,9 @@ document.addEventListener("input",e=>{if(e.target.id==="archq"){archQ=e.target.v
 function jobHTML(){
   const j=jobs.find(x=>x.id===view.jobId),s=stats(j);
   let h=`<div class="top"><div class="toprow">${renaming===j.id?`<input id="nameEdit" class="nameedit" data-keep="home-name" aria-label="Home name" value="${esc(j.name)}">`:`<h2><button type="button" class="namebtn" data-rename="${j.id}" title="Click to rename">${esc(j.name)}<span class="pen" aria-hidden="true">Edit</span></button></h2>`}<div class="topright">${dueChip(j)}${statusDisplay(j)}</div></div>
-  ${headerMeta(j)}${archBanner(j,s)}
+  ${headerMeta(j)}${archBanner(j,s)}${fsBtnHTML(j)}
   <div class="tabs">${["overview","list",...(budCan()?["budget"]:[]),"subs","docs","photos"].map(t=>`<button data-tab="${t}" class="${view.tab===t?"on":""}">${{overview:"Overview",list:"Tasks",budget:"Budget",board:"Board",timeline:"Timeline",subs:"Subs"+(subList(j).length?` (${subList(j).length})`:""),docs:"Docs"+(docList(j).length?` (${docList(j).length})`:""),photos:"Photos"+(photoList(j).length?` (${photoList(j).length})`:"")}[t]}</button>`).join("")}
-  <div class="right">${view.tab==="list"?`<label class="toggle"><input type="checkbox" id="hideDone" ${hideDone?"checked":""}> Hide done</label>`:""}<div class="addproj homeplus"><button class="plusbtn" type="button" data-addproj aria-haspopup="menu" aria-expanded="false" aria-label="Add to this home"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Add</button><div class="whomenu addmenu down" role="menu" aria-label="Add to this home" hidden><button type="button" role="menuitem" data-coreq="${j.id}">Change order</button><button type="button" role="menuitem" data-poreq="${j.id}">Purchase order</button>${lwCan()?`<button type="button" role="menuitem" data-lwreq="${j.id}">Lien waiver</button>`:""}</div></div><button class="btn" data-act="editjob">Edit home</button></div></div></div><div class="body">`;
+  <div class="right">${view.tab==="list"?`<label class="toggle"><input type="checkbox" id="hideDone" ${hideDone?"checked":""}> Hide done</label>`:""}<div class="addproj homeplus"><button class="plusbtn" type="button" data-addproj aria-haspopup="menu" aria-expanded="false" aria-label="Add to this home"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Add</button><div class="whomenu addmenu down" role="menu" aria-label="Add to this home" hidden><button type="button" role="menuitem" data-coreq="${j.id}">Change order</button><button type="button" role="menuitem" data-poreq="${j.id}">Purchase order</button>${lwCan()?`<button type="button" role="menuitem" data-lwreq="${j.id}">Lien waiver</button>`:""}${fsCan()?`<button type="button" role="menuitem" data-fsopen="${j.id}">Setup File</button>`:""}</div></div><button class="btn" data-act="editjob">Edit home</button></div></div></div><div class="body">`;
   if(view.tab==="board")view.tab="list";
   if(view.tab==="budget"&&!budCan())view.tab="overview";
   h+=view.tab==="budget"?budgetHTML(j):view.tab==="photos"?photosHTML(j):view.tab==="list"?listHTML(j):view.tab==="subs"?subsHTML(j):view.tab==="docs"?docsHTML(j):overviewTabHTML(j);   // the Timeline tab was removed (Dec 2026); anything else lands on Overview
@@ -4802,6 +4812,229 @@ function coPickHome(){
     <div class="actions" style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px"><button class="btn" value="cancel">Cancel</button></div></form>`;
   d.showModal();d.querySelector("#coPickSel").onchange=ev=>{const v=ev.target.value;if(v){d.close();coReqOpen(v)}};
 }
+/* ===== Setup File: after a lot closes, one window walks through everything the job needs lined up =====
+   Job details > dumpster > port-a-john > 811 > water > electric > electrician > other subs > done.
+   Each company step: pick who, tap Next, check the email, send it (or mark it as called / already set up).
+   Saved on the home as you go (job.setup), so it can be closed and picked up later by anyone. Companies come from Contacts;
+   water and electric start from who served nearby homes. 811 only takes requests by phone or on its website (not email),
+   so that step gets the details ready to paste or read out and keeps the ticket number. */
+const FS_DUMP=/dumpster|roll-?\s?off/i,FS_JOHN=/porta|port-a|portable|toilet|\bjohns?\b/i;
+const FS_STEPS=[
+  {id:"info",name:"Job details"},
+  {id:"dumpster",name:"Dumpster",q:"Who is handling the dumpster?",re:FS_DUMP,type:"Supplier",role:"Dumpster",task:"p1-pre-build--have-dumpster-dropped",size:true},
+  {id:"toilet",name:"Port-a-john",q:"Who are we ordering the port-a-john through?",re:FS_JOHN,type:"Supplier",role:"Portable toilet"},
+  {id:"dig",name:"811"},
+  {id:"water",name:"Water company",q:"Who is the water company?",re:/water util|water dep|\bwater\b/i,util:"water",type:"Utility",role:"Water utility"},
+  {id:"electric",name:"Electric company",q:"Who is the electric company?",re:/electric util/i,util:"electric",type:"Utility",role:"Electric utility"},
+  {id:"electrician",name:"Electrician",q:"Who is the electrician?",re:/^electrical$|electrical\b(?! insp)|electrician|\belectric\b/i,not:/util|inspect/i,type:"Sub",role:"Electrical",trade:"Electrical"},
+  {id:"crew",name:"Other subs"},
+  {id:"finish",name:"Finish"}];
+const FS_COMPANY=FS_STEPS.filter(s=>s.q).map(s=>s.id);
+const FS_CREW=["Excavation","Septic / Sewer","Plumbing","HVAC"];
+let FS=null;
+const fsCan=()=>["admin","project_manager","field_supervisor"].includes((window.jtHub||{}).role);
+const fsRec=(j,id)=>((j.setup||{}).steps||{})[id]||{};
+const fsHandled=(j,id)=>id==="info"?!!(j.setup&&j.setup.info):!!fsRec(j,id).how;
+const fsNeeded=()=>FS_STEPS.filter(s=>s.id!=="finish");
+// Shows once the lot has closed: not before the closing date, and not on homes already past setup
+function fsBtnHTML(j){
+  if(!fsCan()||j.archived||(j.closing&&j.closing>TODAY))return"";
+  const s=j.setup;if(s&&s.doneOn)return"";
+  if(!s&&(j.footerDate||S(j,PRE_KEY).done))return"";
+  const need=fsNeeded(),n=need.filter(x=>fsHandled(j,x.id)).length;
+  return`<div class="fsbar"><span><b>${n?"Setup is part way done.":"This job is ready to set up."}</b> ${n?`${n} of ${need.length} steps handled.`:"Order the dumpster and port-a-john, call 811, and line up utilities and subs."}</span><button type="button" class="btn sm fsgo" data-fsopen="${j.id}">${n?"Continue setup":"Setup File"}</button></div>`;
+}
+const fsSave=(jid,p)=>store.patch(jid,{setup:p});
+const fsJob=()=>jobs.find(x=>x.id===(FS&&FS.jid));
+const fsAddr=j=>{const a=optVal(j,"area")||{};return[a.street,[a.city,[a.state,a.zip].filter(Boolean).join(" ")].filter(Boolean).join(", ")].filter(Boolean).join(", ")};
+const fsCounty=j=>normCounty((optVal(j,"area")||{}).county||"");
+function fsOpen(jid){
+  const j=jobs.find(x=>x.id===jid);if(!j||!fsCan())return;
+  const i=(j.setup||{}).info||{},a=optVal(j,"area")||{};
+  // the site contact's phone is remembered from the last home that had the same person
+  const who=i.contact||j.super||j.pm||me||"",past=jobs.filter(o=>o.setup&&o.setup.info&&o.setup.info.contact===who&&o.setup.info.phone).sort((x,y)=>String(y.setup.info.on||"").localeCompare(String(x.setup.info.on||"")))[0];
+  FS={jid,step:"info",mode:"pick",busy:false,msg:"",q:"",add:null,
+    info:{street:a.street||"",city:a.city||"",state:a.state||"TN",zip:a.zip||"",county:normCounty(a.county||""),need:i.need||"",contact:who,phone:i.phone||(past?past.setup.info.phone:""),access:i.access||""},pick:{},size:fsRec(j,"dumpster").size||"",crew:{},dig:null,mail:null};
+  if(j.setup&&j.setup.info){const nx=FS_STEPS.find(s=>s.id!=="finish"&&!fsHandled(j,s.id));FS.step=nx?nx.id:"finish"}
+  fsEnter();fsPaint();
+}
+function fsClose(){const d=document.getElementById("fsDlg");if(d&&d.open)d.close();FS=null}
+function fsGo(id){FS.step=id;FS.mode="pick";FS.msg="";FS.q="";FS.add=null;FS.mail=null;fsEnter();fsPaint();const d=document.getElementById("fsDlg");if(d)d.scrollTop=0}
+const fsNext=()=>{const i=FS_STEPS.findIndex(s=>s.id===FS.step);fsGo(FS_STEPS[Math.min(i+1,FS_STEPS.length-1)].id)};
+const fsBack=()=>{const i=FS_STEPS.findIndex(s=>s.id===FS.step);fsGo(FS_STEPS[Math.max(i-1,0)].id)};
+// ----- who to suggest -----
+const fsText=c=>[c.company,c.role].join(" ");
+function fsFits(step,c){const role=String(c.role||""),types=Array.isArray(c.types)&&c.types.length?c.types:[c.type];
+  if(step.util)return types.includes("Utility")&&(step.util==="water"?/water/i.test(fsText(c)):/electric/i.test(fsText(c)));
+  if(step.not&&(step.not.test(role)||types.includes("Utility")||types.includes("Inspector")))return false;
+  if(types.includes("Utility")||types.includes("Inspector")||types.includes("Other"))return false;
+  return step.re.test(role)||step.re.test(String(c.company||""))}
+function fsUsed(stepId,cid){return jobs.filter(o=>o.id!==FS.jid&&fsRec(o,stepId).cid===cid).length}
+function fsList(step){const j=fsJob(),n=fsCounty(j).toLowerCase();
+  const near=c=>n&&normArea(c.area)===n?1:0;
+  return contacts.filter(c=>(c.company||c.name)&&fsFits(step,c)).sort((a,b)=>near(b)-near(a)||fsUsed(step.id,b.id)-fsUsed(step.id,a.id)||(a.company||a.name).localeCompare(b.company||b.name))}
+function fsSubFor(j,trade){const x=subsOnLine(j,trade).find(([,s])=>s.cid&&contacts.some(c=>c.id===s.cid));return x?x[1].cid:""}
+function fsDefault(step){const j=fsJob(),r=fsRec(j,step.id);if(r.cid&&contacts.some(c=>c.id===r.cid))return r.cid;
+  if(step.util){const u=utilOf(j,step.util)||utilLearned(j,"job",step.util);if(u&&u.cid)return u.cid;return""}
+  if(step.trade)return fsSubFor(j,step.trade);
+  // the company used most on other homes in this county
+  const co=fsCounty(j),n={};jobs.forEach(o=>{const c=fsRec(o,step.id).cid;if(c&&o.id!==j.id&&co&&fsCounty(o)===co)n[c]=(n[c]||0)+1});
+  return Object.keys(n).sort((a,b)=>n[b]-n[a])[0]||""}
+function fsEnter(){const j=fsJob(),st=FS_STEPS.find(s=>s.id===FS.step);if(!j)return;
+  if(st.q&&!FS.pick[st.id])FS.pick[st.id]=fsDefault(st);
+  if(st.id==="dig"&&!FS.dig){const r=fsRec(j,"dig");FS.dig={who:r.who||fsSubFor(j,"Excavation")||"",date:r.date&&r.date>=TODAY?r.date:fsDigFirst(),work:r.work||fsDigWork(j),mark:r.mark||"Entire lot, from the road to the back of the house site",ticket:r.ticket||""}}
+  if(st.id==="crew")FS_CREW.forEach(t=>{if(FS.crew[t]===undefined)FS.crew[t]=fsSubFor(j,t)})}
+const fsC=cid=>contacts.find(c=>c.id===cid)||null;
+const fsPerson=c=>{const p=primaryOf(c)||peopleOf(c).find(x=>x.email)||peopleOf(c)[0]||{};return p};
+const fsEmail=c=>{const p=fsPerson(c);return p.email||c.email||(peopleOf(c).find(x=>x.email)||{}).email||""};
+const fsPhone=c=>{const p=fsPerson(c);return p.phone||c.phone||(peopleOf(c).find(x=>x.phone)||{}).phone||""};
+const fsCo=c=>c?(c.company||c.name||fsPerson(c).name||"Company"):"";
+// ----- 811: Tennessee needs 3 full working days' notice (10 at most); a ticket is good for 15 calendar days -----
+// Holidays are skipped too; being a day cautious is better than digging on an invalid ticket.
+function fsHoliday(s){const d=parse(s),m=d.getMonth()+1,n=d.getDate(),w=d.getDay(),nth=Math.ceil(n/7),md=m+"-"+n;
+  if(["1-1","6-19","7-4","11-11","12-24","12-25"].includes(md))return true;
+  if(w===1&&((m===1&&nth===3)||(m===2&&nth===3)||(m===5&&n>24)||(m===9&&nth===1)))return true;
+  return m===11&&((w===4&&nth===4)||(w===5&&n>=23&&n<=29))}
+function fsDigFirst(){let s=TODAY,n=0;while(n<4){s=addDays(s,1);if(isWork(s)&&!fsHoliday(s))n++}return s}
+const fsDigWork=j=>optVal(j,"homeType")==="mfg"?"Clearing, grading, driveway, piers, septic and utility trenches for a new home":"Clearing, grading, driveway, footers, septic and utility trenches for a new home";
+function fsDigText(j){const d=FS.dig,i=FS.info,x=fsC(d.who);
+  return["Tennessee 811 locate request","",`Excavator (ticket must be in their name): ${x?fsCo(x):"Bison Developments"}${x&&fsPhone(x)?", "+fmtPhone(fsPhone(x)):""}`,`Work done for: Bison Developments`,`Address: ${fsAddr(j)}`,`County: ${fsCounty(j)||"(add county)"}`,j.subdivision?`Subdivision: ${j.subdivision}`:"",`Home / lot: ${j.name}`,`Type of work: ${d.work}`,`Area to mark: ${d.mark}`,`Dig start date: ${lwDay(d.date)}`,`Site contact: ${[i.contact,i.phone?fmtPhone(i.phone):""].filter(Boolean).join(", ")}`,i.access?`Directions / access: ${i.access}`:""].filter((l,n)=>l||n===1).join("\n")}
+// ----- emails -----
+function fsMail(step){const j=fsJob(),i=FS.info,addr=fsAddr(j),c=step.id==="dig"?fsC(FS.dig.who):fsC(FS.pick[step.id]),p=fsPerson(c);
+  const first=/^(office|any|main|front|dispatch|customer)\b/i.test(p.name||"")?"":String(p.name||"").trim().split(/\s+/)[0],hi=first?`Hi ${first},`:"Hello,";
+  const co=fsCounty(j),site=["Address: "+addr+(co?` (${co} County)`:""),j.subdivision&&!String(j.name).includes(j.subdivision)?"Subdivision: "+j.subdivision:"","Site contact: "+[i.contact,i.phone?fmtPhone(i.phone):""].filter(Boolean).join(", "),i.access?"Directions / access: "+i.access:""].filter(Boolean).join("\n");
+  const need=i.need?lwDay(i.need):"",end="\n\nThank you,\n"+(me||"Bison Developments")+(me?"\nBison Developments":"");
+  const T={
+   dumpster:[`Dumpster needed: ${addr}`,`We're starting a new home and need a ${FS.size?FS.size+" ":""}dumpster delivered${need?" by "+need:" as soon as you have one available"}.\n\n${site}\n\nCould you reply with the delivery date, and the price including the haul-off?`],
+   toilet:[`Port-a-john needed: ${addr}`,`We're starting a new home and need one port-a-john delivered${need?" by "+need:" as soon as you have one available"}. We expect to keep it for the length of the build, with regular service.\n\n${site}\n\nCould you reply with the delivery date and the monthly rate?`],
+   dig:[`811 request needed before digging: ${addr}`,`We have you down for the digging at this new home. The 811 ticket has to be in your company's name, so could you call 811 or enter it online at tenn811.com, then reply with the ticket number? They need three full working days' notice.\n\n${FS.dig?fsDigText(j).split("\n").slice(2).join("\n"):""}`],
+   water:[`New water service: ${addr}`,`We're building a new home at the address below and need a new water tap and meter. Could you let us know if water is available there, what the tap fee is, and which forms you need from us?\n\n${site}`],
+   electric:[`New electric service: ${addr}`,`We're building a new home at the address below. We need temporary power for construction first, then permanent service. Could you let us know which forms and fees you need, and when someone could look at the site?\n\n${site}`],
+   electrician:[`New home for you: ${addr}`,`We'd like you to handle the electrical on this new home. The first thing we need is the temporary power pole${need?" by "+need:""}.\n\n${site}${fsRec(j,"electric").company?"\nElectric company: "+fsRec(j,"electric").company:""}\n\nCould you reply to confirm you can take it, and when the temp pole can go in?`]};
+  const[sub,body]=T[step.id];return{to:fsEmail(c),subject:sub,body:`${hi}\n\n${body}${end}`,had:!!fsEmail(c)}}
+// ----- screens -----
+function fsEl(){let d=document.getElementById("fsDlg");if(d)return d;d=document.createElement("dialog");d.id="fsDlg";document.body.appendChild(d);
+  d.addEventListener("cancel",e=>{e.preventDefault();fsClose()});
+  d.addEventListener("input",e=>{const t=e.target;if(!FS)return;
+    if(t.dataset.fsi)FS.info[t.dataset.fsi]=t.value;else if(t.dataset.fsd){FS.dig[t.dataset.fsd]=t.value;const pr=d.querySelector(".fspre"),w=d.querySelector("#fsSoon");if(pr)pr.textContent=fsDigText(fsJob());if(w)w.hidden=!(FS.dig.date&&FS.dig.date<fsDigFirst())}   // updated in place: a repaint here would swallow the next tap
+    else if(t.dataset.fsm)FS.mail[t.dataset.fsm]=t.value;else if(t.dataset.fsa)FS.add[t.dataset.fsa]=t.value;
+    if(t.dataset.fsi==="zip"&&/^\d{5}$/.test(t.value.trim())){const z=zipInfo(t.value.trim());if(z){if(!FS.info.county.trim()){FS.info.county=z[1];d.querySelector('[data-fsi="county"]').value=z[1]}if(!FS.info.city.trim()){FS.info.city=z[2];d.querySelector('[data-fsi="city"]').value=z[2]}}}});
+  d.addEventListener("change",e=>{const t=e.target;if(!FS)return;
+    if(t.name==="fspick"){FS.pick[FS.step]=t.value;FS.msg="";fsPaint()}
+    else if(t.dataset.fsany){if(t.value){FS.pick[FS.step]=t.value;fsPaint()}}
+    else if(t.dataset.fssize)FS.size=t.value;
+    else if(t.dataset.fscrew)FS.crew[t.dataset.fscrew]=t.value;
+    else if(t.dataset.fsd==="who")fsPaint()});
+  d.addEventListener("click",e=>{const b=e.target.closest("[data-fs]");if(b&&FS&&!FS.busy){e.preventDefault();fsClick(b.dataset.fs,b.dataset.v).catch(err=>{if(FS){FS.busy=false;FS.msg=(err&&err.message)||String(err);fsPaint()}else report(err)})}});
+  return d}
+const fsDigWait=r=>r.how==="emailed"||r.how==="called";   // the digger was asked, but there is no ticket number yet
+const fsHow=r=>({emailed:"Emailed"+(r.on?" "+fmt(r.on):""),called:"Called"+(r.on?" "+fmt(r.on):""),done:"Already set up",skip:"Not needed",ticket:"Ticket "+(r.ticket||""),set:"Saved"})[r.how]||"";
+function fsPaint(){const d=fsEl(),j=fsJob();if(!j){fsClose();return}const st=FS_STEPS.find(s=>s.id===FS.step),r=fsRec(j,st.id),idx=FS_STEPS.indexOf(st);let b="",acts="";
+  const f=(set,k,label,ph="",x="")=>`<label class="f">${label}<input data-${set}="${k}" value="${esc((set==="fsi"?FS.info:set==="fsd"?FS.dig:set==="fsm"?FS.mail:FS.add)[k]??"")}" placeholder="${esc(ph)}" ${x}></label>`;
+  const btn=(a,l,p,v="")=>`<button type="button" class="btn${p?" primary":""}" data-fs="${a}" ${v?`data-v="${v}"`:""} ${FS.busy?"disabled":""}>${l}</button>`;
+  if(FS.mode==="mail"){const c=st.id==="dig"?fsC(FS.dig.who):fsC(FS.pick[st.id]),ph=fsPhone(c);
+    b=`<h3>Email to ${esc(fsCo(c))}</h3><p class="dim small">Check it and change anything you like. It sends from bisondevelopments@gmail.com.</p>
+      ${FS.mail.had?"":`<div class="fsnote">No email on file for ${esc(fsCo(c))}.${ph?` You can call <a href="tel:${esc(telOf(ph))}">${esc(fmtPhone(ph))}</a>, or add an email below and it'll be saved to Contacts.`:" Add one below and it'll be saved to Contacts."}</div>`}
+      ${f("fsm","to","To","name@company.com",'type="text" inputmode="email" autocapitalize="off"')}${f("fsm","subject","Subject")}
+      <label class="f">Message<textarea data-fsm="body" rows="13">${esc(FS.mail.body)}</textarea></label>`;
+    acts=btn("unmail","Back")+`<span class="fsright">${btn("called","I called them")}${btn("send",FS.busy?"Sending…":"Send and continue",1)}</span>`}
+  else if(st.id==="info"){
+    b=`<h3>Check the job details</h3><p class="dim small">These go into every email, so make sure the address is right.</p>
+      ${f("fsi","street","Street address *","123 Main St")}<div class="two">${f("fsi","city","City *")}${f("fsi","zip","ZIP","37087",'inputmode="numeric" maxlength="5"')}</div>
+      <div class="two">${f("fsi","county","County")}${f("fsi","need","Need things on site by","",'type="date"')}</div>
+      <div class="two">${f("fsi","contact","Site contact *","Who should they call?")}${f("fsi","phone","Their phone","615-555-0100",'type="tel"')}</div>
+      <label class="f">Directions or access notes <textarea data-fsi="access" rows="2" placeholder="Optional. Where to set the dumpster, gate code, soft ground…">${esc(FS.info.access)}</textarea></label>`;
+    acts=btn("close","Close")+btn("info","Next",1)}
+  else if(FS.add){
+    b=`<h3>Add a company</h3><p class="dim small">Saves to Contacts, so it's there for the next job.</p>${f("fsa","company","Company *")}${f("fsa","contact","Contact name")}<div class="two">${f("fsa","phone","Phone","",'type="tel"')}${f("fsa","email","Email","",'type="email"')}</div>`;
+    acts=btn("addx","Back")+btn("addsave","Save company",1)}
+  else if(st.q){const list=fsList(st),cur=FS.pick[st.id],c=fsC(cur),inList=list.some(x=>x.id===cur),rows=c&&!inList?[c,...list]:list;
+    b=`<h3>${st.q}</h3>${r.how?`<div class="fsnote ok">${esc(fsHow(r))}${r.company?": "+esc(r.company):""}. You can change it or send it again.</div>`:""}
+      <div class="fspicks">${rows.map(x=>{const n=fsUsed(st.id,x.id),em=fsEmail(x),ph=fsPhone(x),why=[n?`Used on ${n} other home${n===1?"":"s"}`:"",x.area||"",em||(ph?fmtPhone(ph)+" (no email)":"No email or phone")].filter(Boolean).join(" · ");
+        return`<label class="${x.id===cur?"on":""}"><input type="radio" name="fspick" value="${esc(x.id)}" ${x.id===cur?"checked":""}><span><b>${esc(fsCo(x))}</b><small>${esc(why)}</small></span></label>`}).join("")||`<p class="dim">No ${esc(st.name.toLowerCase())} companies in Contacts yet. Add one below.</p>`}</div>
+      <div class="two fsmore"><label class="f">Someone else from Contacts<select data-fsany="1"><option value="">Choose…</option>${contacts.filter(x=>x.company&&!rows.includes(x)).sort((p,q)=>p.company.localeCompare(q.company)).map(x=>`<option value="${esc(x.id)}">${esc(x.company)}</option>`).join("")}</select></label>
+       ${st.size?`<label class="f">Dumpster size<select data-fssize="1">${["","10 yard","15 yard","20 yard","30 yard","40 yard"].map(v=>`<option value="${v}" ${FS.size===v?"selected":""}>${v||"Not sure / let them suggest"}</option>`).join("")}</select></label>`:""}</div>
+      <div class="fslinks"><button type="button" class="linkbtn plain" data-fs="add">+ Add a new company</button><button type="button" class="linkbtn plain" data-fs="mark" data-v="done">Already set up</button><button type="button" class="linkbtn plain" data-fs="mark" data-v="skip">Not needed on this job</button></div>`;
+    acts=btn("back","Back")+btn("mail","Next",1)}
+  else if(st.id==="dig"){const x=fsC(FS.dig.who),ex=contacts.filter(c=>c.company&&/excavat|grading|septic/i.test(fsText(c))).sort((p,q)=>p.company.localeCompare(q.company));
+    if(x&&!ex.includes(x))ex.unshift(x);const first=fsDigFirst();
+    b=`<h3>Request 811</h3><p class="dim small">811 doesn't take requests by email. Enter it on their website or call, using the details below. The ticket has to be in the name of whoever is digging.</p>
+      <div class="two"><label class="f">Who is digging?<select data-fsd="who"><option value="">Bison Developments</option>${ex.map(c=>`<option value="${esc(c.id)}" ${c.id===FS.dig.who?"selected":""}>${esc(c.company)}</option>`).join("")}</select></label>${f("fsd","date","Dig start date","",`type="date" min="${first}"`)}</div>
+      <div class="fsnote" id="fsSoon" ${FS.dig.date&&FS.dig.date<first?"":"hidden"}>811 needs three full working days' notice. The soonest is ${esc(lwDay(first))}.</div>
+      <label class="f">Work being done<input data-fsd="work" value="${esc(FS.dig.work)}"></label><label class="f">Area to mark<input data-fsd="mark" value="${esc(FS.dig.mark)}"></label>
+      <pre class="fspre">${esc(fsDigText(j))}</pre>
+      <div class="fslinks"><button type="button" class="btn sm" data-fs="digcopy">Copy details</button><a class="btn sm" href="https://www.tenn811.com/e-ticket" target="_blank" rel="noopener">Open 811 website</a><a class="btn sm" href="tel:811">Call 811</a>${x?`<button type="button" class="btn sm" data-fs="mail">Ask ${esc(fsCo(x))} to do it</button>`:""}</div>
+      ${f("fsd","ticket","811 ticket number","Enter it once you have it")}
+      ${r.ticket?`<div class="fsnote ok">Ticket ${esc(r.ticket)} saved. Good for 15 days from the dig date, through ${esc(lwDay(addDays(r.date,14)))}.</div>`:fsDigWait(r)?`<div class="fsnote ok">${r.how==="called"?"Called":"Emailed"} ${esc(r.company||"the excavator")} ${fmt(r.on)}. Add the ticket number when they reply.</div>`:""}
+      <div class="fslinks"><button type="button" class="linkbtn plain" data-fs="mark" data-v="done">Already called in</button></div>`;
+    acts=btn("back","Back")+btn("dig",FS.dig.ticket.trim()?"Save and continue":"Next",1)}
+  else if(st.id==="crew"){const sw=optVal(j,"sewer");
+    b=`<h3>Who else is on this job?</h3><p class="dim small">Pick who you know now. They're added to this home's Subs tab. Leave the rest blank and add them later.</p>
+      ${FS_CREW.map(t=>{const m=contacts.filter(c=>c.company&&hasTrade(c.role,t)&&!/util|inspect/i.test(c.role||"")),cur=fsC(FS.crew[t]);if(cur&&!m.includes(cur))m.unshift(cur);
+        return`<label class="f">${esc(t==="Septic / Sewer"?(sw==="sewer"?"Sewer line":"Septic"):t)}<select data-fscrew="${esc(t)}"><option value="">Not decided yet</option>${m.map(c=>`<option value="${esc(c.id)}" ${c.id===FS.crew[t]?"selected":""}>${esc(c.company)}</option>`).join("")}</select></label>`}).join("")}`;
+    acts=btn("back","Back")+btn("crew","Next",1)}
+  else{const need=fsNeeded().filter(s=>s.id!=="info"),open=need.filter(s=>!fsHandled(j,s.id)||(s.id==="dig"&&fsDigWait(fsRec(j,"dig"))));
+    b=`<h3>${open.length?"Almost there":"Setup is done"}</h3><p class="dim small">${open.length?"These still need something. Tap one to go back to it, or finish now and come back from + Add.":"Everything has been requested or marked. Replies come to the Bison inbox."}</p>
+      <ul class="fssum">${need.map(s=>{const x=fsRec(j,s.id),wait=s.id==="dig"&&fsDigWait(x);return`<li><button type="button" data-fs="goto" data-v="${s.id}"><i class="${x.how&&!wait?"ok":""}">${x.how&&!wait?"✓":"!"}</i><span><b>${esc(s.name)}</b><small>${esc(x.how?[x.company,wait?"Waiting on ticket number":fsHow(x)].filter(Boolean).join(" · "):"Not done yet")}</small></span></button></li>`}).join("")}</ul>`;
+    acts=btn("back","Back")+btn("finish","Finish setup",1)}
+  d.innerHTML=`<div class="dlg fsdlg"><div class="fshead"><div><small>Setup File</small><b>${esc(j.name)}</b></div><button type="button" class="bx" data-fs="close" aria-label="Close">×</button></div>
+    <ol class="fsprog" aria-label="Step ${idx+1} of ${FS_STEPS.length}">${FS_STEPS.map((s,n)=>`<li class="${n===idx?"on":fsHandled(j,s.id)?"ok":""}" ${n===idx?'aria-current="step"':""} title="${esc(s.name)}"></li>`).join("")}</ol><p class="fsstep">Step ${idx+1} of ${FS_STEPS.length} · ${esc(st.name)}</p>
+    ${b}${FS.msg?`<p class="fserr" role="alert">${esc(FS.msg)}</p>`:""}<div class="fsacts">${acts}</div></div>`;
+  if(!d.open)d.showModal();
+}
+// ----- saving -----
+async function fsRecord(id,how,extra={}){const j=fsJob(),st=FS_STEPS.find(s=>s.id===id),c=st.q?fsC(FS.pick[id]):id==="dig"?fsC(FS.dig.who):null;
+  const keep=how!=="skip"&&c,rec={how,on:TODAY,by:me||"",cid:keep?c.id:"",company:keep?fsCo(c):"",...extra};
+  const p={setup:{steps:{[id]:rec}}},nm=st.name;
+  const line=how==="emailed"?`${nm}: emailed ${rec.company} (${extra.to})`:how==="called"?`${nm}: called ${rec.company}`:how==="ticket"?`811 ticket ${rec.ticket}, dig date ${lwDay(rec.date)}`:"";
+  if(line)p.board={["b-"+uid()]:{txt:"Setup: "+line,by:me||"",on:TODAY,at:Date.now()}};
+  if(keep&&st.util){const q=fsPerson(c);p.utils={[st.util]:{company:c.company||"",contact:q.name||"",phone:fsPhone(c),email:fsEmail(c),cid:c.id,by:me||"",on:TODAY}}}
+  if(keep&&st.trade)Object.assign(p,fsSubPatch(j,st.trade,c));
+  if(id==="dig"&&(how==="ticket"||how==="done"))p.state={"p1-pre-build--call-811":{done:true}};
+  await store.patch(j.id,p)}
+// connect a company to a trade on the Subs tab, once
+function fsSubPatch(j,trade,c){if(subsOnLine(j,trade).some(([,s])=>s.cid===c.id))return{};const q=fsPerson(c);
+  return{subcons:{["s-"+uid()]:{trade,company:c.company||"",contact:q.name||"",phone:fsPhone(c),notes:"",cid:c.id,pid:q.legacy?"":q.id||"",line:trade,order:Date.now()}}}}
+async function fsClick(a,v){const st=FS_STEPS.find(s=>s.id===FS.step),j=fsJob();FS.msg="";
+  if(a==="close")return fsClose();if(a==="back")return fsBack();if(a==="goto")return fsGo(v);
+  if(a==="unmail"){FS.mode="pick";return fsPaint()}
+  if(a==="add"){FS.add={company:"",contact:"",phone:"",email:""};return fsPaint()}
+  if(a==="addx"){FS.add=null;return fsPaint()}
+  if(a==="info"){const i=FS.info;Object.keys(i).forEach(k=>i[k]=String(i[k]||"").trim());
+    if(!i.street||!i.city){FS.msg="Add the street address and city.";return fsPaint()}if(!i.contact){FS.msg="Add who they should call about the site.";return fsPaint()}
+    FS.busy=true;fsPaint();const area=optVal(j,"area")||{};
+    await store.patch(j.id,{opts:{area:{street:i.street,city:i.city,state:i.state||"TN",zip:i.zip,county:i.county,inCity:area.inCity!==undefined?area.inCity:true}},setup:{info:{need:i.need,contact:i.contact,phone:i.phone,access:i.access,on:TODAY},startedOn:(j.setup||{}).startedOn||TODAY}});
+    FS.busy=false;return fsNext()}
+  if(a==="addsave"){const n=FS.add;Object.keys(n).forEach(k=>n[k]=String(n[k]||"").trim());if(!n.company){FS.msg="Add the company name.";return fsPaint()}
+    if(n.email&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(n.email)){FS.msg="That email doesn't look right.";return fsPaint()}
+    const hit=contacts.find(c=>normCo(c.company)&&normCo(c.company)===normCo(n.company));if(hit){FS.pick[st.id]=hit.id;FS.add=null;toast(hit.company+" was already in Contacts");return fsPaint()}
+    FS.busy=true;fsPaint();const has=n.contact,pid="p"+uid(),cid=await contactStore.add({company:n.company,name:"",type:st.type,types:[st.type],role:st.role,phone:has?"":n.phone,email:has?"":n.email,area:st.util&&fsCounty(j)?fsCounty(j)+" County":"",notes:"",order:Date.now(),people:has?{[pid]:{name:n.contact,role:"",phone:n.phone,email:n.email,primary:true,order:Date.now()}}:{}});
+    FS.busy=false;FS.pick[st.id]=cid;FS.add=null;return fsPaint()}
+  if(a==="mark"){FS.busy=true;fsPaint();await fsRecord(st.id,v,st.id==="dig"?{date:FS.dig.date,who:FS.dig.who}:{});FS.busy=false;return fsNext()}
+  if(a==="mail"){if(!(st.id==="dig"?FS.dig.who:FS.pick[st.id])){FS.msg="Pick a company first, or tap Already set up or Not needed.";return fsPaint()}
+    FS.mail=fsMail(st);FS.mode="mail";fsPaint();document.getElementById("fsDlg").scrollTop=0;return}
+  if(a==="called"){FS.busy=true;fsPaint();await fsRecord(st.id,"called",st.id==="dig"?{date:FS.dig.date,who:FS.dig.who}:{});FS.busy=false;return fsNext()}
+  if(a==="send"){const m=FS.mail,to=m.to.split(/[,;\s]+/).filter(Boolean),c=st.id==="dig"?fsC(FS.dig.who):fsC(FS.pick[st.id]);
+    if(!to.length||!to.every(x=>/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x))){FS.msg="Add a valid email address in To, or tap I called them.";return fsPaint()}
+    if(!m.subject.trim()||!m.body.trim()){FS.msg="The subject and message can't be empty.";return fsPaint()}
+    const sb=window.jtSupabase;if(!sb){FS.msg="Email isn't available here.";return fsPaint()}
+    FS.busy=true;fsPaint();
+    const {error}=await sb.functions.invoke("jt-mail",{body:{to,subject:m.subject.trim(),body:m.body,includeSignature:false}});
+    if(error){let t=error.message;try{t=(await error.context.json()).message||t}catch(_){}FS.busy=false;FS.msg="Couldn't send: "+t;return fsPaint()}
+    // the email is out: from here on a hiccup must not invite a second send
+    toast("Sent to "+to.join(", "));
+    if(!m.had&&c){const p=fsPerson(c);try{await contactStore.update(c.id,p.id&&!p.legacy?{people:{[p.id]:{...(c.people||{})[p.id],email:to[0]}}}:{email:to[0]})}catch(_){}}
+    try{await fsRecord(st.id,"emailed",{to:to.join(", "),...(st.id==="dig"?{date:FS.dig.date,who:FS.dig.who}:{}),...(st.size?{size:FS.size}:{})})}
+    catch(err){FS.busy=false;FS.mode="pick";FS.msg="The email was sent, but it couldn't be saved on this home. Don't send it again; tap Already set up.";return fsPaint()}
+    FS.busy=false;return fsNext()}
+  if(a==="digcopy"){const t=fsDigText(j);try{await navigator.clipboard.writeText(t);toast("Details copied")}catch(_){prompt("Copy these details",t)}return}
+  if(a==="dig"){const g=FS.dig,tk=g.ticket.trim();if(!g.date){FS.msg="Add the dig start date.";return fsPaint()}
+    if(tk){FS.busy=true;fsPaint();await fsRecord("dig","ticket",{ticket:tk,date:g.date,who:g.who,work:g.work,mark:g.mark});FS.busy=false}return fsNext()}
+  if(a==="crew"){const subs={},names=[];for(const t of FS_CREW){const c=fsC(FS.crew[t]);if(!c)continue;names.push(fsCo(c));Object.assign(subs,(fsSubPatch(j,t,c).subcons)||{})}
+    FS.busy=true;fsPaint();await store.patch(j.id,{...(Object.keys(subs).length?{subcons:subs}:{}),setup:{steps:{crew:{how:"set",on:TODAY,by:me||"",company:[...new Set(names)].join(", ")}}}});FS.busy=false;return fsNext()}
+  if(a==="finish"){FS.busy=true;fsPaint();await fsSave(j.id,{doneOn:TODAY,doneBy:me||""});fsClose();toast("Setup saved. Open it again any time from + Add.")}
+}
+document.addEventListener("click",e=>{const b=e.target.closest("[data-fsopen]");if(b){e.stopPropagation();document.querySelectorAll(".addmenu").forEach(x=>x.hidden=true);fsOpen(b.dataset.fsopen)}});
 /* ---------- Lien waivers (+ Add > Lien waiver) ----------
    The home's PM or Operations fills one in for a sub or supplier; the sub signs it on their phone from a private link
    (BuildTrack's lw-sign.html, function bt-lw-sign). Signed copies are filed in the home's Docs under "Lien waivers".

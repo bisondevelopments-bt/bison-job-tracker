@@ -2068,6 +2068,8 @@ function dumpCos(j){
     const k=s.cid?contacts.find(x=>x.id===s.cid):null,pp=k?primaryOf(k):null;
     const c={id,company:s.company||(k&&k.company)||s.contact||"Dumpster company",name:(pp&&pp.name)||s.contact||"",phone:(pp&&pp.phone)||s.phone||(k&&k.phone)||"",email:(pp&&pp.email)||s.email||(k&&k.email)||""};
     if(!seen.has(c.company))seen.set(c.company,c)});
+  // set up before the dumpster company was added to Subs: use the one picked in Setup File
+  if(!seen.size){const k=fsC(fsRec(j,"dumpster").cid);if(k)seen.set(fsCo(k),{id:"",company:fsCo(k),name:fsPerson(k).name||"",phone:fsPhone(k),email:fsEmail(k)})}
   return[...seen.values()]}
 function dumpSwapDlg(j){
   let d=document.getElementById("dumpDlg");if(!d){d=document.createElement("dialog");d.id="dumpDlg";document.body.appendChild(d)}
@@ -3197,7 +3199,7 @@ const TRADES=["Excavation","Concrete / Footers","Block","Framing","Roofing","Win
 let scDraft={};
 function subList(j){return Object.entries(j.subcons||{}).filter(([k,v])=>v).sort((a,b)=>(a[1].order||0)-(b[1].order||0))}
 // Which trades a home needs, read from its own task list (N/A tasks and options not on this home drop out)
-const TRADE_TASKS=[["Excavation",/site-prep|stake-out-site|bush-hog|final-grade|exterior-final/],["Dumpster",/dumpster/],["Concrete / Footers",/footers|pour-slab|concrete|install-piers/],["Block",/install-block/],
+const TRADE_TASKS=[["Excavation",/site-prep|stake-out-site|bush-hog|final-grade|exterior-final/],["Dumpster",/dumpster/],["Port-a-john",/port-?a-?john/],["Concrete / Footers",/footers|pour-slab|concrete|install-piers/],["Block",/install-block/],
  ["Septic / Sewer",/septic|sewer/],["Home Set-up",/set-up-home|tie-in-siding/],["Framing",/lumber-package|install-decks|build-decks/],["Roofing",/roofing/],["Siding",/p3-siding/],["Gutters",/gutters/],
  ["Plumbing",/plumbing|water-line/],["HVAC",/hvac/],["Electrical",/electric/],["Gas",/gas-rough/],["Insulation",/insulation|vapor-barrier/],["Drywall",/drywall/],["Cabinets",/cabinets/],["Countertops",/countertops/],
  ["Trim",/door-trim|interior-trim/],["Flooring",/floors/],["Tile",/-tile/],["Paint",/paint/],["Garage Door",/garage-door/],["Cleaning",/final-clean/],["Landscaping",/landscaping/]];
@@ -4874,11 +4876,11 @@ function coPickHome(){
 const FS_DUMP=/dumpster|roll-?\s?off/i,FS_JOHN=/porta|port-a|portable|toilet|\bjohns?\b/i;
 const FS_STEPS=[
   {id:"info",name:"Job details"},
-  {id:"dumpster",name:"Dumpster",q:"Who is handling the dumpster?",re:FS_DUMP,type:"Supplier",role:"Dumpster",task:"p1-pre-build--have-dumpster-dropped",size:true},
-  {id:"toilet",name:"Port-a-john",q:"Who are we ordering the port-a-john through?",re:FS_JOHN,type:"Supplier",role:"Portable toilet"},
-  {id:"dig",name:"811"},
-  {id:"water",name:"Water company",q:"Who is the water company?",re:/water util|water dep|\bwater\b/i,util:"water",type:"Utility",role:"Water utility"},
-  {id:"electric",name:"Electric company",q:"Who is the electric company?",re:/electric util/i,util:"electric",type:"Utility",role:"Electric utility"},
+  {id:"dumpster",name:"Dumpster",q:"Who is handling the dumpster?",re:FS_DUMP,type:"Supplier",role:"Dumpster",trade:"Dumpster",size:true},
+  {id:"toilet",name:"Port-a-john",q:"Who are we ordering the port-a-john through?",re:FS_JOHN,type:"Supplier",role:"Portable toilet",trade:"Port-a-john"},
+  {id:"dig",name:"811",trade:"Excavation"},
+  {id:"water",name:"Water company",q:"Who is the water company?",re:/water util|water dep|\bwater\b/i,util:"water",type:"Utility",role:"Water utility",trade:"Water utility"},
+  {id:"electric",name:"Electric company",q:"Who is the electric company?",re:/electric util/i,util:"electric",type:"Utility",role:"Electric utility",trade:"Electric utility"},
   {id:"electrician",name:"Electrician",q:"Who is the electrician?",re:/^electrical$|electrical\b(?! insp)|electrician|\belectric\b/i,not:/util|inspect/i,type:"Sub",role:"Electrical",trade:"Electrical"},
   {id:"crew",name:"Other subs"},
   {id:"finish",name:"Finish"}];
@@ -4929,7 +4931,7 @@ function fsList(step){const j=fsJob(),n=fsCounty(j).toLowerCase();
 function fsSubFor(j,trade){const x=subsOnLine(j,trade).find(([,s])=>s.cid&&contacts.some(c=>c.id===s.cid));return x?x[1].cid:""}
 function fsDefault(step){const j=fsJob(),r=fsRec(j,step.id);if(r.cid&&contacts.some(c=>c.id===r.cid))return r.cid;
   if(step.util){const u=utilOf(j,step.util)||utilLearned(j,"job",step.util);if(u&&u.cid)return u.cid;return""}
-  if(step.trade)return fsSubFor(j,step.trade);
+  if(step.trade){const c=fsSubFor(j,step.trade);if(c)return c}
   // the company used most on other homes in this county
   const co=fsCounty(j),n={};jobs.forEach(o=>{const c=fsRec(o,step.id).cid;if(c&&o.id!==j.id&&co&&fsCounty(o)===co)n[c]=(n[c]||0)+1});
   return Object.keys(n).sort((a,b)=>n[b]-n[a])[0]||""}
@@ -5022,7 +5024,7 @@ function fsPaint(){const d=fsEl(),j=fsJob();if(!j){fsClose();return}const st=FS_
       <div class="fslinks"><button type="button" class="linkbtn plain" data-fs="mark" data-v="done">Already called in</button></div>`;
     acts=btn("back","Back")+btn("dig",FS.dig.ticket.trim()?"Save and continue":"Next",1)}
   else if(st.id==="crew"){const sw=optVal(j,"sewer");
-    b=`<h3>Who else is on this job?</h3><p class="dim small">Pick who you know now. They're added to this home's Subs tab. Leave the rest blank and add them later.</p>
+    b=`<h3>Who else is on this job?</h3><p class="dim small">Pick who you know now. Everyone you pick in setup goes on this home's Subs tab. Leave the rest blank and add them later.</p>
       ${FS_CREW.map(t=>{const m=contacts.filter(c=>c.company&&hasTrade(c.role,t)&&!/util|inspect/i.test(c.role||"")),cur=fsC(FS.crew[t]);if(cur&&!m.includes(cur))m.unshift(cur);
         return`<label class="f">${esc(t==="Septic / Sewer"?(sw==="sewer"?"Sewer line":"Septic"):t)}<select data-fscrew="${esc(t)}"><option value="">Not decided yet</option>${m.map(c=>`<option value="${esc(c.id)}" ${c.id===FS.crew[t]?"selected":""}>${esc(c.company)}</option>`).join("")}</select></label>`}).join("")}`;
     acts=btn("back","Back")+btn("crew","Next",1)}
@@ -5043,6 +5045,8 @@ async function fsRecord(id,how,extra={}){const j=fsJob(),st=FS_STEPS.find(s=>s.i
   if(line)p.board={["b-"+uid()]:{txt:"Setup: "+line,by:me||"",on:TODAY,at:Date.now()}};
   if(keep&&st.util){const q=fsPerson(c);p.utils={[st.util]:{company:c.company||"",contact:q.name||"",phone:fsPhone(c),email:fsEmail(c),cid:c.id,by:me||"",on:TODAY}}}
   if(keep&&st.trade)Object.assign(p,fsSubPatch(j,st.trade,c));
+  // switched companies: the one picked here before comes off that line, so emails (Swap Dumpster, HVAC passes) go to the right one
+  const was=fsRec(j,id).cid;if(st.q&&keep&&was&&was!==c.id){const old=subsOnLine(j,st.trade).find(([,s])=>s.cid===was);if(old)p.subcons={...(p.subcons||{}),[old[0]]:null}}
   if(id==="dig"&&(how==="ticket"||how==="done"))p.state={"p1-pre-build--call-811":{done:true}};
   await store.patch(j.id,p)}
 // connect a company to a trade on the Subs tab, once
@@ -5082,7 +5086,7 @@ async function fsClick(a,v){const st=FS_STEPS.find(s=>s.id===FS.step),j=fsJob();
     FS.busy=false;return fsNext()}
   if(a==="digcopy"){const t=fsDigText(j);try{await navigator.clipboard.writeText(t);toast("Details copied")}catch(_){prompt("Copy these details",t)}return}
   if(a==="dig"){const g=FS.dig,tk=g.ticket.trim();if(!g.date){FS.msg="Add the dig start date.";return fsPaint()}
-    if(tk){FS.busy=true;fsPaint();await fsRecord("dig","ticket",{ticket:tk,date:g.date,who:g.who,work:g.work,mark:g.mark});FS.busy=false}return fsNext()}
+    if(tk){FS.busy=true;fsPaint();await fsRecord("dig","ticket",{ticket:tk,date:g.date,who:g.who,work:g.work,mark:g.mark});FS.busy=false}else{const c=fsC(g.who),p=c?fsSubPatch(j,"Excavation",c):{};if(p.subcons)await store.patch(j.id,p)}return fsNext()}
   if(a==="crew"){const subs={},names=[];for(const t of FS_CREW){const c=fsC(FS.crew[t]);if(!c)continue;names.push(fsCo(c));Object.assign(subs,(fsSubPatch(j,t,c).subcons)||{})}
     FS.busy=true;fsPaint();await store.patch(j.id,{...(Object.keys(subs).length?{subcons:subs}:{}),setup:{steps:{crew:{how:"set",on:TODAY,by:me||"",company:[...new Set(names)].join(", ")}}}});FS.busy=false;return fsNext()}
   if(a==="finish"){FS.busy=true;fsPaint();await fsSave(j.id,{doneOn:TODAY,doneBy:me||""});fsClose();toast("Setup saved. Open it again any time from + Add.")}

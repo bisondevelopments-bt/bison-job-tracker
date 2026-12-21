@@ -4909,7 +4909,7 @@ function fsOpen(jid){
   // the site contact's phone is remembered from the last home that had the same person
   const who=i.contact||j.super||j.pm||me||"",past=jobs.filter(o=>o.setup&&o.setup.info&&o.setup.info.contact===who&&o.setup.info.phone).sort((x,y)=>String(y.setup.info.on||"").localeCompare(String(x.setup.info.on||"")))[0];
   FS={jid,step:"info",mode:"pick",busy:false,msg:"",q:"",add:null,
-    info:{street:a.street||"",city:a.city||"",state:a.state||"TN",zip:a.zip||"",county:normCounty(a.county||""),need:i.need||"",contact:who,phone:i.phone||(past?past.setup.info.phone:""),access:i.access||""},pick:{},size:fsRec(j,"dumpster").size||"",crew:{},dig:null,mail:null};
+    info:{street:a.street||"",city:a.city||"",state:a.state||"TN",zip:a.zip||"",county:normCounty(a.county||""),need:i.need||"",contact:who,phone:i.phone||(past?past.setup.info.phone:""),access:i.access||"",lender:i.lender||""},pick:{},size:fsRec(j,"dumpster").size||"",crew:{},dig:null,mail:null};
   if(j.setup&&j.setup.info){const nx=FS_STEPS.find(s=>s.id!=="finish"&&!fsHandled(j,s.id));FS.step=nx?nx.id:"finish"}
   fsEnter();fsPaint();
 }
@@ -4998,6 +4998,9 @@ function fsPaint(){const d=fsEl(),j=fsJob();if(!j){fsClose();return}const st=FS_
       ${f("fsi","street","Street address *","123 Main St")}<div class="two">${f("fsi","city","City *")}${f("fsi","zip","ZIP","37087",'inputmode="numeric" maxlength="5"')}</div>
       <div class="two">${f("fsi","county","County")}${f("fsi","need","Need things on site by","",'type="date"')}</div>
       <div class="two">${f("fsi","contact","Site contact *","Who should they call?")}${f("fsi","phone","Their phone","615-555-0100",'type="tel"')}</div>
+      <label class="f">Lender <input data-fsi="lender" list="fs-lenders" value="${esc(FS.info.lender)}" placeholder="Who is the construction loan with?" autocomplete="off"></label>
+      <datalist id="fs-lenders">${[...new Set([...jobs.map(o=>o.setup&&o.setup.info&&o.setup.info.lender).filter(Boolean),...contacts.filter(x=>x.company&&/lend|bank|credit union|mortgage|financ/i.test([x.types,x.type,x.role,x.company].flat().join(" "))).map(x=>x.company)])].sort().map(v=>`<option value="${esc(v)}">`).join("")}</datalist>
+      <p class="dim small" style="margin:-4px 0 8px">Fills in automatically on every draw for this home in BuildTrack.</p>
       <label class="f">Directions or access notes <textarea data-fsi="access" rows="2" placeholder="Optional. Where to set the dumpster, gate code, soft ground…">${esc(FS.info.access)}</textarea></label>`;
     acts=btn("close","Close")+btn("info","Next",1)}
   else if(FS.add){
@@ -5060,7 +5063,7 @@ async function fsClick(a,v){const st=FS_STEPS.find(s=>s.id===FS.step),j=fsJob();
   if(a==="info"){const i=FS.info;Object.keys(i).forEach(k=>i[k]=String(i[k]||"").trim());
     if(!i.street||!i.city){FS.msg="Add the street address and city.";return fsPaint()}if(!i.contact){FS.msg="Add who they should call about the site.";return fsPaint()}
     FS.busy=true;fsPaint();const area=optVal(j,"area")||{};
-    await store.patch(j.id,{opts:{area:{street:i.street,city:i.city,state:i.state||"TN",zip:i.zip,county:i.county,inCity:area.inCity!==undefined?area.inCity:true}},setup:{info:{need:i.need,contact:i.contact,phone:i.phone,access:i.access,on:TODAY},startedOn:(j.setup||{}).startedOn||TODAY}});
+    await store.patch(j.id,{opts:{area:{street:i.street,city:i.city,state:i.state||"TN",zip:i.zip,county:i.county,inCity:area.inCity!==undefined?area.inCity:true}},setup:{info:{need:i.need,contact:i.contact,phone:i.phone,access:i.access,lender:i.lender,on:TODAY},startedOn:(j.setup||{}).startedOn||TODAY}});
     FS.busy=false;return fsNext()}
   if(a==="addsave"){const n=FS.add;Object.keys(n).forEach(k=>n[k]=String(n[k]||"").trim());if(!n.company){FS.msg="Add the company name.";return fsPaint()}
     if(n.email&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(n.email)){FS.msg="That email doesn't look right.";return fsPaint()}

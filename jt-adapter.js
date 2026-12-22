@@ -228,7 +228,9 @@
   let swReady = Promise.resolve();
   async function sendToken(s) {
     if (!("serviceWorker" in navigator)) return;
-    const reg = await navigator.serviceWorker.ready;
+    // "ready" never settles when the worker couldn't be registered, so don't let it hold up the whole app
+    const reg = await Promise.race([navigator.serviceWorker.ready, new Promise((r) => setTimeout(() => r(null), 4000))]);
+    if (!reg) return;
     const msg = { type: "jt-auth", token: s ? s.access_token : null, cfg: { url: CFG.url, anon: CFG.anon } };
     (navigator.serviceWorker.controller || reg.active)?.postMessage(msg);
   }

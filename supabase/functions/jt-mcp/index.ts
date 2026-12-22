@@ -874,6 +874,9 @@ const TOOLS: Tool[] = [
       if (!said.length) fail("Send at least one thing to change.");
       try { await tx`update public.jobs set ${tx(f as any)} where id = ${j.id}`; }
       catch (e) { if (/row-level security|permission/i.test(String((e as Error).message))) fail("Your access doesn't allow changing this home."); throw e; }
+      // the app shows the address saved with the home's setup answers (opts.area), so keep that copy in step
+      const area: Row = {}; for (const k of ["street", "city", "state", "zip", "county"]) if (k in a) area[k] = f[k] || "";
+      if (Object.keys(area).length && (j.opts || {}).area) await tx`select public.jt_patch_details(${j.id}, ${tx.json({ opts: { area } })})`;
       if (startBuild) {   // a pipeline deal starting its build gets the build schedule, like Start build in the app
         const [cfg] = await tx`select data from public.jt_docs where coll = 'config' and id = 'templates'`;
         const patch: Row = {}; if (!j.tpl) patch.tpl = (cfg && cfg.data && cfg.data.json) || ""; if (!j.created) patch.created = today; if (!j.state) patch.state = {};

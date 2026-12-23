@@ -2101,7 +2101,7 @@ function dumpSwapDlg(j){
   const phones=cos.filter(c=>c.phone).map(c=>`${esc(c.company)}: <a href="tel:${esc(String(c.phone).replace(/[^\d+]/g,""))}">${esc(fmtPhone(c.phone))}</a>`).join(" · ");
   d.innerHTML=`<form class="dlg insp-dlg" method="dialog">
     <h2 style="margin:0 0 2px">Swap Dumpster</h2><p class="dim" style="margin:0 0 10px">${esc(j.name)}${cos.length===1?" · "+esc(pick.company):""}</p>
-    ${opts?`<label>Dumpster company<select data-k="pick" data-cs>${opts}</select></label>`:""}
+    ${opts?`<label>Dumpster company<select data-k="pick" data-cs data-csadd="to">${opts}</select></label>`:""}
     ${!cos.length?`<p class="dim" style="margin:0 0 6px">No dumpster company on this home yet. Connect one on the Subs tab (Dumpster line), or type their email below.</p>`:!pick.email?`<p class="dim" style="margin:0 0 6px">No email on file for ${esc(pick.company)}. Type it below, or add it to their contact.</p>`:""}
     <label>To<input data-k="to" data-csmail type="text" inputmode="email" value="${esc(pick.email||"")}" placeholder="orders@dumpstercompany.com"></label>
     <label>Subject<input data-k="subject" value="${esc(subj)}"></label>
@@ -2154,7 +2154,7 @@ function efDlg(j){
     <h2 style="margin:0 0 2px">Ready for Final Electrical</h2><p class="dim" style="margin:0 0 10px">${esc(j.name)}${cos.length===1?" · "+esc(cur.company):""}</p>
     ${x.efOn?`<p style="margin:0 0 8px"><span class="ipill req">Already sent</span> ${esc(x.efTo||"The electrician")} on ${fmt(x.efOn)}. Sending again emails them a second time.</p>`:""}
     ${hv?"":`<p style="margin:0 0 8px"><span class="ipill fail">Heads up</span> HVAC State Final isn't marked passed on this home yet.</p>`}
-    ${cos.length>1?`<label>Electrician<select data-k="pick" data-cs>${cos.map((c,i)=>`<option value="${i}" ${c===cur?"selected":""}>${esc(c.company)}${c.email?"":" (no email on file)"}</option>`).join("")}</select></label>`:""}
+    ${cos.length>1?`<label>Electrician<select data-k="pick" data-cs data-csadd="to">${cos.map((c,i)=>`<option value="${i}" ${c===cur?"selected":""}>${esc(c.company)}${c.email?"":" (no email on file)"}</option>`).join("")}</select></label>`:""}
     ${!cos.length?`<p class="dim" style="margin:0 0 6px">No electrician on this home yet. Connect one on the Subs tab, or type their email below.</p>`:!cur.email?`<p class="dim" style="margin:0 0 6px">No email on file for ${esc(cur.company)}. Type it below, or add it to their contact.</p>`:""}
     <label>To<input data-k="to" data-csmail type="text" inputmode="email" value="${esc(cur.email||"")}" placeholder="electrician@company.com"></label>
     <label>Subject<input data-k="subject" value="${esc("Ready for final electrical: "+addr)}"></label>
@@ -2198,7 +2198,7 @@ function inspEmailStep(j,groups,gi){
   const phones=list.filter(c=>c.phone).slice(0,3).map(c=>`<a class="linkbtn plain" href="tel:${esc(String(c.phone).replace(/[^\d+]/g,""))}">Call ${esc(c.name||c.person||"")}: ${esc(c.phone)}</a>`).join("<br>");
   d.innerHTML=`<form class="dlg insp-dlg" method="dialog">
     <h2 style="margin:0 0 2px">Request Inspection${groups.length>1?` <span class="dim" style="font-size:15px;font-weight:500">· email ${gi+1} of ${groups.length}</span>`:""}</h2><p class="dim" style="margin:0 0 10px">${esc(j.name)} · ${esc(names.join(", "))}</p>
-    ${opts?`<label>Inspector<select data-k="pick" data-cs>${opts}<option value="">Someone else (type below)</option></select></label>`:`<p class="dim" style="margin:0 0 6px">No ${esc(g.role.toLowerCase())} email on file for this home's county. Type it below, or add it under Contacts → by area.</p>`}
+    ${opts?`<label>Inspector<select data-k="pick" data-cs data-csadd="to">${opts}<option value="">Someone else (type below)</option></select></label>`:`<p class="dim" style="margin:0 0 6px">No ${esc(g.role.toLowerCase())} email on file for this home's county. Type it below, or add it under Contacts → by area.</p>`}
     <label>To<input data-k="to" data-csmail type="text" inputmode="email" value="${esc(pick.email||"")}" placeholder="inspector@county.gov"></label>
     <label>Subject<input data-k="subject" value="${esc(subj)}"></label>
     <label>Email<textarea data-k="body" rows="12">${esc(body)}</textarea></label>
@@ -2332,7 +2332,7 @@ function contactsHTML(){
    <div class="csearch"><input id="contactSearch" data-keep="contact-search" type="search" placeholder="Search name, company, trade, phone…" value="${esc(contactQ)}" aria-label="Search contacts" autocomplete="off"></div>
    <div class="cfilter" role="group" aria-label="Filter by type"><button type="button" class="${contactType?"":"on"}" data-ctype="">All ${all.length}</button>${CTYPES.filter(counts).map(t=>`<button type="button" class="${contactType===t?"on":""}" data-ctype="${t}">${t}s ${counts(t)}</button>`).join("")}</div></div><div class="body">`;
   if(!all.length)h+=`<div class="empty"><h3>No contacts yet</h3><p>Add subs, suppliers, inspectors and anyone else your team calls. Subs added on a home's Subs tab and inspectors added by county show up here too.</p><button class="btn primary" data-act="newcontact">+ Add contact</button></div>`;
-  else if(!list.length)h+=`<p class="dim">No contacts match "${esc(contactQ)}".</p>`;
+  else if(!list.length)h+=`<p class="dim">No contacts match "${esc(contactQ)}".</p>${contactQ.trim()?`<button type="button" class="btn primary" data-cnew="1">+ Add Contact "${esc(contactQ.trim())}"</button>`:""}`;
   else{const pf=v=>{const d=String(v).replace(/\D/g,"").replace(/^1(?=\d{10}$)/,"");return /^\d{10}$/.test(d)&&!/@/.test(v)?`(${d.slice(0,3)}) ${d.slice(3,6)}-${d.slice(6)}`:v};
     const cv=(v=>v?`<span class="cval"><span class="sel">${esc(pf(v))}</span><button type="button" class="linkbtn plain" data-copy="${esc(v)}">Copy</button></span>`:"");
     // one line per company; tap it to drop down phone, email, people and notes
@@ -2353,7 +2353,7 @@ function contactDialog(id,toCompany){
   const c=id?contacts.find(x=>x.id===id)||{}:{},cos=companiesSorted(),ex=!id&&!!toCompany;
   $("#contactForm").innerHTML=`<h3>${id?"Edit contact":"Add contact"}</h3>
    ${!id&&cos.length?`<div class="seg cmode" role="radiogroup" aria-label="What are you adding?"><label><input type="radio" name="cmode" value="new" ${ex?"":"checked"}><span>New company</span></label><label><input type="radio" name="cmode" value="existing" ${ex?"checked":""}><span>Add person to existing company</span></label></div>
-   <label class="f cex">Company<select name="target" data-cs>${cos.map(x=>`<option value="${x.id}" ${x.id===toCompany?"selected":""}>${esc(x.company)}</option>`).join("")}</select></label>`:""}
+   <label class="f cex">Company<select name="target" data-cs data-csadd="no">${cos.map(x=>`<option value="${x.id}" ${x.id===toCompany?"selected":""}>${esc(x.company)}</option>`).join("")}</select></label>`:""}
    <div class="cnew"><label class="f">Company<input name="company" list="coList" autocomplete="off" value="${esc(c.company||"")}" placeholder="ABC Plumbing"></label>
    <datalist id="coList">${id?"":cos.map(x=>`<option value="${esc(x.company)}">`).join("")}</datalist>
    <p class="cmatch" hidden></p></div>
@@ -2449,7 +2449,7 @@ function cImportHTML(){
    ${cImport.map(x=>{if(x.reading)return`<tr><td></td><td colspan="8" class="dim"><i class="pqspin" aria-hidden="true"></i>Claude is reading ${esc(x.src)}…</td></tr>`;
      const isNew=x.target==="new",inp=(k,lab,extra="")=>`<td><input class="cell" data-ci="${x.id}" data-cif="${k}" value="${esc(x[k]||"")}" aria-label="${lab}" ${extra}></td>`;
      return`<tr class="${x.keep?"":"off"}"><td><input type="checkbox" data-ci="${x.id}" data-cif="keep" ${x.keep?"checked":""} aria-label="Add this contact"></td>
-      <td><select data-cs class="cell cto ${isNew?"":"isex"}" data-ci="${x.id}" data-cif="target" aria-label="Add to">${opt(x)}</select></td>
+      <td><select data-cs data-csadd="no" class="cell cto ${isNew?"":"isex"}" data-ci="${x.id}" data-cif="target" aria-label="Add to">${opt(x)}</select></td>
       ${inp("name","Name")}${inp("title","Role","list=\"proleList2\"")}${inp("phone","Phone")}${inp("email","Email")}
       ${isNew?`${inp("company","Company name")}<td><select class="cell" data-ci="${x.id}" data-cif="type" aria-label="Type">${CTYPES.map(t=>`<option ${t===x.type?"selected":""}>${t}</option>`).join("")}</select></td>${inp("role","Trades",'data-tradepick="1" autocomplete="off"')}`
         :`<td colspan="3" class="dim cexn">Joins ${esc((contacts.find(c=>c.id===x.target)||{}).company||"that company")}${x.company&&normCo(x.company)!==normCo((contacts.find(c=>c.id===x.target)||{}).company)?` (card says "${esc(x.company)}")`:""}</td>`}</tr>
@@ -2536,9 +2536,12 @@ function acResHTML(aid){
   const have=acLinked(aid),q=acQ.trim().toLowerCase();
   const list=contacts.filter(k=>!have.has(k.id)&&(!q||[k.company,k.name,k.role,k.area,...peopleOf(k).map(x=>x.name)].join(" ").toLowerCase().includes(q)))
     .sort((x,y)=>{const t=k=>(Array.isArray(k.types)?k.types:[k.type]).some(t=>t==="Inspector"||t==="Utility"||t==="Office")?0:1;return t(x)-t(y)||String(x.company||x.name).localeCompare(String(y.company||y.name))}).slice(0,8);
-  if(!list.length)return`<p class="dim small" style="margin:6px 0">${q?"No contacts match. Add them on the Contacts list first.":"No more contacts to attach."}</p>`;
+  if(!list.length)return`<p class="dim small" style="margin:6px 0">${q?"No contacts match.":"No more contacts to attach."}</p>${q?`<button type="button" class="btn sm primary" data-acadd="${aid}">+ Add Contact "${esc(acQ.trim())}"</button>`:""}`;
   return list.map(k=>`<button type="button" class="sqrow" data-acpick="${aid}|${k.id}"><b>${esc(k.company||k.name)}</b><small class="dim">${esc([k.role,k.area].filter(Boolean).join(" · "))}</small></button>`).join("");
 }
+document.addEventListener("click",e=>{
+  const a=e.target.closest("[data-acadd]");if(a){const aid=a.dataset.acadd,q=acQ.trim();quickContact(q,{type:"Inspector"}).then(r=>{if(r)acAttach(aid,r.value,r.role)}).catch(report);return}
+  const n=e.target.closest("[data-cnew]");if(n){const q=contactQ.trim();contactDialog("");const f=document.querySelector("#contactForm [name=company]");if(f){f.value=q;f.dispatchEvent(new Event("input",{bubbles:true}));f.focus()}}});
 async function acMake(aid,eid){
   const a=allAreas().find(x=>x.id===aid),raw=((areas.find(x=>x.id===aid)||{}).contacts||{})[eid];if(!a||!raw)return;
   const ty=areaType(raw.role),pid="p"+uid();
@@ -2688,6 +2691,37 @@ const csRow=c=>{const q=peopleOf(c),nm=q.map(x=>x.name).filter(x=>x&&x!==c.compa
 window.csInfo=v=>{const c=contacts.find(x=>x.id===v);return c?csRow(c):null};
 window.csMore=()=>contacts.map(csRow).filter(x=>x.label).sort((a,b)=>a.label.localeCompare(b.label));
 window.csEmails=contactEmails;
+window.csNames=()=>[...new Set(contacts.map(c=>c.company||c.name).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
+/* Quick "Add Contact" for any search that finds nobody. Saves to Contacts and hands back who was added (null if canceled). */
+function quickContact(q,o={}){return new Promise(done=>{
+  let d=document.getElementById("qcDlg");if(d)d.remove();d=document.createElement("dialog");d.id="qcDlg";document.body.appendChild(d);
+  const mail=/@/.test(q),f=(k,l,v="",x="")=>`<label class="f">${l}<input data-q="${k}" value="${esc(v)}" autocomplete="off" ${x}></label>`;let out=null;
+  d.innerHTML=`<form class="dlg insp-dlg" method="dialog"><h2 style="margin:0 0 2px">Add Contact</h2><p class="dim" style="margin:0 0 10px">Saves to Contacts, so they're there next time.</p>
+    ${f("company","Company",mail?"":q)}${f("contact","Contact name")}<div class="two">${f("phone","Phone","",'type="tel"')}${f("email","Email",mail?q:"",'type="text" inputmode="email"')}</div>
+    <div class="two"><label class="f">Type<select data-q="type">${CTYPES.map(t=>`<option ${t===(o.type||"Sub")?"selected":""}>${t}</option>`).join("")}</select></label>${f("role","Trade or role",o.role||"",'placeholder="e.g. Framing"')}</div>
+    <p class="qcmsg" role="alert" style="color:var(--red);margin:0"></p>
+    <div class="dlg-acts" style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px"><button type="button" class="btn" data-q="x">Cancel</button><button type="submit" class="btn primary" data-q="ok">Add Contact</button></div></form>`;
+  const g=k=>d.querySelector(`[data-q="${k}"]`),msg=t=>{d.querySelector(".qcmsg").textContent=t};
+  d.querySelector("form").oninput=()=>msg("");g("x").onclick=()=>d.close();d.addEventListener("close",()=>{d.remove();done(out)});
+  d.querySelector("form").onsubmit=async e=>{e.preventDefault();const n={};["company","contact","phone","email","type","role"].forEach(k=>n[k]=g(k).value.trim());
+    if(!n.company&&!n.contact)return msg("Enter a company or a name.");if(n.email&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(n.email))return msg("That email doesn't look right.");
+    if(o.email&&!n.email)return msg("Add their email so this can be sent to them.");
+    g("ok").disabled=true;
+    try{const pid="p"+uid(),who=n.contact&&n.company,person=who?{[pid]:{name:n.contact,role:"",phone:n.phone,email:n.email,order:Date.now()}}:{};
+      const hit=n.company&&contacts.find(c=>normCo(c.company)&&normCo(c.company)===normCo(n.company));let cid;
+      // already have the company: add the person to it rather than making a second one
+      if(hit){cid=hit.id;const p={};if(who&&!peopleOf(hit).some(x=>(x.name||"").toLowerCase()===n.contact.toLowerCase()))p.people=person;if(!who){if(n.phone&&!hit.phone)p.phone=n.phone;if(n.email&&!hit.email)p.email=n.email}
+        if(Object.keys(p).length)await contactStore.update(cid,p);toast(hit.company+" was already in Contacts"+(p.people?`. Added ${n.contact}`:""))}
+      else{if(who)person[pid].primary=true;cid=await contactStore.add({company:n.company,name:n.company?"":n.contact,type:n.type,types:[n.type],role:n.role,phone:who?"":n.phone,email:who?"":n.email,area:"",notes:"",order:Date.now(),people:person});toast(`${n.company||n.contact} added to Contacts`)}
+      out={value:cid,label:hit?hit.company:n.company||n.contact,email:n.email||(hit?fsEmail(hit):""),contact:n.contact,phone:n.phone,role:n.role};d.close()}
+    catch(err){g("ok").disabled=false;msg("Didn't save: "+((err&&err.message)||err))}};
+  d.showModal();(g(mail?"company":"contact")).focus()})}
+window.csAdd=async(q,el)=>{const mode=el.dataset.csadd,r=await quickContact(q,{type:el.dataset.cstype||"Sub",role:el.dataset.csrole||"",email:mode==="to"||el.dataset.csmail!==undefined});if(!r)return null;
+  // "who do we email" pop-ups: put their address in the To box
+  if(mode==="to"){const to=el.closest("dialog").querySelector("[data-k=to]");if(to){to.value=r.email;to.dispatchEvent(new Event("input",{bubbles:true}))}return null}
+  // lien waivers pick from the home's subs: add them to the home too
+  if(mode==="sub"){const sid="s-"+uid(),c=contacts.find(x=>x.id===r.value);await store.patch(LW.jid,{subcons:{[sid]:{trade:r.role||(c&&c.role)||"",company:r.label,contact:r.contact||"",phone:r.phone||"",notes:"",cid:r.value,pid:"",line:"",order:Date.now()}}});return{...r,value:sid}}
+  return r};
 async function emailDoc(href,name,type){
   const mcp=window.claude&&window.claude.use?await window.claude.use("mcp").catch(()=>null):null;
   if(!mcp){toast("Email isn't available here. Open the published tracker to send.");return}
@@ -5359,14 +5393,14 @@ function fsPaint(){const d=fsEl(),j=fsJob();if(!j){fsClose();return}const st=FS_
     b=`<h3>${st.q}</h3>${r.how?`<div class="fsnote ok">${esc(fsHow(r))}${r.company?": "+esc(r.company):""}. You can change it or send it again.</div>`:""}
       ${fsRecHTML(st)}<div class="fspicks">${rows.map(x=>{const n=fsUsed(st.id,x.id),em=fsEmail(x),ph=fsPhone(x),why=[n?`Used on ${n} other home${n===1?"":"s"}`:"",x.area||"",em||(ph?fmtPhone(ph)+" (no email)":"No email or phone")].filter(Boolean).join(" · ");
         return`<label class="${x.id===cur?"on":""}"><input type="radio" name="fspick" value="${esc(x.id)}" ${x.id===cur?"checked":""}><span><b>${esc(fsCo(x))}</b><small>${esc(why)}</small></span></label>`}).join("")||`<p class="dim">${st.byCounty?`No 911 addressing office in Contacts for ${esc(fsCounty(j)?fsCounty(j)+" County":"this county")} yet.`:`No ${esc(st.name.toLowerCase())} companies in Contacts yet.`} Add one below.</p>`}</div>
-      <div class="two fsmore"><label class="f">Someone else from Contacts<select data-fsany="1" data-cs><option value="">Choose…</option>${contacts.filter(x=>x.company&&!rows.includes(x)).sort((p,q)=>p.company.localeCompare(q.company)).map(x=>`<option value="${esc(x.id)}">${esc(x.company)}</option>`).join("")}</select></label>
+      <div class="two fsmore"><label class="f">Someone else from Contacts<select data-fsany="1" data-cs data-cstype="${esc(st.type||"Sub")}" data-csrole="${esc(st.role||"")}"><option value="">Choose…</option>${contacts.filter(x=>x.company&&!rows.includes(x)).sort((p,q)=>p.company.localeCompare(q.company)).map(x=>`<option value="${esc(x.id)}">${esc(x.company)}</option>`).join("")}</select></label>
        ${st.size?`<label class="f">Dumpster size<select data-fssize="1">${["","10 yard","15 yard","20 yard","30 yard","40 yard"].map(v=>`<option value="${v}" ${FS.size===v?"selected":""}>${v||"Not sure / let them suggest"}</option>`).join("")}</select></label>`:""}</div>
       <div class="fslinks"><button type="button" class="linkbtn plain" data-fs="add">+ Add a new company</button><button type="button" class="linkbtn plain" data-fs="mark" data-v="done">${st.have||"Already set up"}</button><button type="button" class="linkbtn plain" data-fs="mark" data-v="skip">Not needed on this job</button></div>`;
     acts=btn("back","Back")+btn("mail","Next",1)}
   else if(st.id==="dig"){const x=fsC(FS.dig.who),ex=contacts.filter(c=>c.company&&/excavat|grading|septic/i.test(fsText(c))).sort((p,q)=>p.company.localeCompare(q.company));
     if(x&&!ex.includes(x))ex.unshift(x);const first=fsDigFirst();
     b=`<h3>Request 811</h3><p class="dim small">811 doesn't take requests by email. ${x?"The ticket has to be in the name of whoever is digging, so ask them to request it.":"Have Claude file it, or enter it yourself on their website or by phone with the details below."}</p>
-      <div class="two"><label class="f">Who is digging?<select data-fsd="who" data-cs="all"><option value="">Bison Developments</option>${ex.map(c=>`<option value="${esc(c.id)}" ${c.id===FS.dig.who?"selected":""}>${esc(c.company)}</option>`).join("")}</select></label>${f("fsd","date","Dig start date","",`type="date" min="${first}"`)}</div>
+      <div class="two"><label class="f">Who is digging?<select data-fsd="who" data-cs="all" data-csrole="Excavation"><option value="">Bison Developments</option>${ex.map(c=>`<option value="${esc(c.id)}" ${c.id===FS.dig.who?"selected":""}>${esc(c.company)}</option>`).join("")}</select></label>${f("fsd","date","Dig start date","",`type="date" min="${first}"`)}</div>
       <div class="fsnote" id="fsSoon" ${FS.dig.date&&FS.dig.date<first?"":"hidden"}>811 needs three full working days' notice. The soonest is ${esc(lwDay(first))}.</div>
       ${f("fsd","cross","Nearest cross street","e.g. Oak Knob Rd")}<label class="f">Work being done<input data-fsd="work" value="${esc(FS.dig.work)}"></label><label class="f">Area to mark<input data-fsd="mark" value="${esc(FS.dig.mark)}"></label>
       <pre class="fspre">${esc(fsDigText(j))}</pre>
@@ -5379,7 +5413,7 @@ function fsPaint(){const d=fsEl(),j=fsJob();if(!j){fsClose();return}const st=FS_
   else if(st.id==="crew"){const sw=optVal(j,"sewer");
     b=`<h3>Who else is on this job?</h3><p class="dim small">Pick who you know now. Everyone you pick in setup goes on this home's Subs tab. Leave the rest blank and add them later.</p>
       ${FS_CREW.map(t=>{const m=contacts.filter(c=>c.company&&hasTrade(c.role,t)&&!/util|inspect/i.test(c.role||"")),cur=fsC(FS.crew[t]);if(cur&&!m.includes(cur))m.unshift(cur);
-        return`<label class="f">${esc(t==="Septic / Sewer"?(sw==="sewer"?"Sewer line":"Septic"):t)}<select data-cs="all" data-fscrew="${esc(t)}"><option value="">Not decided yet</option>${m.map(c=>`<option value="${esc(c.id)}" ${c.id===FS.crew[t]?"selected":""}>${esc(c.company)}</option>`).join("")}</select></label>`}).join("")}`;
+        return`<label class="f">${esc(t==="Septic / Sewer"?(sw==="sewer"?"Sewer line":"Septic"):t)}<select data-cs="all" data-csrole="${esc(t)}" data-fscrew="${esc(t)}"><option value="">Not decided yet</option>${m.map(c=>`<option value="${esc(c.id)}" ${c.id===FS.crew[t]?"selected":""}>${esc(c.company)}</option>`).join("")}</select></label>`}).join("")}`;
     acts=btn("back","Back")+btn("crew","Next",1)}
   else{const need=fsNeeded().filter(s=>s.id!=="info"),open=need.filter(s=>!fsHandled(j,s.id)||(s.id==="dig"&&fsDigWait(fsRec(j,"dig"))));
     b=`<h3>${open.length?"Almost there":"Setup is done"}</h3><p class="dim small">${open.length?"These still need something. Tap one to go back to it, or finish now and come back from + Add.":"Everything has been requested or marked. Replies come to the Bison inbox."}</p>
@@ -5527,7 +5561,7 @@ function lwPaint(){
         :w.status==="signed"?`<button type="button" class="btn sm" data-lwa="pdf" data-id="${w.id}">Signed copy</button>`:""}</div></div>`).join("")}</div>`;
   }else if(r.step==="form"){
     const subs=subList(j);
-    b=`<label class="f">Sub or supplier<select data-lw="pick" data-cs><option value="">— Pick from this home's subs —</option>${subs.map(([id,s])=>`<option value="${esc(id)}" ${f.pick===id?"selected":""}>${esc(s.company||s.contact||"Sub")}${s.trade?" · "+esc(s.trade):""}</option>`).join("")}<option value="other" ${f.pick==="other"?"selected":""}>Someone else (type it in)</option></select></label>
+    b=`<label class="f">Sub or supplier<select data-lw="pick" data-cs data-csadd="sub"><option value="">— Pick from this home's subs —</option>${subs.map(([id,s])=>`<option value="${esc(id)}" ${f.pick===id?"selected":""}>${esc(s.company||s.contact||"Sub")}${s.trade?" · "+esc(s.trade):""}</option>`).join("")}<option value="other" ${f.pick==="other"?"selected":""}>Someone else (type it in)</option></select></label>
       <label class="f">Company name *${inp("company","e.g. K Dixon Construction")}</label>
       <div class="two"><label class="f">Who signs *${inp("name","Name")}</label><label class="f">Their phone${inp("phone","Phone",'type="tel"')}</label></div>
       <label class="f">Their email${inp("email","Email",'type="email"')}</label>
@@ -5681,10 +5715,10 @@ function poFormPaint(){
     <p class="dim" style="margin:0 0 10px">${f.editId?"The PO number and home stay the same.":f.full?"It's approved when you make it and gets the next number for the home.":"It goes to the home's PM to approve. Once approved, it shows on the buyer's Send a receipt page."}</p>
     ${f.msg?`<p style="color:var(--red);margin:0 0 8px">${esc(f.msg)}</p>`:""}
     <label class="f">Home<select data-pf="job_id" ${f.editId?"disabled":""}><option value="">Choose a home</option>${homes.map(j=>`<option value="${esc(j.id)}"${j.id===f.job_id?" selected":""}>${esc(j.name)}</option>`).join("")}</select></label>
-    <div class="two"><label class="f">Vendor<input data-pf="vendor" list="poVend" value="${esc(f.vendor)}" placeholder="e.g. 84 Lumber"><datalist id="poVend">${r.vendors.map(v=>`<option value="${esc(v)}">`).join("")}</datalist></label>
+    <div class="two"><label class="f">Vendor<input data-pf="vendor" data-csname data-cstype="Supplier" value="${esc(f.vendor)}" placeholder="e.g. 84 Lumber"></label>
       <label class="f">Labor or material<select data-pf="kind" ${f.editId?"disabled":""}><option value="material"${f.kind!=="labor"?" selected":""}>Material</option><option value="labor"${f.kind==="labor"?" selected":""}>Labor</option></select></label></div>
     ${f.full?`<label class="f">Cost code<select data-pf="cost_code_id"><option value="">Choose a cost code</option>${r.codes.map(c=>`<option value="${esc(c.id)}"${c.id===f.cost_code_id?" selected":""}>${esc(c.code+" "+c.name)}</option>`).join("")}</select></label>`:""}
-    <label class="f">Who's buying it<select data-pf="assigned_to" data-cs><option value="">Nobody yet (the office)</option>${poBuyersJT(r).map(p=>`<option value="${esc(p.id)}"${p.id===f.assigned_to?" selected":""}>${esc(p.name)}</option>`).join("")}</select></label>
+    <label class="f">Who's buying it<select data-pf="assigned_to" data-cs data-csadd="no"><option value="">Nobody yet (the office)</option>${poBuyersJT(r).map(p=>`<option value="${esc(p.id)}"${p.id===f.assigned_to?" selected":""}>${esc(p.name)}</option>`).join("")}</select></label>
     <label class="f">Why it's needed<input data-pf="reason" value="${esc(f.reason)}" placeholder="e.g. Framing lumber package for the house"></label>
     <p class="dim small" style="margin:8px 0 4px">${f.full?"Lines (amounts optional: no amount yet is fine, the receipt or invoice gets linked later)":"What's needed (the PM adds the prices)"}</p>
     ${f.lines.map((l,i)=>`<div class="co-line"><input data-pf="lines|${i}|description" value="${esc(l.description)}" placeholder="e.g. 2x6 studs, 120 pcs">${f.full?`<input data-pf="lines|${i}|amount" value="${esc(l.amount)}" placeholder="Amount" inputmode="decimal" style="max-width:110px;flex:0 0 110px">`:""}${f.lines.length>1?`<button type="button" class="btn" data-pfx="${i}" aria-label="Remove line">×</button>`:""}</div>`).join("")}

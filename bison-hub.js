@@ -213,6 +213,9 @@ ${o.note ? `<p class="note">${esc(o.note)}</p>` : ""}
    <select data-cs>          becomes a box you can type in; the select stays (hidden) so forms and handlers work as before.
    <select data-cs="all">    also searches everyone in Contacts, not just the suggested ones (window.csMore).
    <input data-csmail>       suggests people as you type an email address (window.csEmails: [[email, name], …]).
+   <input data-csname>       suggests company names (window.csNames: [name, …]); anything typed is fine too.
+   When nobody matches, "+ Add Contact" shows if the page has window.csAdd(typed, element): it saves the contact and
+   resolves to {value, label, email} to pick, or null. data-csadd="no" on a picker turns it off.
    window.csInfo(value) may add a second line and extra words to search for an option. */
 (() => {
   "use strict";
@@ -222,6 +225,7 @@ ${o.note ? `<p class="note">${esc(o.note)}</p>` : ""}
 .cs-list{list-style:none;margin:4px 0 0;padding:4px;max-height:264px;overflow:auto;border:1px solid var(--line,var(--border,#ccc));border-radius:8px;background:var(--panel,var(--bg,#fff));box-shadow:0 6px 18px rgba(0,0,0,.14);text-align:left;font-weight:400}
 .cs-list[hidden]{display:none}.cs-list li{padding:8px 10px;border-radius:6px;cursor:pointer;font-size:15px;line-height:1.25;overflow-wrap:anywhere}
 .cs-list li.on{background:var(--yellow-soft,#FFF3C4)}.cs-list li.cs-no{cursor:default;color:var(--muted,var(--text2,#666))}
+.cs-list li.cs-add{font-weight:700;color:var(--blue,#2F5F8A);border-top:1px solid var(--line,var(--border,#ccc));border-radius:0 0 6px 6px}
 .cs-list small{display:block;color:var(--muted,var(--text2,#666));font-size:12.5px;margin-top:1px}.cs-list .cs-h{font-size:12px;font-weight:700;color:var(--muted,var(--text2,#666));cursor:default;padding:8px 10px 2px}`;
   document.head.appendChild(css);
   const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -235,9 +239,9 @@ ${o.note ? `<p class="note">${esc(o.note)}</p>` : ""}
     const mark = () => { [...ul.querySelectorAll("[data-i]")].forEach((li) => { const on = +li.dataset.i === at; li.classList.toggle("on", on); li.setAttribute("aria-selected", on); if (on) li.scrollIntoView({ block: "nearest" }); }); if (at >= 0) input.setAttribute("aria-activedescendant", ul.id + "-" + at); else input.removeAttribute("aria-activedescendant"); };
     const shut = () => { if (ul.hidden) return; ul.hidden = true; input.setAttribute("aria-expanded", "false"); if (closed) closed(); };
     const open = (q, none) => {
-      list = items(q); at = q && list.length ? 0 : -1;
+      list = items(q); at = q && list.length && !list[0].add ? 0 : -1;
       if (!list.length && !none) return shut();
-      let head = ""; ul.innerHTML = list.map((x, i) => { const h = x.head && x.head !== head ? `<li class="cs-h" role="presentation">${esc(x.head)}</li>` : ""; head = x.head || head; return h + `<li role="option" id="${ul.id}-${i}" data-i="${i}">${esc(x.label)}${x.sub ? `<small>${esc(x.sub)}</small>` : ""}</li>`; }).join("") || `<li class="cs-no">${esc(none)}</li>`;
+      let head = ""; ul.innerHTML = list.map((x, i) => { const h = x.head && x.head !== head ? `<li class="cs-h" role="presentation">${esc(x.head)}</li>` : ""; head = x.head || head; return h + (x.none ? `<li class="cs-no">${esc(x.none)}</li>` : "") + `<li role="option" id="${ul.id}-${i}" data-i="${i}" class="${x.add ? "cs-add" : ""}">${esc(x.label)}${x.sub ? `<small>${esc(x.sub)}</small>` : ""}</li>`; }).join("") || `<li class="cs-no">${esc(none)}</li>`;
       ul.hidden = false; input.setAttribute("aria-expanded", "true"); mark(); ul.scrollIntoView({ block: "nearest" });
     };
     const take = (i) => { const x = list[i]; if (!x) return; shut(); x.pick(); };
@@ -251,6 +255,7 @@ ${o.note ? `<p class="note">${esc(o.note)}</p>` : ""}
     input.addEventListener("blur", shut);
     return { open, shut, ul };
   }
+  const adder = (q, el, got) => window.csAdd && el.dataset.csadd !== "no" ? [{ add: true, none: "No one matches that.", label: `+ Add Contact "${q}"`, pick: () => Promise.resolve(window.csAdd(q, el)).then((r) => { if (r) got(r); }) }] : [];
   function select(sel) {
     if (sel._cs) return; sel._cs = true;
     const input = document.createElement("input"); input.type = "text"; input.className = "cs-in"; input.disabled = sel.disabled;
@@ -266,9 +271,9 @@ ${o.note ? `<p class="note">${esc(o.note)}</p>` : ""}
     };
     const items = (q) => {
       const own = [...sel.options].filter((o) => !o.disabled && (o.value === "" ? !q : !q || hit(q, o.textContent + " " + (info(o.value).hay || "")))).map((o) => ({ label: o.textContent.trim(), sub: info(o.value).sub, pick: () => set(o.value) }));
-      if (sel.dataset.cs !== "all" || !q || !window.csMore) return own;
-      const have = new Set([...sel.options].map((o) => o.value));
-      return own.concat(window.csMore().filter((x) => !have.has(x.value) && hit(q, x.label + " " + x.hay)).slice(0, 40).map((x) => ({ label: x.label, sub: x.sub, head: "Everyone else in Contacts", pick: () => set(x.value, x.label) })));
+      const have = new Set([...sel.options].map((o) => o.value)), end = (l) => l.length || !q ? l : adder(q, sel, (r) => set(r.value, r.label));
+      if (sel.dataset.cs !== "all" || !q || !window.csMore) return end(own);
+      return end(own.concat(window.csMore().filter((x) => !have.has(x.value) && hit(q, x.label + " " + x.hay)).slice(0, 40).map((x) => ({ label: x.label, sub: x.sub, head: "Everyone else in Contacts", pick: () => set(x.value, x.label) }))));
     };
     sel.before(input); sel.classList.add("cs-on"); sel.tabIndex = -1; show();
     const p = popup(input, items, show); input._csq = () => "";
@@ -278,11 +283,18 @@ ${o.note ? `<p class="note">${esc(o.note)}</p>` : ""}
     input.addEventListener("change", (e) => e.stopPropagation());
     sel.addEventListener("change", show);
   }
-  // email boxes: suggests for the address being typed, after the last comma
+  // email and company name boxes. Email suggests for the address being typed, after the last comma
   document.addEventListener("focusin", (e) => {
-    const t = e.target; if (!t.matches || !t.matches("input[data-csmail]") || t._cs) return; t._cs = true; t.removeAttribute("list");
-    const part = () => { const m = t.value.match(/^(.*[,;]\s*)?(.*)$/); return { pre: m[1] || "", q: m[2].trim() }; };
-    const p = popup(t, (q) => { const have = low(t.value).split(/[,;\s]+/); return !q || !window.csEmails ? [] : window.csEmails().filter(([m, l]) => hit(q, m + " " + l) && low(m) !== low(q) && !have.includes(low(m))).slice(0, 12).map(([m, l]) => ({ label: l || m, sub: l ? m : "", pick: () => { t.value = part().pre + m; t.dispatchEvent(new Event("input", { bubbles: true })); t.dispatchEvent(new Event("change", { bubbles: true })); p.shut(); } })); });
+    const t = e.target; if (!t.matches || !t.matches("input[data-csmail],input[data-csname]") || t._cs) return; t._cs = true; t.removeAttribute("list");
+    const mail = t.matches("[data-csmail]"), part = () => { if (!mail) return { pre: "", q: t.value.trim() }; const m = t.value.match(/^(.*[,;]\s*)?(.*)$/); return { pre: m[1] || "", q: m[2].trim() }; };
+    const put = (v) => { t.value = part().pre + v; t.dispatchEvent(new Event("input", { bubbles: true })); t.dispatchEvent(new Event("change", { bubbles: true })); p.shut(); };
+    const p = popup(t, (q) => {
+      if (!q) return [];
+      const have = mail ? low(t.value).split(/[,;\s]+/) : [], all = mail ? (window.csEmails ? window.csEmails() : []) : (window.csNames ? window.csNames() : []).map((n) => [n, ""]);
+      if (all.some(([v]) => low(v) === low(q))) return [];
+      const l = all.filter(([v, name]) => hit(q, v + " " + name) && !have.includes(low(v))).slice(0, 12).map(([v, name]) => ({ label: name || v, sub: name ? v : "", pick: () => put(v) }));
+      return l.length ? l : adder(q, t, (r) => { const v = mail ? r.email : r.label; if (v) put(v); });
+    });
     t._csq = () => part().q; t.addEventListener("input", () => p.open(part().q));
   });
   const scan = () => document.querySelectorAll("select[data-cs]:not(.cs-on)").forEach(select);

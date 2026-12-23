@@ -208,3 +208,84 @@ ${o.note ? `<p class="note">${esc(o.note)}</p>` : ""}
 
   window.BisonHub = Object.freeze({ connect, callFn, parseJSON, sample, downloads, signIn, lsGet, lsSet, err, LINK_TYPE });
 })();
+
+/* Searchable pickers, shared by the Bison apps.
+   <select data-cs>          becomes a box you can type in; the select stays (hidden) so forms and handlers work as before.
+   <select data-cs="all">    also searches everyone in Contacts, not just the suggested ones (window.csMore).
+   <input data-csmail>       suggests people as you type an email address (window.csEmails: [[email, name], …]).
+   window.csInfo(value) may add a second line and extra words to search for an option. */
+(() => {
+  "use strict";
+  const css = document.createElement("style");
+  css.textContent = `select[data-cs].cs-on{display:none!important}
+.cs-in{width:100%;min-width:0;box-sizing:border-box;padding-right:30px!important;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%237F8B95' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='7' cy='7' r='4.5'/%3E%3Cpath d='M10.5 10.5L14 14'/%3E%3C/svg%3E")!important;background-repeat:no-repeat!important;background-position:right 9px center!important}
+.cs-list{list-style:none;margin:4px 0 0;padding:4px;max-height:264px;overflow:auto;border:1px solid var(--line,var(--border,#ccc));border-radius:8px;background:var(--panel,var(--bg,#fff));box-shadow:0 6px 18px rgba(0,0,0,.14);text-align:left;font-weight:400}
+.cs-list[hidden]{display:none}.cs-list li{padding:8px 10px;border-radius:6px;cursor:pointer;font-size:15px;line-height:1.25;overflow-wrap:anywhere}
+.cs-list li.on{background:var(--yellow-soft,#FFF3C4)}.cs-list li.cs-no{cursor:default;color:var(--muted,var(--text2,#666))}
+.cs-list small{display:block;color:var(--muted,var(--text2,#666));font-size:12.5px;margin-top:1px}.cs-list .cs-h{font-size:12px;font-weight:700;color:var(--muted,var(--text2,#666));cursor:default;padding:8px 10px 2px}`;
+  document.head.appendChild(css);
+  const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const low = (s) => String(s || "").toLowerCase(), hit = (q, hay) => low(q).split(/\s+/).filter(Boolean).every((w) => low(hay).includes(w));
+  let n = 0;
+  // items(q) -> [{label, sub, head, pick}]; one keyboard and mouse behavior for both kinds
+  function popup(input, items, closed) {
+    const ul = document.createElement("ul"); ul.className = "cs-list"; ul.id = "cs" + ++n; ul.hidden = true; ul.setAttribute("role", "listbox"); input.after(ul);
+    input.setAttribute("role", "combobox"); input.setAttribute("aria-autocomplete", "list"); input.setAttribute("aria-controls", ul.id); input.setAttribute("aria-expanded", "false"); input.autocomplete = "off";
+    let list = [], at = -1;
+    const mark = () => { [...ul.querySelectorAll("[data-i]")].forEach((li) => { const on = +li.dataset.i === at; li.classList.toggle("on", on); li.setAttribute("aria-selected", on); if (on) li.scrollIntoView({ block: "nearest" }); }); if (at >= 0) input.setAttribute("aria-activedescendant", ul.id + "-" + at); else input.removeAttribute("aria-activedescendant"); };
+    const shut = () => { if (ul.hidden) return; ul.hidden = true; input.setAttribute("aria-expanded", "false"); if (closed) closed(); };
+    const open = (q, none) => {
+      list = items(q); at = q && list.length ? 0 : -1;
+      if (!list.length && !none) return shut();
+      let head = ""; ul.innerHTML = list.map((x, i) => { const h = x.head && x.head !== head ? `<li class="cs-h" role="presentation">${esc(x.head)}</li>` : ""; head = x.head || head; return h + `<li role="option" id="${ul.id}-${i}" data-i="${i}">${esc(x.label)}${x.sub ? `<small>${esc(x.sub)}</small>` : ""}</li>`; }).join("") || `<li class="cs-no">${esc(none)}</li>`;
+      ul.hidden = false; input.setAttribute("aria-expanded", "true"); mark(); ul.scrollIntoView({ block: "nearest" });
+    };
+    const take = (i) => { const x = list[i]; if (!x) return; shut(); x.pick(); };
+    ul.addEventListener("mousedown", (e) => e.preventDefault()); // keep the box focused while clicking or scrolling the list
+    ul.addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); const li = e.target.closest("[data-i]"); if (li) take(+li.dataset.i); });
+    input.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); if (ul.hidden) { open(input._csq ? input._csq() : ""); return; } at = Math.max(0, Math.min(list.length - 1, at + (e.key === "ArrowDown" ? 1 : -1))); mark(); }
+      else if (e.key === "Enter" && !ul.hidden) { e.preventDefault(); e.stopPropagation(); if (at >= 0) take(at); }
+      else if (e.key === "Escape" && !ul.hidden) { e.preventDefault(); e.stopPropagation(); shut(); }
+    });
+    input.addEventListener("blur", shut);
+    return { open, shut, ul };
+  }
+  function select(sel) {
+    if (sel._cs) return; sel._cs = true;
+    const input = document.createElement("input"); input.type = "text"; input.className = "cs-in"; input.disabled = sel.disabled;
+    if (sel.getAttribute("aria-label")) input.setAttribute("aria-label", sel.getAttribute("aria-label"));
+    if (sel.getAttribute("style")) input.setAttribute("style", sel.getAttribute("style"));
+    const cur = () => sel.options[sel.selectedIndex], blank = () => [...sel.options].find((o) => o.value === "");
+    const show = () => { const o = cur(); input.value = o && o.value !== "" ? o.textContent.trim() : ""; const b = blank(); input.placeholder = b ? b.textContent.replace(/[—–-]\s*|\s*[—–-]$/g, "").trim() || "Type to search" : "Type to search"; };
+    const info = (v) => (window.csInfo && v ? window.csInfo(v) : null) || {};
+    const set = (v, label) => {
+      if (![...sel.options].some((o) => o.value === v)) sel.add(new Option(label, v));
+      const was = sel.value; sel.value = v; show(); if (was === v) return;
+      sel.dispatchEvent(new Event("input", { bubbles: true })); sel.dispatchEvent(new Event("change", { bubbles: true }));
+    };
+    const items = (q) => {
+      const own = [...sel.options].filter((o) => !o.disabled && (o.value === "" ? !q : !q || hit(q, o.textContent + " " + (info(o.value).hay || "")))).map((o) => ({ label: o.textContent.trim(), sub: info(o.value).sub, pick: () => set(o.value) }));
+      if (sel.dataset.cs !== "all" || !q || !window.csMore) return own;
+      const have = new Set([...sel.options].map((o) => o.value));
+      return own.concat(window.csMore().filter((x) => !have.has(x.value) && hit(q, x.label + " " + x.hay)).slice(0, 40).map((x) => ({ label: x.label, sub: x.sub, head: "Everyone else in Contacts", pick: () => set(x.value, x.label) })));
+    };
+    sel.before(input); sel.classList.add("cs-on"); sel.tabIndex = -1; show();
+    const p = popup(input, items, show); input._csq = () => "";
+    input.addEventListener("focus", () => { input.select(); });
+    input.addEventListener("click", () => { if (p.ul.hidden) p.open(""); });
+    input.addEventListener("input", (e) => { e.stopPropagation(); p.open(input.value.trim(), "No one matches that."); });
+    input.addEventListener("change", (e) => e.stopPropagation());
+    sel.addEventListener("change", show);
+  }
+  // email boxes: suggests for the address being typed, after the last comma
+  document.addEventListener("focusin", (e) => {
+    const t = e.target; if (!t.matches || !t.matches("input[data-csmail]") || t._cs) return; t._cs = true; t.removeAttribute("list");
+    const part = () => { const m = t.value.match(/^(.*[,;]\s*)?(.*)$/); return { pre: m[1] || "", q: m[2].trim() }; };
+    const p = popup(t, (q) => { const have = low(t.value).split(/[,;\s]+/); return !q || !window.csEmails ? [] : window.csEmails().filter(([m, l]) => hit(q, m + " " + l) && low(m) !== low(q) && !have.includes(low(m))).slice(0, 12).map(([m, l]) => ({ label: l || m, sub: l ? m : "", pick: () => { t.value = part().pre + m; t.dispatchEvent(new Event("input", { bubbles: true })); t.dispatchEvent(new Event("change", { bubbles: true })); p.shut(); } })); });
+    t._csq = () => part().q; t.addEventListener("input", () => p.open(part().q));
+  });
+  const scan = () => document.querySelectorAll("select[data-cs]:not(.cs-on)").forEach(select);
+  const start = () => { scan(); new MutationObserver(scan).observe(document.documentElement, { childList: true, subtree: true }); };
+  document.readyState === "loading" ? document.addEventListener("DOMContentLoaded", start) : start();
+})();

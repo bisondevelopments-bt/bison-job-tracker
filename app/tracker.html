@@ -445,6 +445,7 @@ dialog{max-height:92vh;overflow:auto}
 .purow{display:grid!important;grid-template-columns:minmax(0,1fr) 128px 128px;gap:8px;align-items:center}
 .puhead{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);padding:0 2px 2px}.puhead h4{font:inherit;margin:0}
 .purow>span:nth-child(n+2){text-align:center;min-width:0}.purow .pstat{max-width:100%;white-space:normal;line-height:1.25}
+.purow .pnm small .plink{margin-left:0;padding-left:0}
 .purow .pnm small{display:block;overflow:hidden;text-overflow:ellipsis}
 @media (max-width:560px){.purow{grid-template-columns:minmax(0,1fr) 92px 104px;gap:6px}.purow .pnm,.purow .pnm small{white-space:normal}.purow .pstat{padding:3px 8px}}
 .uftot{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:center;border-top:1px solid var(--line);padding-top:8px;margin-top:2px;font-size:14px}.uftot button{margin-left:auto}
@@ -2897,7 +2898,7 @@ function permitsHTML(j){
     const p=P[id]||{},st=permitStage(j,id),doc=p.doc&&(j.docs||{})[p.doc],fee=fees.get("p-"+id);
     const pno=p.no||(id==="building"?j.permit:""),extra=[pno?"#"+esc(pno):"",doc?`<a class="plink" href="${esc(docHref(doc))}" target="_blank" rel="noopener">View permit</a>`:assetsApi?`<button type="button" class="linkbtn plain plink" data-paddcopy="${id}">Add copy</button>`:""].filter(Boolean).join(" · ");
     const steps=stepsFor(id,j),last=steps.length-1,dd=permitDate(p,st,last),label=steps[st]+(st&&dd?" · "+fmt(dd):"");
-    const cls=st===0?"s0":st===last?"s4":st===1?"s1":"s2";
+    const cls=st===0?"s0":st===1?"s1":"s4"; // gray, yellow once applied, green once pulled or passed
     return puRow(esc(name),extra+(fee&&fee.note?(extra?" · ":"")+esc(fee.note):""),`<button type="button" class="pstat ${cls}" data-pcycle="${id}" title="${st<last?"Tap to mark "+steps[st+1].toLowerCase():"Tap to clear"}">${label}</button>`,feePill(j,fee,true),st===last?"pdone":"")}).join("")}</ul>${ufeesHTML(j)}</section>`;
 }
 const permitIds=j=>{const sw=optVal(j,"sewer");return PERMITS.filter(([id])=>id!=="gas"||!allItems(j).some(t=>/gas-rough-in$/.test(t.key)&&isNA(j,t))).map(([id,l])=>[id,id==="sewer"&&sw?(sw==="septic"?"Septic":"Sewer"):l])};

@@ -441,6 +441,9 @@ dialog{max-height:92vh;overflow:auto}
 .pstat.s2,.pstat.s3{background:var(--blue-soft);color:var(--blue)}
 .pstat.s4{background:var(--green-soft);color:var(--green)}
 .pstat.sbad{background:var(--red-soft);color:var(--red)}
+.uftot{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:center;border-top:1px solid var(--line);padding-top:8px;margin-top:2px;font-size:14px}.uftot button{margin-left:auto}
+.ufst{border:0;padding:0;margin:0 0 10px;display:flex;gap:18px;flex-wrap:wrap}.ufst legend{padding:0;margin-bottom:4px;font-weight:600}#ufDlg .ufst label{display:inline-flex!important;flex-direction:row;gap:8px;align-items:center;margin:0;font-weight:500}#ufDlg .ufst input{width:18px;height:18px;margin:0;min-height:0}#ufDlg label>input:not([type=radio]){font:inherit;width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink,inherit);margin-top:4px}
+@media (max-width:560px){.ufees .pnm{white-space:normal}}
 .pdone .pnm{opacity:.7}
 /* folded permits */
 /* note pins */
@@ -2888,6 +2891,68 @@ function permitsHTML(j){
     return`<li class="${st===last?"pdone":""}"><span class="pnm"><b>${esc(name)}</b>${extra?` <small class="dim">${extra}</small>`:""}</span>
       <button type="button" class="pstat ${cls}" data-pcycle="${id}" title="${st<last?"Tap to mark "+steps[st+1].toLowerCase():"Tap to clear"}">${label}</button></li>`}).join("")}</ul></section>`;
 }
+/* ===== Utilities box: what's been paid, and how much is still owed =====
+   Set by hand, or found in BuildTrack / QuickBooks (jt_job_utils). Amounts are costs, so the database leaves them out for field supervisors. */
+const UFEES=[["electric","Electric"],["water","Water tap"],["sewer","Sewer tap"],["gas","Gas"]],UF={};
+async function ufLoad(jid){const sb=window.jtSupabase;if(!sb||!sb.rpc)return;UF[jid]={...(UF[jid]||{}),busy:true};
+  try{const r=await sb.rpc("jt_job_utils",{p_job:jid});if(r.error)throw r.error;UF[jid]={...(r.data||{hand:[],found:[]}),at:Date.now()}}
+  catch(e){UF[jid]={err:e.message||String(e),at:Date.now()}}
+  if(view.mode==="job"&&view.jobId===jid&&view.tab==="overview")render()}
+function ufRows(j){
+  const d=UF[j.id]||{},hand=d.hand||[],found=d.found||[],sewer=optVal(j,"sewer")==="sewer",F=k=>found.find(f=>f.kind===k),both=F("both");
+  const kinds=UFEES.filter(([k])=>k==="electric"||k==="water"||hand.some(h=>h.kind===k)||F(k)||(k==="sewer"&&sewer)||(k==="gas"&&[].concat(optVal(j,"extras")||[]).includes("gas")));
+  const rows=kinds.map(([k,label])=>{
+    const h=hand.find(x=>x.kind===k);let f=F(k);
+    if(!f&&both&&k==="water")f={...both,note:sewer?"water and sewer together":""};
+    if(!f&&both&&k==="sewer")f=F("water")?both:{...both,amount:null,note:both.status==="paid"?"paid with water":"on the water bill"};
+    // set by hand wins, unless it was marked owed and a payment showed up after that
+    if(h&&!(h.status==="due"&&f&&f.status==="paid"&&f.on&&f.on>=h.set_on))return{...h,k,label,hand:true};
+    if(f)return{...f,k,label,vendor:f.vendor||(h||{}).vendor};
+    const chk=k==="sewer"&&S(j,"p1-pre-build--pay-sewer-tap").done;
+    return{k,label,status:chk?"paid":"",amount:null,note:chk?"checked off in Pre-Build":""}});
+  hand.filter(h=>!UFEES.some(([k])=>k===h.kind)).forEach(h=>rows.push({...h,k:h.kind,label:h.label||"Other",hand:true}));
+  return rows}
+function ufeesHTML(j){
+  const d=UF[j.id];if(window.jtSupabase&&(!d||(!d.busy&&Date.now()-d.at>30000)))setTimeout(()=>ufLoad(j.id),0);
+  if(!d||(!d.at&&!d.hand))return`<section class="panel ufees"><h3>Utilities</h3><p class="dim">Loading…</p></section>`;
+  if(d.err)return`<section class="panel ufees"><h3>Utilities</h3><p style="color:var(--red)">Couldn't load utilities: ${esc(d.err)}</p></section>`;
+  const rows=ufRows(j),can=d.can_edit,sum=st=>rows.filter(r=>r.status===st).reduce((t,r)=>t+(+r.amount||0),0);
+  const unk=rows.filter(r=>r.status!=="paid"&&r.amount==null&&!r.note).length,co=k=>{const u=utilOf(j,k);return u?u.company||u.contact:""};
+  return`<section class="panel ufees"><h3>Utilities</h3><ul class="ostlist plist2">${rows.map(r=>{
+    const who=r.vendor||co(r.k),paid=r.status==="paid",due=!paid&&r.amount!=null;
+    const small=[who?esc(who):"",r.note?esc(r.note):""].filter(Boolean).join(" · ");
+    const label=paid?`Paid${r.amount!=null?" "+coMoney(r.amount):""}${r.on?" · "+fmt(r.on):""}`:due?`Owed ${coMoney(r.amount)}`:can?"Not paid · add amount":"Not paid";
+    const cls=paid?"s4":due?"s1":"s0";
+    return`<li><span class="pnm"><b>${esc(r.label)}</b>${small?` <small class="dim">${small}</small>`:""}</span>${can?`<button type="button" class="pstat ${cls}" data-ufee="${esc(r.k)}" title="Change">${label}</button>`:`<span class="pstat ${cls}" style="cursor:default">${label}</span>`}</li>`}).join("")}</ul>
+   ${can?`<div class="uftot"><span>Paid <b>${coMoney(sum("paid"))}</b></span><span>Still owed <b>${coMoney(rows.filter(r=>r.status!=="paid").reduce((t,r)=>t+(+r.amount||0),0))}</b>${unk?` <small class="dim">+ ${unk} with no amount yet</small>`:""}</span><button type="button" class="linkbtn plain" data-ufee="">Add another</button></div>`:""}</section>`;
+}
+function ufDlg(j,k){
+  let d=document.getElementById("ufDlg");if(!d){d=document.createElement("dialog");d.id="ufDlg";document.body.appendChild(d)}
+  const isNew=!k,r=isNew?{label:"",status:""}:ufRows(j).find(x=>x.k===k);if(!r)return;const other=isNew||!UFEES.some(([x])=>x===k),u=isNew?null:utilOf(j,k);
+  const src=r.hand||isNew?"":r.src==="quickbooks"?"This came from QuickBooks. Saving here replaces it on this page only.":r.src==="bill"?"This came from the bill in BuildTrack. Saving here replaces it on this page only.":"";
+  d.innerHTML=`<form class="dlg insp-dlg" method="dialog"><h2 style="margin:0 0 2px">${isNew?"Add a utility":esc(r.label)}</h2><p class="dim" style="margin:0 0 10px">${esc(j.name)}</p>
+    ${src?`<p class="dim small" style="margin:0 0 8px">${src}</p>`:""}
+    ${other?`<label>What is it?<input data-k="label" value="${esc(r.label||"")}" placeholder="e.g. Internet hookup" maxlength="60"></label>`:""}
+    <fieldset class="ufst"><legend>Has it been paid?</legend><label><input type="radio" name="ufst" value="due" ${r.status!=="paid"?"checked":""}> Not paid yet</label><label><input type="radio" name="ufst" value="paid" ${r.status==="paid"?"checked":""}> Paid</label></fieldset>
+    <label><span data-k="amtl">How much?</span><input data-k="amt" inputmode="decimal" value="${r.amount==null?"":(+r.amount).toFixed(2)}" placeholder="0.00"></label>
+    <label data-k="onw">Date paid<input data-k="on" type="date" value="${esc(r.on||"")}"></label>
+    <label>Who gets paid<input data-k="vendor" value="${esc(r.vendor||(u&&(u.company||u.contact))||"")}" maxlength="120"></label>
+    <div class="dlg-acts" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;justify-content:flex-end">${r.hand?`<button type="button" class="btn" data-k="clear" style="margin-right:auto">${other?"Remove":"Clear"}</button>`:""}<button type="button" class="btn" data-k="cancel">Cancel</button><button type="submit" class="btn primary" data-k="save">Save</button></div>
+    <small class="ai-status" data-k="status" aria-live="polite"></small></form>`;
+  const q=x=>d.querySelector(`[data-k="${x}"]`),st=()=>d.querySelector("[name=ufst]:checked").value,sync=()=>{const p=st()==="paid";q("onw").hidden=!p;q("amtl").textContent=p?"How much was paid?":"How much is owed?";if(p&&!q("on").value)q("on").value=TODAY};
+  const had=r.on||"";sync();if(r.status==="paid"&&!had)q("on").value="";d.querySelectorAll("[name=ufst]").forEach(x=>x.onchange=sync);
+  const sb=window.jtSupabase,done=async(p,msg)=>{q("save").disabled=true;const x=await p;if(x.error){q("save").disabled=false;q("status").textContent="Didn't save: "+x.error.message;return}d.close();toast(msg);ufLoad(j.id)};
+  q("cancel").onclick=()=>d.close();
+  if(q("clear"))q("clear").onclick=()=>done(sb.from("jt_utility_fees").delete().eq("job_id",j.id).eq("kind",k),other?"Removed":"Cleared");
+  d.querySelector("form").onsubmit=e=>{e.preventDefault();
+    const t=q("amt").value.replace(/[$,\s]/g,""),n=t===""?null:Number(t),lab=other?q("label").value.trim():null;
+    if(other&&!lab){q("status").textContent="Say what it is.";return}
+    if(n!==null&&!(n>=0&&n<1e8)){q("status").textContent="Enter the amount as a number, like 2075.";return}
+    done(sb.from("jt_utility_fees").upsert({job_id:j.id,kind:isNew?"o-"+uid():k,label:lab,status:st(),amount:n===null?null:Math.round(n*100)/100,paid_on:st()==="paid"?q("on").value||null:null,vendor:q("vendor").value.trim()||null}),"Saved")};
+  if(!d.open)d.showModal();q(other?"label":"amt").focus();
+}
+document.addEventListener("click",e=>{const b=e.target.closest("[data-ufee]");if(!b)return;const j=jobs.find(x=>x.id===view.jobId);if(j)ufDlg(j,b.dataset.ufee)});
+
 /* ===== Inspections: rough-in and other inspections on this home, read from the task list ===== */
 // Fixed order: footers, (under-slab), septic/sewer, HVAC, plumbing, electrical, (gas), framing, final.
 const INSP_ORDER=["footers","underslab","sewer","hvac","plumbing","electrical","gas","framing","other","statefinal","final"];
@@ -3036,7 +3101,7 @@ function overviewTabHTML(j){
   const mc=[0,0,0,0,0];its.forEach(t=>{if(!isDone(j,t))mc[matStage(S(j,t.key))]++});
   const sc=[0,0,0];its.forEach(t=>sc[schStage(S(j,t.key))]++);
   return optsBanner(j)+todayHTML(needsToday(j),false)+missingHTML(missingList([j]),false)+`<div class="ovgrid hmas">
-   <div class="ovstack">${permitsHTML(j)}${inspectionsHTML(j)}</div>
+   <div class="ovstack">${permitsHTML(j)}${ufeesHTML(j)}${inspectionsHTML(j)}</div>
    ${ordersHTML(j)}
    ${boardHTML(j)}
    <section class="panel"><h3>Coming up, next 14 days</h3>${up.length?`<ul class="ovlist">${up.map(t=>item(t,dueCell(j,t))).join("")}</ul>`:`<p class="dim">No open tasks end in the next two weeks. Add end dates in a task's side panel to see them here.</p>`}</section>

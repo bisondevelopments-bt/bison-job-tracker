@@ -655,6 +655,79 @@ update public.people set role = 'crew'
 -- Dec 18: the Lot Pipeline used to save doublewides as 'manufactured'; the apps use 'mfg'.
 update public.jobs set home_type = 'mfg' where home_type = 'manufactured';
 
+-- Dec 23: Utilities box on each home (electric, water tap, sewer tap, gas, others): what's paid, and how much is still owed.
+-- Amounts are costs: only Operations, PMs and accounting can read this table. Everyone else gets paid / not paid through jt_job_utils.
+create table if not exists public.jt_utility_fees (
+  job_id      text not null references public.jobs (id) on delete cascade,
+  kind        text not null,                              -- electric, water, sewer, gas, or o-<id> for one added by hand
+  label       text,
+  status      text not null default 'due' check (status in ('due','paid')),
+  amount      numeric(12,2) check (amount >= 0),          -- null = not known yet
+  paid_on     date,
+  vendor      text,
+  updated_at  timestamptz not null default now(),
+  updated_by  uuid,
+  primary key (job_id, kind)
+);
+alter table public.jt_utility_fees enable row level security;
+drop policy if exists jt_uf_costs on public.jt_utility_fees;
+create policy jt_uf_costs on public.jt_utility_fees for all to authenticated using (public.can_see_costs()) with check (public.can_see_costs());
+revoke all on public.jt_utility_fees from anon;
+grant select, insert, update, delete on public.jt_utility_fees to authenticated;
+create or replace function public.jt_uf_stamp() returns trigger language plpgsql as $$
+begin new.updated_at := now(); new.updated_by := public.hub_person_id(); return new; end $$;
+drop trigger if exists jt_uf_stamp on public.jt_utility_fees;
+create trigger jt_uf_stamp before insert or update on public.jt_utility_fees for each row execute function public.jt_uf_stamp();
+
+-- One home's utilities: rows set by hand, plus the best match per utility from BuildTrack (approved bills) and QuickBooks (payments and bills).
+-- A bill still on the open-bills list is owed; a check, card charge or cleared bill is paid. Monthly power and water bills are left out:
+-- a match needs the utility's cost code, words like "tap" or "hook up", or to be $300 or more.
+create or replace function public.jt_job_utils(p_job text) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare v_cost boolean := public.can_see_costs(); v_hand jsonb; v_found jsonb := '[]'::jsonb;
+begin
+  if public.my_role() is null then return null; end if;
+  select coalesce(jsonb_agg(jsonb_build_object('kind', kind, 'label', label, 'status', status, 'on', paid_on, 'vendor', vendor, 'amount', case when v_cost then amount end,
+         'set_on', (updated_at at time zone 'America/Chicago')::date) order by kind), '[]'::jsonb) into v_hand from public.jt_utility_fees where job_id = p_job;
+  if to_regclass('public.bt_qb_txn') is not null and to_regclass('public.bt_invoices') is not null and to_regclass('public.bt_ap_bills') is not null and to_regclass('public.bt_bill_costs') is not null then
+    with raw as (
+      select 'bill' src, i.vendor who, i.invoice_date d, i.amount, i.invoice_number num, i.cost_code_id code, coalesce(i.notes, '') memo,
+             i.payment_status = 'paid' paid, i.qb_id is not null posted, true util
+        from public.bt_invoices i where i.job_id = p_job and i.status = 'approved' and i.cost_code_id in ('cc-2301','cc-2302','cc-2306','cc-2308','cc-2309')
+      union all
+      select 'quickbooks', t.name, t.txn_date, t.amount, t.doc_num, null, coalesce(t.memo, ''), t.txn_type <> 'Bill', true, t.account ilike '%utilit%'
+        from public.bt_qb_txn t where t.job_id = p_job and t.txn_type in ('Bill','Check','Expense','Credit Card Expense')
+      union all
+      select 'quickbooks', c.name, c.txn_date, c.amount, c.doc_num, c.cost_code_id, coalesce(c.memo, ''), c.txn_type <> 'Bill', true,
+             coalesce(c.account, '') ilike '%utilit%' or c.cost_code_id in ('cc-2301','cc-2302','cc-2306','cc-2308','cc-2309')
+        from public.bt_bill_costs c where c.job_id = p_job and c.kind = 'cost' and not c.gone and c.txn_type <> 'Vendor credit'
+    ), r as (
+      select raw.*, lower(coalesce(who, '') || ' ' || memo) t,
+             paid or (posted and not exists (select 1 from public.bt_ap_bills b where b.status = 'open' and b.open_balance > 0 and lower(btrim(b.vendor)) = lower(btrim(raw.who))
+                      and (b.num = raw.num or (b.num is null and b.open_balance = raw.amount)))) is_paid
+        from raw where util and amount > 0 and coalesce(btrim(who), '') <> ''
+    ), k as (
+      select r.*, case
+          when code in ('cc-2301','cc-2308') then 'electric' when code = 'cc-2302' then 'water' when code = 'cc-2306' then 'sewer' when code = 'cc-2309' then 'gas'
+          when t ~ 'electric|\m(emc|tcemc|nes)\M|upper cumberland' then 'electric'
+          when t ~ '\mgas\M|propane' then 'gas'
+          when t ~ 'sewer' and t ~ 'water' then 'both'
+          when t ~ 'sewer' then 'sewer'
+          when t ~ 'water|utility d|jcud' then 'water'
+          when t ~ 'city of' then 'both' end kind,
+        (code is not null or t ~ '\m(tap|hook|pole|connection|service fee|meter)') sure
+        from r
+    ), best as (
+      select distinct on (kind) * from k where kind is not null and (sure or amount >= 300) order by kind, sure desc, is_paid desc, amount desc, d desc
+    )
+    select coalesce(jsonb_agg(jsonb_build_object('kind', kind, 'status', case when is_paid then 'paid' else 'due' end, 'on', case when is_paid then d end, 'vendor', who,
+           'amount', case when v_cost then amount end, 'src', src)), '[]'::jsonb) into v_found from best;
+  end if;
+  return jsonb_build_object('can_edit', v_cost, 'hand', v_hand, 'found', v_found);
+end $$;
+revoke all on function public.jt_job_utils(text) from public, anon;
+grant execute on function public.jt_job_utils(text) to authenticated;
+
 -- Hub version: BuildTrack and the Lot Pipeline say which version their database script needs
 -- ("-- needs-hub-version: N" at the top), and their deploys wait for it. Raise it (date + 2 digits) whenever
 -- this file adds something an app's script relies on.

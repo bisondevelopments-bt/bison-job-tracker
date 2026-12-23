@@ -655,11 +655,11 @@ update public.people set role = 'crew'
 -- Dec 18: the Lot Pipeline used to save doublewides as 'manufactured'; the apps use 'mfg'.
 update public.jobs set home_type = 'mfg' where home_type = 'manufactured';
 
--- Dec 23: Utilities box on each home (electric, water tap, sewer tap, gas, others): what's paid, and how much is still owed.
+-- Dec 23: Permits & Utilities box on each home (permits, electric, water tap, sewer tap, gas, others): what's paid, and how much is still owed.
 -- Amounts are costs: only Operations, PMs and accounting can read this table. Everyone else gets paid / not paid through jt_job_utils.
 create table if not exists public.jt_utility_fees (
   job_id      text not null references public.jobs (id) on delete cascade,
-  kind        text not null,                              -- electric, water, sewer, gas, or o-<id> for one added by hand
+  kind        text not null,                              -- electric, water, sewer, gas, p-<permit id>, or o-<id> for one added by hand
   label       text,
   status      text not null default 'due' check (status in ('due','paid')),
   amount      numeric(12,2) check (amount >= 0),          -- null = not known yet
@@ -699,22 +699,33 @@ begin
   if to_regclass('public.bt_qb_txn') is not null and to_regclass('public.bt_invoices') is not null and to_regclass('public.bt_ap_bills') is not null and to_regclass('public.bt_bill_costs') is not null then
     with raw as (
       select 'bill' src, i.vendor who, i.invoice_date d, i.amount, i.invoice_number num, i.cost_code_id code, coalesce(i.notes, '') memo,
-             i.payment_status = 'paid' paid, i.qb_id is not null posted, true util
-        from public.bt_invoices i where i.job_id = p_job and i.status = 'approved' and i.cost_code_id in ('cc-2301','cc-2302','cc-2306','cc-2308','cc-2309')
+             i.payment_status = 'paid' paid, i.qb_id is not null posted, i.cost_code_id <> 'cc-1001' util, i.cost_code_id = 'cc-1001' perm
+        from public.bt_invoices i where i.job_id = p_job and i.status = 'approved' and i.cost_code_id in ('cc-2301','cc-2302','cc-2306','cc-2308','cc-2309','cc-1001')
       union all
-      select 'quickbooks', t.name, t.txn_date, t.amount, t.doc_num, null, coalesce(t.memo, ''), t.txn_type <> 'Bill', true, t.account ilike '%utilit%'
+      select 'quickbooks', t.name, t.txn_date, t.amount, t.doc_num, null, coalesce(t.memo, ''), t.txn_type <> 'Bill', true, t.account ilike '%utilit%', t.account ilike 'Job Permits%'
         from public.bt_qb_txn t where t.job_id = p_job and t.txn_type in ('Bill','Check','Expense','Credit Card Expense')
       union all
       select 'quickbooks', c.name, c.txn_date, c.amount, c.doc_num, c.cost_code_id, coalesce(c.memo, ''), c.txn_type <> 'Bill', true,
-             coalesce(c.account, '') ilike '%utilit%' or c.cost_code_id in ('cc-2301','cc-2302','cc-2306','cc-2308','cc-2309')
+             coalesce(c.account, '') ilike '%utilit%' or c.cost_code_id in ('cc-2301','cc-2302','cc-2306','cc-2308','cc-2309'),
+             coalesce(c.account, '') ilike '%Job Permits%' or c.cost_code_id = 'cc-1001' or coalesce(c.item, '') ilike '%permit%'
         from public.bt_bill_costs c where c.job_id = p_job and c.kind = 'cost' and not c.gone and c.txn_type <> 'Vendor credit'
     ), r as (
       select raw.*, lower(coalesce(who, '') || ' ' || memo) t,
              paid or (posted and not exists (select 1 from public.bt_ap_bills b where b.status = 'open' and b.open_balance > 0 and lower(btrim(b.vendor)) = lower(btrim(raw.who))
                       and (b.num = raw.num or (b.num is null and b.open_balance = raw.amount)))) is_paid
-        from raw where util and amount > 0 and coalesce(btrim(who), '') <> ''
+        from raw where (util or perm) and amount > 0 and coalesce(btrim(who), '') <> ''
     ), k as (
       select r.*, case
+          -- permits: 'p-' + the permit's id in the app; p-mp = one payment for HVAC and plumbing together
+          when perm and t ~ '911|apprais|warranty|inspection fee' then null
+          when perm and t ~ 'septic' or perm and t ~ 'tdec' and amount >= 300 then 'p-sewer'
+          when perm and t ~ 'mechanical|hvac' and t ~ 'plumbing' then 'p-mp'
+          when perm and t ~ 'mechanical|hvac' then 'p-hvac'
+          when perm and t ~ 'plumbing' then 'p-plumbing'
+          when perm and t ~ 'elec_res_permit|elet_res_permit|electrical permit' then 'p-electrical'
+          when perm and t ~ '\mgas\M' then 'p-gas'
+          when perm and (t ~ 'building permit' or (t ~ 'county|city of' and amount >= 600)) then 'p-building'
+          when perm then null
           when code in ('cc-2301','cc-2308') then 'electric' when code = 'cc-2302' then 'water' when code = 'cc-2306' then 'sewer' when code = 'cc-2309' then 'gas'
           when t ~ 'electric|\m(emc|tcemc|nes)\M|upper cumberland' then 'electric'
           when t ~ '\mgas\M|propane' then 'gas'
@@ -725,10 +736,13 @@ begin
         (code is not null or t ~ '\m(tap|hook|pole|connection|service fee|meter)') sure
         from r
     ), best as (
-      select distinct on (kind) * from k where kind is not null and (code is not null or amount >= case when sure then 150 else 300 end) order by kind, sure desc, is_paid desc, amount desc, d desc
+      select distinct on (kind) k.*,
+             -- the state bills electrical permits and inspections $35 at a time, so those add up
+             case when kind = 'p-electrical' then sum(amount) filter (where is_paid) over (partition by kind) end summed, max(d) over (partition by kind) last_d
+        from k where kind is not null and (perm or code is not null or amount >= case when sure then 150 else 300 end) order by kind, sure desc, is_paid desc, amount desc, d desc
     )
-    select coalesce(jsonb_agg(jsonb_build_object('kind', kind, 'status', case when is_paid then 'paid' else 'due' end, 'on', case when is_paid then d end, 'vendor', who,
-           'amount', case when v_cost then amount end, 'src', src)), '[]'::jsonb) into v_found from best;
+    select coalesce(jsonb_agg(jsonb_build_object('kind', kind, 'status', case when is_paid then 'paid' else 'due' end, 'on', case when is_paid then case when kind = 'p-electrical' then last_d else d end end, 'vendor', who,
+           'amount', case when v_cost then coalesce(summed, amount) end, 'src', src)), '[]'::jsonb) into v_found from best;
   end if;
   return jsonb_build_object('can_edit', v_cost, 'hand', v_hand, 'found', v_found);
 end $$;

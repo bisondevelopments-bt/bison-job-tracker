@@ -2231,7 +2231,7 @@ function contactRowsHTML(areaId,list){
    <td><button type="button" class="linkbtn" data-acrm="${areaId}|${cid}">Remove</button></td></tr>`).join("");
 }
 /* ===== Contacts: one searchable list of everyone - company contacts, area inspectors/offices, and each home's subs ===== */
-const CTYPES=["Sub","Inspector","Supplier","Utility","Office","Other"];
+const CTYPES=["Sub","Inspector","Supplier","Utility","Lender","Office","Other"];
 function areaType(role){const r=(role||"").toLowerCase();return /inspect/.test(r)?"Inspector":/utilit|water|sewer|electric util|gas util/.test(r)?"Utility":"Office"}
 // the people at a company; older contacts kept one name/phone/email on the company itself
 function peopleOf(c){const l=Object.entries(c.people||{}).filter(([,v])=>v).map(([id,v])=>({id,...v})).sort((a,b)=>(b.primary?1:0)-(a.primary?1:0)||(a.order||0)-(b.order||0));
@@ -3307,6 +3307,7 @@ function ccardHTML(){
     g+=`<div class="ccgrp">${x.name?`<div class="ccperson"><b>${esc(x.name)}</b>${x.role?`<small>${esc(x.role)}</small>`:""}${x.primary&&ppl.length>1?`<small class="ccprim">Primary contact</small>`:""}${ccSub&&x.id===m.pid?`<small class="ccmain">On this home</small>`:""}</div>`:""}${x.phone?row("mobile",fmtPhone(x.phone),"tel:"+telOf(x.phone)):""}${x.email?row("email",x.email,"mailto:"+x.email):""}</div>`}
   const facts=[...m.facts,...(m.types?[["type",m.types]]:[]),...(m.role&&m.role!==m.line?[["trades",m.role]]:[]),...(m.area?[["area",m.area]]:[])];
   if(facts.length)g+=`<div class="ccgrp">${facts.map(([a,b])=>row(a,b)).join("")}</div>`;
+  {const df=c&&c.drawFee;if(df&&(+df.flat||+df.pct))g+=`<div class="ccgrp">${row("draw fee",[+df.flat?"$"+(+df.flat).toFixed(2)+" per draw":"",+df.pct?(+df.pct)+"% of each draw":""].filter(Boolean).join(" + "))}</div>`;}
   if(m.notes)g+=`<div class="ccgrp">${row("notes",m.notes)}</div>`;
   if(!ph&&!mail)g+=`<p class="dim" style="text-align:center;margin:0">No phone or email yet.${c?" Tap Edit to add them.":""}</p>`;
   if(m.extra)g+=`<div class="ccgrp">${m.extra}</div>`;
@@ -3336,7 +3337,7 @@ document.addEventListener("click",e=>{
 document.addEventListener("keydown",e=>{if(e.key==="Escape"){const a=document.querySelector("#ccPanel .ccask");if(a){a.remove();e.stopPropagation()}}},true);
 function ccStartEdit(id){
   const c=contacts.find(x=>x.id===id);if(!c)return;const leg=peopleOf(c).some(x=>x.legacy);
-  ccDraft={id,company:c.company||"",types:Array.isArray(c.types)&&c.types.length?[...c.types]:[c.type||"Sub"],role:c.role||"",phone:leg?"":c.phone||"",email:leg?"":c.email||"",area:c.area||"",notes:c.notes||"",
+  ccDraft={id,drawFlat:c.drawFee&&c.drawFee.flat!=null?String(c.drawFee.flat):"",drawPct:c.drawFee&&c.drawFee.pct!=null?String(c.drawFee.pct):"",company:c.company||"",types:Array.isArray(c.types)&&c.types.length?[...c.types]:[c.type||"Sub"],role:c.role||"",phone:leg?"":c.phone||"",email:leg?"":c.email||"",area:c.area||"",notes:c.notes||"",
     people:peopleOf(c).map(x=>({pid:x.legacy?"":x.id,name:x.name||"",role:x.role||"",phone:x.phone||"",email:x.email||"",primary:!!x.primary})),showPhone:!!(!leg&&c.phone),showEmail:!!(!leg&&c.email)};
   ccPaint();setTimeout(()=>{const f=document.querySelector("#ccPanel .cced-name");if(f)f.focus()},60)}
 function ccEditHTML(){
@@ -3354,6 +3355,7 @@ function ccEditHTML(){
   g+=`<div class="ccgrp"><div class="ccerow ccwide"><small>type</small><div class="cctypes">${CTYPES.map(t=>`<button type="button" class="${d.types.includes(t)?"on":""}" data-cctype="${t}" aria-pressed="${d.types.includes(t)}">${t}</button>`).join("")}</div></div>
     ${line("trades",`<input class="ccin" data-cce="role" data-tradepick="1" autocomplete="off" value="${esc(d.role)}" placeholder="Pick trades" aria-label="Trades">`)}
     ${line("area",`<input class="ccin" data-cce="area" list="ccAreaList" value="${esc(d.area)}" placeholder="County or area they cover" aria-label="Area"><datalist id="ccAreaList">${allAreas().map(a=>`<option value="${esc(a.name)}">`).join("")}</datalist>`)}</div>
+   ${d.types.includes("Lender")?`<div class="ccgrp">${line("$ per draw",inp("drawFlat",d.drawFlat,"Flat fee each draw, like 75","text"))}${line("% of draw",inp("drawPct",d.drawPct,"Percent of each draw, like 0.5","text"))}<p class="dim small" style="margin:4px 12px 8px">BuildTrack uses this to work out the draw fee on every draw for homes with this lender.</p></div>`:""}
    <div class="ccgrp"><div class="ccerow ccwide"><small>notes</small><textarea class="ccin" data-cce="notes" rows="3" placeholder="Pay terms, best time to call…" aria-label="Notes">${esc(d.notes)}</textarea></div></div>
    <div class="ccgrp"><button type="button" class="ccdanger" data-ccdel="${d.id}">Delete Contact</button></div>`;
   return`<div class="cchead"><button type="button" class="cclink" data-cccancel="1">Cancel</button><button type="button" class="cclink ccdone" data-ccsave="1">Done</button></div>
@@ -3370,7 +3372,8 @@ async function ccSave(){
   if(!d.company.trim()&&!Object.values(people).some(v=>v&&v.name)){toast("Enter a company or a person's name");return}
   const seen=new Set(),role=d.role.split(/[,;]+/).map(x=>x.trim()).filter(x=>x&&!seen.has(x.toLowerCase())&&seen.add(x.toLowerCase())).join(", ");
   const types=d.types.length?d.types:["Other"];
-  const patch={company:d.company.trim(),name:"",types,type:types[0],role,phone:d.showPhone?d.phone.trim():"",email:d.showEmail?d.email.trim():"",area:d.area.trim(),notes:d.notes.trim(),people};
+  const fee=v=>{const n=parseFloat(String(v||"").replace(/[$,%\s]/g,""));return Number.isFinite(n)&&n>=0?Math.round(n*10000)/10000:0;};
+  const patch={company:d.company.trim(),name:"",types,type:types[0],role,...(types.includes("Lender")?{drawFee:{flat:fee(d.drawFlat),pct:fee(d.drawPct)}}:{}),phone:d.showPhone?d.phone.trim():"",email:d.showEmail?d.email.trim():"",area:d.area.trim(),notes:d.notes.trim(),people};
   ccDraft=null;try{await contactStore.update(d.id,patch);
     const ar=allAreas().find(a=>normArea(a.name)===normArea(patch.area));
     if(ar&&patch.area&&normArea(patch.area)!==normArea(old.area)&&!acLinked(ar.id).has(d.id))await acAttach(ar.id,d.id);else toast("Saved")}catch(e){report(e)}ccPaint();

@@ -408,7 +408,7 @@ dialog{max-height:92vh;overflow:auto}
 .plink{font-size:12px;font-weight:600;color:var(--blue);margin:0;padding:0}
 /* needs you today */
 .needs{background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--red);border-radius:8px;padding:10px 16px;margin-bottom:14px}
-.needs.clear{border-left-color:var(--green)}
+.needs.clear{border-left-color:var(--green)}.needs.miss{border-left-color:var(--yellow)}.miss .ntxt{white-space:normal}.miss .linkbtn{margin-left:0;padding-left:0}
 .todayh{display:flex;align-items:baseline;gap:10px;margin-bottom:4px}
 .todayh h3{font-size:18px;margin:0}
 .needs p{margin:2px 0}
@@ -1878,6 +1878,7 @@ function homeHTML(){
     <div class="hright">${notesTileHTML(act)}</div>
    </div></div>
    <div class="body">
+   ${missingHTML(missingList(act),true)}
    <div class="ovgrid hmas" style="margin-top:12px">
     <section class="panel" style="grid-column:1/-1"><h3>Homes</h3>
      <ul class="ovlist hlist"><li class="hl-h" aria-hidden="true"><span>Home</span><span>Next up</span><span class="hl-prh">Progress</span><span class="hl-dueh">Days until due</span><span>Status</span></li>
@@ -1898,7 +1899,7 @@ function mineHTML(){
   const mine=myJobs();
   if(!mine.length)return h+`<div class="body"><div class="empty"><h3>No homes assigned to ${esc(me)}</h3><p>Open a home and tap the gear at the top right, then pick a project manager.</p></div></div>`;
   const urgent=mine.flatMap(needsToday).sort((a,b)=>a.rank-b.rank);
-  return h+`<div class="body">${todayHTML(urgent,true)}<div style="margin-top:16px">${homesTable(mine)}</div></div>`;
+  return h+`<div class="body">${todayHTML(urgent,true)}${missingHTML(missingList(mine),true)}<div style="margin-top:16px">${homesTable(mine)}</div></div>`;
 }
 
 function ck(j,key,f,label,cls=""){const v=!!S(j,key)[f];return`<label class="ck ${cls}"><input type="checkbox" data-j="${j.id}" data-k="${key}" data-f="${f}" ${v?"checked":""}><span>${esc(label)}</span></label>`}
@@ -2992,7 +2993,8 @@ function needsToday(j){
     if(matStage(x)===2&&x.delivDate&&diff(TODAY,x.delivDate)<=1)add(x.delivDate<TODAY?0:1,"deliv",x.delivDate<TODAY?"Delivery overdue":"Delivery",`${t.name} · ${whenTxt(x.delivDate)}`,ref);
     if(SUBBED.has(t.key)&&x.expStart&&schStage(x)===0&&diff(TODAY,x.expStart)<=SOON_DAYS)add(x.expStart<TODAY?0:1,"start",x.expStart<TODAY?"Sub start passed":"Sub starting soon",`${t.name} · expected to start ${whenTxt(x.expStart)}`,ref);
     if(schStage(x)===1&&x.schedDate&&diff(TODAY,x.schedDate)<=1&&diff(TODAY,x.schedDate)>=0)add(1,"start","Starts",`${t.name} · ${whenTxt(x.schedDate)}`,ref);
-    for(const s of t.subs){const y=S(j,s.key);if(s.f.includes("pf")&&inspStage(y)===2&&y.pf!=="pass"&&y.pf!=="fail"&&y.schedDate&&diff(TODAY,y.schedDate)<=SOON_DAYS)
+    for(const s of t.subs){const y=S(j,s.key);if(s.f.includes("pf")&&inspStage(y)===1&&!y.pf)add(1,"insp","Needs scheduling",`${t.name} inspection${y.ireqOn?" · asked for "+fmt(y.ireqOn):""}`,ref);
+      if(s.f.includes("pf")&&inspStage(y)===2&&y.pf!=="pass"&&y.pf!=="fail"&&y.schedDate&&diff(TODAY,y.schedDate)<=SOON_DAYS)
       add(y.schedDate<TODAY?0:1,"insp","Inspection",`${t.name} · ${whenTxt(y.schedDate)}${y.schedDate<TODAY?", no result yet":""}`,ref)}
   }
   for(const[id,td]of todoList(j))if(!td.done&&td.due&&td.due<=TODAY)add(td.due<TODAY?0:1,"todo",td.due<TODAY?"Overdue to-do":"To-do",`${td.text} · ${whenTxt(td.due)}`,"",{todo:true});
@@ -3005,6 +3007,27 @@ function todayHTML(list,showHome){
    ${list.length?`<ul class="tlist">${list.map(row).join("")}</ul>`:`<p class="dim">No late tasks, failed inspections, or deliveries, inspections, starts or to-dos due today or tomorrow.</p>`}</section>`;
 }
 
+/* ===== Still missing: setup items (permits, 911 address, electric, water tap, 811...) not checked off yet =====
+   Worked out live from the Pre-Build checklist. Homes that are already building come first. Gas is "if needed", so it isn't counted. */
+const MISS_NAMES=[[/septic permit/i,"Septic permit"],[/sewer tap/i,"Sewer tap"],[/building permit/i,"Building permit"],[/911 address/i,"911 address"],[/electrical account/i,"Electric account / temp pole"],[/water tap/i,"Water tap"],[/dumpster/i,"Dumpster"],[/portajohn|port-a/i,"Port-a-john"],[/call 811/i,"811"]];
+function missingOf(j){
+  const pre=allItems(j).find(t=>t.key===PRE_KEY);if(!pre||isNA(j,pre)||isDone(j,pre))return null;
+  const items=pre.subs.filter(s=>!/if needed/i.test(s.name)&&!subDone(j,s)&&!S(j,s.key).na).map(s=>(MISS_NAMES.find(([re])=>re.test(s.name))||[,s.name])[1]);
+  if(!items.length)return null;
+  return{j,items,building:!!j.footerDate||allItems(j).some(t=>t.key!==PRE_KEY&&isDone(j,t)&&!isNA(j,t)),ref:j.id+"|"+pre.key};
+}
+const missingList=js=>js.map(missingOf).filter(Boolean).sort((a,b)=>b.building-a.building||a.j.name.localeCompare(b.j.name,undefined,{numeric:true}));
+let missAll=false;
+function missingHTML(list,showHome){
+  if(!list.length)return"";
+  const max=8,shown=showHome&&!missAll?list.slice(0,max):list;
+  return`<section class="needs miss"><div class="todayh"><h3>Still missing</h3><span class="dim small">${showHome?`${list.length} home${list.length===1?"":"s"}`:list[0].building?"This home is already building":"Before it starts"}</span></div>
+   <ul class="tlist">${shown.map(m=>`<li class="${m.building?"nt-late":""}">${showHome?`<span class="ntag">${m.building?"Building now":"Not started"}</span>`:""}<button type="button" class="ntxt" data-open="${m.ref}">${showHome?`<b>${esc(m.j.name)}</b> `:""}${esc(m.items.join(", "))}</button></li>`).join("")}</ul>
+   ${showHome&&list.length>max?`<button type="button" class="linkbtn plain" data-missall>${missAll?"Show fewer":`Show all ${list.length}`}</button>`:""}
+   <p class="dim small">Already done? Tap it and check it off.</p></section>`;
+}
+document.addEventListener("click",e=>{if(e.target.closest("[data-missall]")){missAll=!missAll;render()}});
+
 /* ===== Overview tab ===== */
 function overviewTabHTML(j){
   const its=allItems(j).filter(t=>!isNA(j,t));
@@ -3012,7 +3035,7 @@ function overviewTabHTML(j){
   const item=(t,right)=>`<li data-open="${j.id}|${t.key}"><span>${esc(t.name)}</span>${right}</li>`;
   const mc=[0,0,0,0,0];its.forEach(t=>{if(!isDone(j,t))mc[matStage(S(j,t.key))]++});
   const sc=[0,0,0];its.forEach(t=>sc[schStage(S(j,t.key))]++);
-  return optsBanner(j)+todayHTML(needsToday(j),false)+`<div class="ovgrid hmas">
+  return optsBanner(j)+todayHTML(needsToday(j),false)+missingHTML(missingList([j]),false)+`<div class="ovgrid hmas">
    <div class="ovstack">${permitsHTML(j)}${inspectionsHTML(j)}</div>
    ${ordersHTML(j)}
    ${boardHTML(j)}

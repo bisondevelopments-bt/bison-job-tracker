@@ -56,6 +56,9 @@ SCHEDULE.forEach(p=>{p.items=p.tasks.map(([name,f,subs,cond,okey])=>{const key=p
   return{key,name,f,cond,phase:p.id,subs:(subs||[]).map(s=>{const[n,sf,sc,ok]=Array.isArray(s)?s:[s,["done"]];return{key:key+"--"+(ok||slug(n)),name:n,f:sf||["done"],cond:sc}})}})});
 const OPTIONS=[
  {id:"area",q:"What's the address?",short:"Address",type:"place",hint:"The county fills in from the ZIP. It's used to match the right inspectors and contacts for this home."},
+ // spec = the bank pays by draws, custom = the customer gets invoices. BuildTrack bills from this. Asked in Setup File (setup:true keeps it out of
+ // the new-home questions and the "answers missing" banner); it can also be set in Edit home.
+ {id:"saleType",q:"Is this a spec home or a custom?",short:"Spec or custom",setup:true,choices:[["spec","Spec home"],["custom","Custom home"]]},
  {id:"homeType",q:"What type of home?",short:"Home type",choices:[["site","Site built"],["mfg","Manufactured"]]},
  {id:"foundation",q:"Crawl space or slab?",short:"Foundation",choices:[["crawl","Crawl space"],["slab","Slab"]],when:{homeType:"site"}},
  {id:"porch",q:"What type of porches?",short:"Porches",choices:[["wood","Wood"],["concrete","Concrete"],["both","Both"],["none","None"]],when:{homeType:"site"}},

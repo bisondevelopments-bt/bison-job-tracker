@@ -57,7 +57,7 @@ dialog#fsDlg{width:min(620px,96vw);box-sizing:border-box}.fsdlg{min-width:0;gap:
 .fsprog{display:flex;gap:4px;list-style:none;margin:0;padding:0}.fsprog li{flex:1;height:6px;border-radius:3px;background:var(--line)}.fsprog .ok{background:var(--green)}.fsprog .on{background:var(--yellow)}.fsstep{font-size:13px;color:var(--muted)}
 .fspicks{display:grid;gap:6px}.fspicks label{display:flex;align-items:center;gap:12px;padding:11px 12px;border:1px solid var(--line);border-radius:8px;cursor:pointer;min-width:0}.fspicks label.on{border-color:var(--yellow);box-shadow:inset 0 0 0 1px var(--yellow)}.fspicks input{width:20px;height:20px;flex:none;margin:0}.fspicks span{min-width:0}.fspicks b{display:block;overflow-wrap:anywhere}.fspicks small,.fssum small{display:block;color:var(--muted);font-size:13px;overflow-wrap:anywhere}
 .fsmore{align-items:end}.fslinks{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center}.fsnote{padding:9px 12px;border-radius:8px;background:var(--panel2);border:1px solid var(--line);font-size:14px}.fsnote.ok{border-color:var(--green)}.fserr{color:var(--red);font-weight:600}
-.fsclaude{width:100%;min-height:46px;font-size:16px}.fspre{margin:0;padding:12px;background:var(--panel2);border:1px solid var(--line);border-radius:8px;font:13px/1.5 var(--font);white-space:pre-wrap;overflow-wrap:anywhere}
+.fssale{border:0;padding:0;margin:0;min-width:0}.fssale legend{padding:0;margin:0 0 6px;font-weight:700}.fssale small{display:block;margin-top:6px}.fsclaude{width:100%;min-height:46px;font-size:16px}.fspre{margin:0;padding:12px;background:var(--panel2);border:1px solid var(--line);border-radius:8px;font:13px/1.5 var(--font);white-space:pre-wrap;overflow-wrap:anywhere}
 .fsacts{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;position:sticky;bottom:0;background:var(--panel);padding:10px 0 2px;border-top:1px solid var(--line)}.fsacts .btn{min-height:44px}.fsright{display:flex;gap:8px;flex-wrap:wrap}
 .fssum{list-style:none;margin:0;padding:0;border:1px solid var(--line);border-radius:8px}.fssum li+li{border-top:1px solid var(--line)}.fssum button{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;gap:12px;width:100%;padding:10px 12px}.fssum button:focus-visible{outline:2px solid var(--yellow)}.fssum i{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-weight:700;font-size:13px;background:var(--yellow);color:#1D2733;flex:none}.fssum i.ok{background:var(--green);color:#fff}
 .undorow{position:sticky;top:0;z-index:40;display:flex;align-items:center;gap:10px;padding:8px 28px 0;pointer-events:none}
@@ -1284,6 +1284,9 @@ const slug=s=>s.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");
 // `when` = only ask this question when an earlier answer matches. `multi` = pick any that apply.
 const OPTIONS=[
  {id:"area",q:"What's the address?",short:"Address",type:"place",hint:"The county fills in from the ZIP. It's used to match the right inspectors and contacts for this home."},
+ // spec = the bank pays by draws, custom = the customer gets invoices. BuildTrack bills from this. Asked in Setup File (setup:true keeps it out of
+ // the new-home questions and the "answers missing" banner); it can also be set in Edit home.
+ {id:"saleType",q:"Is this a spec home or a custom?",short:"Spec or custom",setup:true,choices:[["spec","Spec home"],["custom","Custom home"]]},
  {id:"homeType",q:"What type of home?",short:"Home type",choices:[["site","Site built"],["mfg","Manufactured"]]},
  {id:"foundation",q:"Crawl space or slab?",short:"Foundation",choices:[["crawl","Crawl space"],["slab","Slab"]],when:{homeType:"site"}},
  {id:"porch",q:"What type of porches?",short:"Porches",choices:[["wood","Wood"],["concrete","Concrete"],["both","Both"],["none","None"]],when:{homeType:"site"}},
@@ -3504,7 +3507,7 @@ function inspCallBtn(j,s){
   return`<button type="button" class="inspcall st${i}" data-isched="${j.id}|${s.key}" title="${["Tap to request this inspection (sends it to operations to call or email it in)","Tap when the inspection is scheduled","Tap to clear"][i]}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h11l3 3v15H5z"/><path d="M9 12l2 2l4-4"/></svg>${lab}</button>${noteIcon(x)}`;
 }
 function optsBanner(j){
-  const u=OPTIONS.filter(o=>asked(j,o)&&!answered(j,o));
+  const u=OPTIONS.filter(o=>!o.setup&&asked(j,o)&&!answered(j,o));
   const mfg="";
   if(!u.length)return mfg;
   return mfg+`<div class="optwarn" title="${esc(u.map(o=>o.short).join(", "))} not set yet, so this home shows every option's tasks"><span>${u.length} setup answer${u.length===1?"":"s"} missing</span><button class="linkbtn plain" data-act="editjob">Answer now</button></div>`;
@@ -3619,7 +3622,7 @@ function closeDrawer(){drawerFor=null;const d=$("#drawer");d.classList.remove("o
 /* ===== Home dialog ===== */
 /* New home: step-by-step setup, one question per page. Edit home: one form with every answer. */
 let wiz=null;
-function wizSteps(){return["basics",...OPTIONS.filter(o=>asked(wiz.data,o)).map(o=>o.id),...(assetsApi?["files"]:[]),"review"]}
+function wizSteps(){return["basics",...OPTIONS.filter(o=>!o.setup&&asked(wiz.data,o)).map(o=>o.id),...(assetsApi?["files"]:[]),"review"]}
 function readOpt(o,fd){if(o.multi)return fd.getAll("opt-"+o.id);
   if(o.type==="place"){const g=k=>(fd.get("opt-area-"+k)||"").trim();
     return{street:g("street"),city:g("city"),state:g("state").toUpperCase(),zip:g("zip"),county:normCounty(g("county")),inCity:fd.get("opt-area-incity")==="1"}}
@@ -3645,7 +3648,7 @@ function optInputs(o,cur,cls){
     ${o.presets?`<div class="presets" role="group" aria-label="Common choices">${o.presets.map(n=>`<button type="button" class="btn" data-preset="${n}" data-for="opt-${o.id}">${n}</button>`).join("")}</div>`:""}</div>`;
   const type=o.multi?"checkbox":"radio";
   return`<div class="${cls}">${o.choices.map(([v,l])=>{const on=o.multi?Array.isArray(cur)&&cur.includes(v):cur===v;
-    return`<label><input type="${type}" name="opt-${o.id}" value="${v}" ${on?"checked":""} ${o.multi?"":"required"}><span>${esc(l)}</span></label>`}).join("")}</div>`;
+    return`<label><input type="${type}" name="opt-${o.id}" value="${v}" ${on?"checked":""} ${o.multi||o.setup?"":"required"}><span>${esc(l)}</span></label>`}).join("")}</div>`;
 }
 function renderWiz(){
   const steps=wizSteps(),cur=steps[wiz.i],n=steps.length,d=wiz.data;
@@ -4952,7 +4955,7 @@ const FS_CREW=["Excavation","Septic / Sewer","Plumbing","HVAC"];
 let FS=null;
 const fsCan=()=>["admin","project_manager","field_supervisor"].includes((window.jtHub||{}).role);
 const fsRec=(j,id)=>((j.setup||{}).steps||{})[id]||{};
-const fsHandled=(j,id)=>id==="info"?!!(j.setup&&j.setup.info):!!fsRec(j,id).how;
+const fsHandled=(j,id)=>id==="info"?!!(j.setup&&j.setup.info&&optVal(j,"saleType")):!!fsRec(j,id).how;
 const fsNeeded=()=>FS_STEPS.filter(s=>s.id!=="finish");
 // Shows once the lot has closed: not before the closing date, and not on homes already past setup
 function fsBtnHTML(j){
@@ -4972,7 +4975,7 @@ function fsOpen(jid){
   // the site contact's phone is remembered from the last home that had the same person
   const who=i.contact||j.super||j.pm||me||"",past=jobs.filter(o=>o.setup&&o.setup.info&&o.setup.info.contact===who&&o.setup.info.phone).sort((x,y)=>String(y.setup.info.on||"").localeCompare(String(x.setup.info.on||"")))[0];
   FS={jid,step:"info",mode:"pick",busy:false,msg:"",q:"",add:null,
-    info:{street:a.street||"",city:a.city||"",state:a.state||"TN",zip:a.zip||"",county:normCounty(a.county||""),need:i.need||"",contact:who,phone:i.phone||(past?past.setup.info.phone:""),access:i.access||"",lender:i.lender||""},pick:{},size:fsRec(j,"dumpster").size||"",crew:{},dig:null,mail:null};
+    info:{sale:optVal(j,"saleType"),street:a.street||"",city:a.city||"",state:a.state||"TN",zip:a.zip||"",county:normCounty(a.county||""),need:i.need||"",contact:who,phone:i.phone||(past?past.setup.info.phone:""),access:i.access||"",lender:i.lender||""},pick:{},size:fsRec(j,"dumpster").size||"",crew:{},dig:null,mail:null};
   if(j.setup&&j.setup.info){const nx=FS_STEPS.find(s=>s.id!=="finish"&&!fsHandled(j,s.id));FS.step=nx?nx.id:"finish"}
   fsEnter();fsPaint();
 }
@@ -5071,6 +5074,7 @@ function fsPaint(){const d=fsEl(),j=fsJob();if(!j){fsClose();return}const st=FS_
     acts=btn("unmail","Back")+`<span class="fsright">${btn("called","I called them")}${btn("send",FS.busy?"Sending…":"Send and continue",1)}</span>`}
   else if(st.id==="info"){
     b=`<h3>Check the job details</h3><p class="dim small">These go into every email, so make sure the address is right. No 911 address yet? Put the road and lot number; the next step asks the county for one.</p>
+      <fieldset class="fssale"><legend>Is this a spec home or a custom? *</legend><div class="seg">${[["spec","Spec home"],["custom","Custom home"]].map(([v,l])=>`<label><input type="radio" name="fssale" data-fsi="sale" value="${v}" ${FS.info.sale===v?"checked":""}><span>${l}</span></label>`).join("")}</div><small class="dim">Spec: we bill the bank with draws. Custom: we bill the customer with invoices.</small></fieldset>
       ${f("fsi","street","Street address *","123 Main St")}<div class="two">${f("fsi","city","City *")}${f("fsi","zip","ZIP","37087",'inputmode="numeric" maxlength="5"')}</div>
       <div class="two">${f("fsi","county","County")}${f("fsi","need","Need things on site by","",'type="date"')}</div>
       <div class="two">${f("fsi","contact","Site contact *","Who should they call?")}${f("fsi","phone","Their phone","615-555-0100",'type="tel"')}</div>
@@ -5139,9 +5143,10 @@ async function fsClick(a,v){const st=FS_STEPS.find(s=>s.id===FS.step),j=fsJob();
   if(a==="add"){FS.add={company:"",contact:"",phone:"",email:""};return fsPaint()}
   if(a==="addx"){FS.add=null;return fsPaint()}
   if(a==="info"){const i=FS.info;Object.keys(i).forEach(k=>i[k]=String(i[k]||"").trim());
+    if(!i.sale){FS.msg="Pick spec home or custom home.";return fsPaint()}
     if(!i.street||!i.city){FS.msg="Add the street address and city.";return fsPaint()}if(!i.contact){FS.msg="Add who they should call about the site.";return fsPaint()}
     FS.busy=true;fsPaint();const area=optVal(j,"area")||{};
-    await store.patch(j.id,{opts:{area:{street:i.street,city:i.city,state:i.state||"TN",zip:i.zip,county:i.county,inCity:area.inCity!==undefined?area.inCity:true}},setup:{info:{need:i.need,contact:i.contact,phone:i.phone,access:i.access,lender:i.lender,on:TODAY},startedOn:(j.setup||{}).startedOn||TODAY}});
+    await store.patch(j.id,{opts:{saleType:i.sale,area:{street:i.street,city:i.city,state:i.state||"TN",zip:i.zip,county:i.county,inCity:area.inCity!==undefined?area.inCity:true}},setup:{info:{need:i.need,contact:i.contact,phone:i.phone,access:i.access,lender:i.lender,on:TODAY},startedOn:(j.setup||{}).startedOn||TODAY}});
     FS.busy=false;return fsNext()}
   if(a==="addsave"){const n=FS.add;Object.keys(n).forEach(k=>n[k]=String(n[k]||"").trim());if(!n.company){FS.msg="Add the company name.";return fsPaint()}
     if(n.email&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(n.email)){FS.msg="That email doesn't look right.";return fsPaint()}

@@ -551,7 +551,8 @@ dialog#mailDlg{width:min(600px,94vw);box-sizing:border-box}.maildlg{width:auto;m
 .cnotes{margin:2px 0 0;font-size:13px;color:var(--muted);max-width:90ch}.cdnone{margin:0;font-size:13px}.cdacts{display:flex;gap:16px}
 .libh{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px}.libn{flex:1;min-width:220px;font:inherit;font-size:18px;font-weight:700;border:1px solid transparent;background:none;color:inherit;padding:4px 6px;border-radius:6px}.libn:hover,.libn:focus{border-color:var(--line);background:var(--panel)}
 .libh select{font:inherit;padding:4px 6px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:inherit}.libfiles{margin:0 0 8px}.libadd{cursor:pointer;margin-right:12px}.libnote{display:block;margin-top:6px}.btn.danger{background:var(--red);border-color:var(--red);color:#fff}
-.lendadd{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:var(--yellow-soft);border-radius:8px;padding:8px 12px;margin:6px 0 10px;font-size:14px}.lendform{border:1px solid var(--line);border-radius:8px;padding:12px;margin:6px 0 10px}.lendok{color:var(--green);margin:4px 0 8px;font-weight:600}
+.lendadd{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:var(--yellow-soft);border-radius:8px;padding:8px 12px;margin:6px 0 10px;font-size:14px}.lendform{border:1px solid var(--line);border-radius:8px;padding:12px;margin:6px 0 10px}.lendp{border:0;border-top:1px solid var(--line);padding:10px 0 4px;margin:10px 0 6px;position:relative}.lendp legend{float:left;font-weight:600;font-size:13px;color:var(--muted);padding:0;margin-bottom:6px}.lendp .two{clear:both}.lendp .two+.two{margin-top:10px}.lendp .bx{position:absolute;right:0;top:4px}
+.lendok{color:var(--green);margin:4px 0 8px;font-weight:600}
 .libpick{display:grid;gap:8px;margin-top:12px}.libtabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:6px}.libtabs button{all:unset;cursor:pointer;padding:8px 14px;font-weight:600;color:var(--muted);border-bottom:3px solid transparent;margin-bottom:-1px}.libtabs button.on{color:var(--ink,inherit);border-color:var(--yellow)}.libtabs button:focus-visible{outline:3px solid var(--yellow);outline-offset:-3px}.libtabs span{font-weight:500;font-size:13px;opacity:.75}.libtabs i{font-style:normal;font-size:12px;font-weight:700;background:var(--yellow-soft);border-radius:999px;padding:2px 8px;margin-left:6px}.body>.libtabs{margin-bottom:14px}.libopts{display:grid;gap:6px;grid-template-columns:repeat(auto-fill,minmax(240px,1fr))}
 .libopt{display:flex;align-items:center;gap:10px;text-align:left;border:1px solid var(--line);background:var(--panel);color:inherit;font:inherit;padding:8px 10px;border-radius:8px;cursor:pointer}.libopt span{display:grid}.libopt small{color:var(--muted);font-size:13px}
 .libopt .ck{width:20px;height:20px;border:2px solid var(--line);border-radius:5px;display:grid;place-items:center;font-size:13px;flex:none}.libopt.on{border-color:var(--yellow);background:var(--yellow-soft)}.libopt.on .ck{background:var(--yellow);border-color:var(--yellow);color:#1D2733}
@@ -5254,7 +5255,7 @@ function fsMail(step){const j=fsJob(),i=FS.info,addr=fsAddr(j),c=step.id==="dig"
 function fsEl(){let d=document.getElementById("fsDlg");if(d)return d;d=document.createElement("dialog");d.id="fsDlg";document.body.appendChild(d);
   d.addEventListener("cancel",e=>{e.preventDefault();fsClose()});
   d.addEventListener("input",e=>{const t=e.target;if(!FS)return;
-    if(t.dataset.fl){FS.lend[t.dataset.fl]=t.value;return}if(t.dataset.fsi){FS.info[t.dataset.fsi]=t.value;if(t.dataset.fsi==="lender")fsLendPaint()}else if(t.dataset.fsd){FS.dig[t.dataset.fsd]=t.value;const pr=d.querySelector(".fspre"),w=d.querySelector("#fsSoon");if(pr)pr.textContent=fsDigText(fsJob());if(w)w.hidden=!(FS.dig.date&&FS.dig.date<fsDigFirst())}   // updated in place: a repaint here would swallow the next tap
+    if(t.dataset.fl){(t.dataset.fi!==undefined?FS.lend.ppl[+t.dataset.fi]:FS.lend)[t.dataset.fl]=t.value;return}if(t.dataset.fsi){FS.info[t.dataset.fsi]=t.value;if(t.dataset.fsi==="lender")fsLendPaint()}else if(t.dataset.fsd){FS.dig[t.dataset.fsd]=t.value;const pr=d.querySelector(".fspre"),w=d.querySelector("#fsSoon");if(pr)pr.textContent=fsDigText(fsJob());if(w)w.hidden=!(FS.dig.date&&FS.dig.date<fsDigFirst())}   // updated in place: a repaint here would swallow the next tap
     else if(t.dataset.fsm)FS.mail[t.dataset.fsm]=t.value;else if(t.dataset.fsa)FS.add[t.dataset.fsa]=t.value;
     if(t.dataset.fsi==="zip"&&/^\d{5}$/.test(t.value.trim())){const z=zipInfo(t.value.trim());if(z){if(!FS.info.county.trim()){FS.info.county=z[1];d.querySelector('[data-fsi="county"]').value=z[1]}if(!FS.info.city.trim()){FS.info.city=z[2];d.querySelector('[data-fsi="city"]').value=z[2]}}}});
   d.addEventListener("change",e=>{const t=e.target;if(!FS)return;
@@ -5281,27 +5282,38 @@ const isLender=c=>[c.type,...(c.types||[])].includes("Lender");
 const lendHit=n=>{const k=normCo(n);const m=k?contacts.filter(c=>normCo(c.company)===k):[];return m.find(isLender)||m[0]||null};
 function fsLendHTML(){
   const n=String(FS.info.lender||"").trim(),c=lendHit(n),L=FS.lend;if(!n){FS.lend=null;return""}
-  if(c&&isLender(c)){const df=c.drawFee||{},fee=[+df.flat?"$"+(+df.flat).toFixed(2)+" per draw":"",+df.pct?+df.pct+"% of each draw":""].filter(Boolean).join(" + ");
-    return`<p class="small lendok">✓ ${esc(c.company)} is in your lenders${fee?`. Draw fee: ${fee}`:""}</p>`}
+  if(c&&isLender(c)&&!L){const df=c.drawFee||{},fee=[+df.flat?"$"+(+df.flat).toFixed(2)+" per draw":"",+df.pct?+df.pct+"% of each draw":""].filter(Boolean).join(" + "),who=peopleOf(c).map(q=>q.name).filter(Boolean);
+    return`<p class="small lendok">✓ ${esc(c.company)} is in your lenders${fee?`. Draw fee: ${fee}`:""}${who.length?`. Contacts: ${esc(who.join(", "))}`:""} <button type="button" class="linkbtn plain small" data-lend="open">Add contact or change fee</button></p>`}
   if(!L)return`<div class="lendadd"><span>${c?`<b>${esc(c.company)}</b> is in Contacts, but not as a lender.`:`<b>${esc(n)}</b> isn't in your lenders yet.`}</span><button type="button" class="btn sm primary" data-lend="open">${c?"Make them a lender":"+ Add new lender"}</button></div>`;
-  const f=(k,l,ph,x="")=>`<label class="f">${l}<input data-fl="${k}" value="${esc(L[k]||"")}" placeholder="${ph}" autocomplete="off" ${x}></label>`;
-  return`<div class="lendform"><b>${c?"Make "+esc(c.company)+" a lender":"New lender: "+esc(n)}</b>${c?"":`<div class="two">${f("contact","Loan officer","Optional")}${f("phone","Phone","Optional",'type="tel"')}</div>${f("email","Email","Optional",'type="email"')}`}
-    <div class="two">${f("flat","$ fee per draw","e.g. 75",'inputmode="decimal"')}${f("pct","% fee of each draw","e.g. 0.5",'inputmode="decimal"')}</div><small class="dim">Leave the fees blank if there aren't any, or you don't know yet.</small>
+  const f=(k,l,ph,x="",i)=>`<label class="f">${l}<input data-fl="${k}" ${i===undefined?"":`data-fi="${i}"`} value="${esc((i===undefined?L:L.ppl[i])[k]||"")}" placeholder="${ph}" autocomplete="off" ${x}></label>`;
+  const have=c?peopleOf(c).filter(q=>q.name):[];
+  return`<div class="lendform"><b>${c?(isLender(c)?"":"Make ")+esc(c.company)+(isLender(c)?"":" a lender"):"New lender: "+esc(n)}</b>
+    ${have.length?`<p class="dim small" style="margin:2px 0 0">Already has: ${esc(have.map(q=>q.name).join(", "))}</p>`:""}
+    ${L.ppl.map((q,i)=>`<fieldset class="lendp"><legend>Contact ${have.length+i+1}</legend>${L.ppl.length>1||have.length?`<button type="button" class="bx" data-lend="rm" data-i="${i}" aria-label="Remove contact ${have.length+i+1}" title="Remove">×</button>`:""}
+      <div class="two">${f("name","Name","Optional","",i)}${f("role","Role","e.g. Loan officer, Draws","",i)}</div><div class="two">${f("phone","Phone","Optional",'type="tel"',i)}${f("email","Email","Optional",'type="email"',i)}</div></fieldset>`).join("")}
+    <button type="button" class="btn sm" data-lend="more">+ Add another contact</button>
+    <div class="two" style="margin-top:12px">${f("flat","$ fee per draw","e.g. 75",'inputmode="decimal"')}${f("pct","% fee of each draw","e.g. 0.5",'inputmode="decimal"')}</div><small class="dim">Leave the fees blank if there aren't any, or you don't know yet.</small>
     <div class="docrow" style="justify-content:flex-end"><button type="button" class="btn sm" data-lend="x">Cancel</button><button type="button" class="btn sm primary" data-lend="save">Save lender</button></div></div>`}
 function fsLendPaint(){const e=document.getElementById("fsLend");if(e)e.innerHTML=fsLendHTML()}
 async function fsLendSave(b){
   const L=FS.lend||{},n=FS.info.lender.trim(),c=lendHit(n),num=v=>{const t=String(v||"").replace(/[$,%\s]/g,"");return t===""?null:Number(t)},flat=num(L.flat),pct=num(L.pct);
   if((flat!==null&&!(flat>=0))||(pct!==null&&!(pct>=0&&pct<=100))){toast("Enter the fees as numbers, like 75 or 0.5");return}
-  const mail=String(L.email||"").trim();if(mail&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(mail)){toast("That email doesn't look right");return}
+  const ppl=(L.ppl||[]).map(q=>Object.fromEntries(["name","role","phone","email"].map(k=>[k,String(q[k]||"").trim()]))).filter(q=>q.name||q.phone||q.email);
+  const badMail=ppl.find(q=>q.email&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(q.email));if(badMail){toast(`${badMail.email} doesn't look like an email`);return}
+  if(ppl.length>1&&ppl.some(q=>!q.name)){toast("Give each contact a name");return}
+  // one phone or email with no name belongs to the bank itself
+  const own=ppl.length===1&&!ppl[0].name?ppl[0]:null,had=c&&Object.values(c.people||{}).some(Boolean);
+  const people=own?{}:Object.fromEntries(ppl.map((q,i)=>["p"+uid(),{...q,...(!had&&!i?{primary:true}:{}),order:Date.now()+i}]));
   const drawFee={flat,pct};b.disabled=true;
   try{
-    if(c)await contactStore.update(c.id,{types:[...new Set([...(c.types&&c.types.length?c.types:[c.type||"Other"]),"Lender"])],drawFee});
-    else{const who=String(L.contact||"").trim(),ph=String(L.phone||"").trim();
-      await contactStore.add({company:n,name:"",type:"Lender",types:["Lender"],role:"Lender",phone:who?"":ph,email:who?"":mail,area:"",notes:"",drawFee,order:Date.now(),people:who?{["p"+uid()]:{name:who,role:"Loan officer",phone:ph,email:mail,primary:true,order:Date.now()}}:{}})}
+    if(c)await contactStore.update(c.id,{types:[...new Set([...(c.types&&c.types.length?c.types:[c.type||"Other"]),"Lender"])],drawFee,...(Object.keys(people).length?{people}:{}),...(own?{phone:own.phone||c.phone||"",email:own.email||c.email||""}:{})});
+    else await contactStore.add({company:n,name:"",type:"Lender",types:["Lender"],role:"Lender",phone:own?own.phone:"",email:own?own.email:"",area:"",notes:"",drawFee,order:Date.now(),people});
     FS.lend=null;toast(`${c?c.company:n} saved as a lender`);setTimeout(fsLendPaint,400);fsLendPaint()}
   catch(e){b.disabled=false;report(e)}}
 document.addEventListener("click",e=>{const b=e.target.closest("[data-lend]");if(!b)return;const a=b.dataset.lend;
-  if(a==="open"){FS.lend={};fsLendPaint();const f=document.querySelector("#fsLend input");if(f)f.focus()}else if(a==="x"){FS.lend=null;fsLendPaint()}else fsLendSave(b)});
+  if(a==="open"){const c=lendHit(FS.info.lender),df=c&&c.drawFee||{};FS.lend={ppl:[{role:"Loan officer"}],flat:df.flat??"",pct:df.pct??""};fsLendPaint();const f=document.querySelector("#fsLend input");if(f)f.focus()}
+  else if(a==="more"){FS.lend.ppl.push({});fsLendPaint();const f=document.querySelector(`#fsLend [data-fl=name][data-fi="${FS.lend.ppl.length-1}"]`);if(f)f.focus()}
+  else if(a==="rm"){FS.lend.ppl.splice(+b.dataset.i,1);fsLendPaint()}else if(a==="x"){FS.lend=null;fsLendPaint()}else fsLendSave(b)});
 function fsPaint(){const d=fsEl(),j=fsJob();if(!j){fsClose();return}const st=FS_STEPS.find(s=>s.id===FS.step),r=fsRec(j,st.id),idx=FS_STEPS.indexOf(st);let b="",acts="";
   const f=(set,k,label,ph="",x="")=>`<label class="f">${label}<input data-${set}="${k}" value="${esc((set==="fsi"?FS.info:set==="fsd"?FS.dig:set==="fsm"?FS.mail:FS.add)[k]??"")}" placeholder="${esc(ph)}" ${x}></label>`;
   const btn=(a,l,p,v="")=>`<button type="button" class="btn${p?" primary":""}" data-fs="${a}" ${v?`data-v="${v}"`:""} ${FS.busy?"disabled":""}>${l}</button>`;

@@ -445,9 +445,9 @@ dialog{max-height:92vh;overflow:auto}
 .purow{display:grid!important;grid-template-columns:minmax(0,1fr) 128px 128px;gap:8px;align-items:center}
 .puhead{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);padding:0 2px 2px}.puhead h4{font:inherit;margin:0}
 .purow>span:nth-child(n+2){text-align:center;min-width:0}.purow .pstat{max-width:100%;white-space:normal;line-height:1.25}
-.purow .pnm small .plink{margin-left:0;padding-left:0}
-.purow .pnm small{display:block;overflow:hidden;text-overflow:ellipsis}
-@media (max-width:560px){.purow{grid-template-columns:minmax(0,1fr) 92px 104px;gap:6px}.purow .pnm,.purow .pnm small{white-space:normal}.purow .pstat{padding:3px 8px}}
+.putog{all:unset;cursor:pointer;font-weight:600;padding:5px 0;min-width:0;display:flex;gap:7px;align-items:baseline}.putog i{font-style:normal;color:var(--blue);font-size:12px;width:10px;flex:none}.putog:hover{text-decoration:underline}.putog:focus-visible{outline:3px solid var(--yellow);outline-offset:2px}.pdone>.putog{color:var(--muted)}
+.pudet{grid-column:1/-1;background:var(--panel2);border-radius:6px;padding:10px 12px;margin:2px 0 6px;font-size:14px;cursor:default}.pudet .kv{display:grid;grid-template-columns:104px minmax(0,1fr);gap:6px 10px;margin:0}.pudet dt{color:var(--muted)}.pudet dd{margin:0;overflow-wrap:anywhere}.pudet .linkbtn{margin:0;padding:0}.pudet dd a{color:var(--blue)}.pudet .btn{display:inline-flex;margin-top:10px;background:var(--panel);text-decoration:none}
+@media (max-width:560px){.purow{grid-template-columns:minmax(0,1fr) 92px 104px;gap:6px}.purow .pstat{padding:3px 8px}}
 .uftot{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:center;border-top:1px solid var(--line);padding-top:8px;margin-top:2px;font-size:14px}.uftot button{margin-left:auto}
 .ufst{border:0;padding:0;margin:0 0 10px;display:flex;gap:18px;flex-wrap:wrap}.ufst legend{padding:0;margin-bottom:4px;font-weight:600}#ufDlg .ufst label{display:inline-flex!important;flex-direction:row;gap:8px;align-items:center;margin:0;font-weight:500}#ufDlg .ufst input{width:18px;height:18px;margin:0;min-height:0}#ufDlg label>input:not([type=radio]){font:inherit;width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink,inherit);margin-top:4px}
 .ufl{margin:4px 0 14px}.ufln{display:grid;grid-template-columns:minmax(0,1fr) 120px 32px;gap:8px;align-items:center;margin-top:6px}.ufln input{font:inherit;width:100%;min-width:0;padding:9px 10px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink,inherit)}.ufln [data-lf=a]{text-align:right}.ufln button{font-size:22px;line-height:1;min-height:36px}.ufln button:disabled{opacity:.25}.ufl [data-k=add]{margin:8px 0 0;padding-left:0}.ufltot{display:grid;grid-template-columns:minmax(0,1fr) 120px 32px;gap:8px;border-top:2px solid var(--line);margin-top:8px;padding-top:8px;font-size:17px}.ufltot b{text-align:right;padding-right:10px}
@@ -2890,18 +2890,43 @@ function permitFromTasks(j,id){
 function permitStage(j,id){const p=(j.permits||{})[id]||{};return Math.max(permitSaved(p,id),permitFromTasks(j,id))}
 function permitDate(p,st,last){if(p.sv!==2&&last===PERMIT_STEPS.length-1&&p.stage!==undefined&&st>=2)st=st+1;return(p.on||{})[st]||(st===1?p.appliedOn||p.pulledOn:st===last?p.finalOn:"")||""}
 // One box for permits and utilities: name, status (Applied ...), cost (Owed / Paid $). Costs come from the Utilities part below.
-const puRow=(name,small,status,cost,cls="")=>`<li class="purow ${cls}"><span class="pnm"><b>${name}</b>${small?`<small class="dim">${small}</small>`:""}</span><span class="pust">${status}</span><span class="puco">${cost}</span></li>`;
+// Tap a name to drop down its details: contact, sub, number, dates, cost lines and the permit itself.
+const PUO=new Set();
+const puRow=(ref,name,status,cost,detail,cls="")=>{const o=PUO.has(ref);return`<li class="purow ${cls}"><button type="button" class="putog" data-putog="${esc(ref)}" aria-expanded="${o}"><i aria-hidden="true">${o?"▾":"▸"}</i>${name}</button><span class="pust">${status}</span><span class="puco">${cost}</span>${o?`<div class="pudet">${detail()}</div>`:""}</li>`};
+document.addEventListener("click",e=>{
+  const b=e.target.closest("[data-putog]");if(b){const r=b.dataset.putog;PUO.has(r)?PUO.delete(r):PUO.add(r);render();const n=[...document.querySelectorAll("[data-putog]")].find(x=>x.dataset.putog===r);if(n)n.focus({preventScroll:true});return}
+  const c=e.target.closest("[data-pupick]");if(c){utilPickOpen(c.dataset.pupick);setTimeout(()=>{const u=document.querySelector(".upick");if(u)u.scrollIntoView({block:"center"})},60)}
+});
+const puLine=(l,v)=>v?`<dt>${l}</dt><dd>${v}</dd>`:"";
+function puWho(c){if(!c)return"";const k=c.cid?contacts.find(x=>x.id===c.cid):null,q=k?fsPerson(k):{},ph=(k&&fsPhone(k))||c.phone||"",em=(k&&fsEmail(k))||c.email||"",co=c.company||(k&&k.company)||"",nm=c.contact||c.name||q.name||"";
+  return`<b>${esc(co||nm)}</b>${co&&nm&&nm!==co?`<br>${esc(nm)}`:""}${ph?`<br><a href="tel:${esc(telOf(ph))}">${esc(fmtPhone(ph))}</a>`:""}${em?`<br><a href="mailto:${esc(em)}">${esc(em)}</a>`:""}${c.src==="claude"?`<br><small class="dim">${esc(c.why||"Claude's best guess, please check")}</small>`:""}`}
+// the office for this home: picked for the home, else learned from nearby homes or the county's contacts
+function puOffice(j,k,label){const c=utilOf(j,k)||utilLearned(j,"job",k);
+  return puLine(label,(c?puWho(c)+"<br>":`<span class="dim">Not set</span> `)+`<button type="button" class="linkbtn plain small" data-pupick="job|${j.id}|${k}">${c?"Change":"Add contact"}</button>`)}
+const puSubs=(j,line)=>subsOnLine(j,line).map(([,x])=>puWho(x)).filter(Boolean).join("<br>");
+function puCost(r){if(!r||(!r.status&&r.amount==null))return"";const ls=(r.lines||[]).filter(l=>l.for);
+  return(ls.length?puLine("Cost for",ls.map(l=>`${esc(l.for)}${l.amount!=null?" "+coMoney(l.amount):""}`).join("<br>")):"")+puLine("Paid to",r.status==="paid"&&r.vendor?esc(r.vendor):"")+puLine("Date paid",r.status==="paid"&&r.on?fmt(r.on):"")+puLine("Note",r.note?esc(r.note):"")}
+const PSUB={electrical:["Electrical","Electrician"],plumbing:["Plumbing","Plumber"],hvac:["HVAC","HVAC sub"],gas:["HVAC","HVAC sub"]};
+function permitDetail(j,id,fee){
+  const p=(j.permits||{})[id]||{},st=permitStage(j,id),steps=stepsFor(id,j),last=steps.length-1,doc=p.doc&&(j.docs||{})[p.doc],pno=p.no||(id==="building"?j.permit:"");
+  const role={plumbing:"Plumbing inspector",hvac:"Mechanical / HVAC inspector"}[id],own=role&&inspContacts(j,role).find(c=>c.role===role);
+  const office=own?puLine("Inspector",puWho({company:own.linked?own.name:"",contact:own.linked?own.person:own.name,phone:own.phone,email:own.email,cid:own.cid})):
+    puOffice(j,id==="sewer"?(optVal(j,"sewer")==="sewer"?"sewer":"septic"):id==="electrical"?"elecinsp":"bldg",id==="electrical"?"Inspector":"Permit office");
+  const dates=[];for(let i=1;i<=st;i++){const d=(p.on||{})[oldTrade(p,id)&&i>=2?i+1:i]||(i===st?permitDate(p,st,last):"");if(d)dates.push(`${steps[i]} ${fmt(d)}`)}
+  return`<dl class="kv">${office}${PSUB[id]?puLine(PSUB[id][1],puSubs(j,PSUB[id][0])||`<span class="dim">None on this home yet</span>`):""}${puLine("Permit #",esc(pno||""))}${puLine("Dates",dates.join("<br>"))}${puCost(fee)}</dl>
+   ${doc?`<a class="btn" href="${esc(docHref(doc))}" target="_blank" rel="noopener">View permit</a>`:assetsApi?`<button type="button" class="btn" data-paddcopy="${id}">Add copy of permit</button>`:""}`}
+function utilDetail(j,r){return`<dl class="kv">${UAPPLY[r.k]?puOffice(j,r.k,"Contact"):puLine("Contact",esc(r.vendor||""))||puLine("Contact",`<span class="dim">Not set. Add who gets paid under cost.</span>`)}${puCost(r)}</dl>`}
 const puHead=t=>`<div class="purow puhead"><h4>${t}</h4><span>Status</span><span>Cost</span></div>`;
 function permitsHTML(j){
   const P=j.permits||{};ufKick(j);const fees=new Map(pfRows(j).map(r=>[r.k,r]));
   return`<section class="panel pubox"><h3>Permits & Utilities</h3>${puHead("Permits")}<ul class="ostlist plist2">${permitIds(j).map(([id,name])=>{
-    const p=P[id]||{},st=permitStage(j,id),doc=p.doc&&(j.docs||{})[p.doc],fee=fees.get("p-"+id);
-    const pno=p.no||(id==="building"?j.permit:""),extra=[pno?"#"+esc(pno):"",doc?`<a class="plink" href="${esc(docHref(doc))}" target="_blank" rel="noopener">View permit</a>`:assetsApi?`<button type="button" class="linkbtn plain plink" data-paddcopy="${id}">Add copy</button>`:""].filter(Boolean).join(" · ");
+    const p=P[id]||{},st=permitStage(j,id),fee=fees.get("p-"+id);
     const steps=stepsFor(id,j),last=steps.length-1,dd=permitDate(p,st,last),label=steps[st]+(st&&dd?" · "+fmt(dd):"");
     const cls=st===0?"s0":st===1?"s1":"s4"; // gray, yellow once applied, green once pulled or passed
-    return puRow(esc(name),extra+(fee&&fee.note?(extra?" · ":"")+esc(fee.note):""),`<button type="button" class="pstat ${cls}" data-pcycle="${id}" title="${st<last?"Tap to mark "+steps[st+1].toLowerCase():"Tap to clear"}">${label}</button>`,feePill(j,fee,true),st===last?"pdone":"")}).join("")}</ul>${ufeesHTML(j)}</section>`;
+    return puRow(j.id+"|p-"+id,esc(name),`<button type="button" class="pstat ${cls}" data-pcycle="${id}" title="${st<last?"Tap to mark "+steps[st+1].toLowerCase():"Tap to clear"}">${label}</button>`,feePill(j,fee,true),()=>permitDetail(j,id,fee),st===last?"pdone":"")}).join("")}</ul>${ufeesHTML(j)}</section>`;
 }
-const permitIds=j=>{const sw=optVal(j,"sewer");return PERMITS.filter(([id])=>id!=="gas"||!allItems(j).some(t=>/gas-rough-in$/.test(t.key)&&isNA(j,t))).map(([id,l])=>[id,id==="sewer"&&sw?(sw==="septic"?"Septic":"Sewer"):l])};
+const permitIds=j=>{ // [id, name on the row]
+  const sw=optVal(j,"sewer");return PERMITS.filter(([id])=>id!=="gas"||!allItems(j).some(t=>/gas-rough-in$/.test(t.key)&&isNA(j,t))).map(([id,l])=>[id,id==="sewer"&&sw?(sw==="septic"?"Septic":"Sewer"):id==="building"?"Building permit":l])};
 /* ===== Utilities box: what's been paid, and how much is still owed =====
    Set by hand, or found in BuildTrack / QuickBooks (jt_job_utils). Amounts are costs, so the database leaves them out for field supervisors. */
 const UFEES=[["electric","Electric"],["water","Water tap"],["sewer","Sewer tap"],["gas","Gas"]],UF={};
@@ -2926,7 +2951,7 @@ function ufRows(j){
 // what each permit cost: by hand (kind p-<permit>), or found in QuickBooks. One payment can cover HVAC and plumbing (p-mp).
 function pfRows(j){
   const d=UF[j.id]||{},hand=d.hand||[],found=d.found||[],mp=found.find(f=>f.kind==="p-mp");
-  return permitIds(j).map(([id,name])=>{const k="p-"+id,label=name+" permit",h=hand.find(x=>x.kind===k);let f=found.find(x=>x.kind===k);
+  return permitIds(j).map(([id,name])=>{const k="p-"+id,label=/permit$/i.test(name)?name:name+" permit",h=hand.find(x=>x.kind===k);let f=found.find(x=>x.kind===k);
     if(!f&&mp&&id==="hvac")f={...mp,note:"with plumbing"};if(!f&&mp&&id==="plumbing")f={...mp,amount:null,note:"paid with HVAC"};
     if(h&&!(h.status==="due"&&f&&f.status==="paid"&&f.on&&f.on>=h.set_on))return{...h,k,label,hand:true};
     return f?{...f,k,label}:{k,label,status:"",amount:null}})}
@@ -2949,11 +2974,10 @@ function ufeesHTML(j){
   if(d&&d.err)return`<div class="ufees">${puHead("Utilities")}<p style="color:var(--red)">Couldn't load the costs: ${esc(d.err)}</p></div>`;
   if(!ufReady(j))return`<div class="ufees">${puHead("Utilities")}<p class="dim">Loading…</p></div>`;
   const rows=ufRows(j),can=d.can_edit,all=[...pfRows(j),...rows],sum=p=>all.filter(r=>(r.status==="paid")===p).reduce((t,r)=>t+(+r.amount||0),0);
-  const unk=rows.filter(r=>r.status!=="paid"&&r.amount==null&&!r.note).length,co=k=>{const u=utilOf(j,k);return u?u.company||u.contact:""};
+  const unk=rows.filter(r=>r.status!=="paid"&&r.amount==null&&!r.note).length;
   return`<div class="ufees">${puHead("Utilities")}<ul class="ostlist plist2">${rows.map(r=>{
-    const who=r.vendor||co(r.k),small=[who?esc(who):"",(r.lines||[]).map(l=>l.for).filter(Boolean).map(esc).join(", "),r.note?esc(r.note):""].filter(Boolean).join(" · ");
     const a=uApplied(j,r),ap=a.on||a.paid;
-    return puRow(esc(r.label),small,`<button type="button" class="pstat ${ap?"s1":"s0"}" data-uap="${esc(r.k)}" title="${a.on?"Tap to clear":"Tap to mark applied"}">${ap?"Applied"+(a.date?" · "+fmt(a.date):""):"Not applied"}</button>`,feePill(j,r,false))}).join("")}</ul>
+    return puRow(j.id+"|"+r.k,esc(r.label),`<button type="button" class="pstat ${ap?"s1":"s0"}" data-uap="${esc(r.k)}" title="${a.on?"Tap to clear":"Tap to mark applied"}">${ap?"Applied"+(a.date?" · "+fmt(a.date):""):"Not applied"}</button>`,feePill(j,r,false),()=>utilDetail(j,r))}).join("")}</ul>
    ${can?`<div class="uftot"><span>Paid <b>${coMoney(sum(true))}</b></span><span>Still owed <b>${coMoney(sum(false))}</b>${unk?` <small class="dim">+ ${unk} with no cost yet</small>`:""}</span><button type="button" class="linkbtn plain" data-ufee="">Add another</button></div>`:""}</div>`;
 }
 document.addEventListener("click",e=>{const b=e.target.closest("[data-uap]");if(b)cycleUtil(b.dataset.uap)});

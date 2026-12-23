@@ -446,7 +446,7 @@ dialog{max-height:92vh;overflow:auto}
 .puhead{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);padding:0 2px 2px}.puhead h4{font:inherit;margin:0}
 .purow>span:nth-child(n+2){text-align:center;min-width:0}.purow .pstat{max-width:100%;white-space:normal;line-height:1.25}
 .putog{all:unset;cursor:pointer;font-weight:600;padding:5px 0;min-width:0;display:flex;gap:7px;align-items:baseline}.putog i{font-style:normal;color:var(--blue);font-size:12px;width:10px;flex:none}.putog:hover{text-decoration:underline}.putog:focus-visible{outline:3px solid var(--yellow);outline-offset:2px}.pdone>.putog{color:var(--muted)}
-.pudet{grid-column:1/-1;background:var(--panel2);border-radius:6px;padding:10px 12px;margin:2px 0 6px;font-size:14px;cursor:default}.pudet .kv{display:grid;grid-template-columns:104px minmax(0,1fr);gap:6px 10px;margin:0}.pudet dt{color:var(--muted)}.pudet dd{margin:0;overflow-wrap:anywhere}.pudet .linkbtn{margin:0;padding:0}.pudet dd a{color:var(--blue)}.pusub1{padding-bottom:8px;margin-bottom:8px;border-bottom:1px solid var(--line)}.puacts{display:flex;gap:16px;margin-top:2px}#puDlg [data-k=new][hidden]{display:none}.pudet .btn{display:inline-flex;margin-top:10px;background:var(--panel);text-decoration:none}
+.pudet{grid-column:1/-1;background:var(--panel2);border-radius:6px;padding:10px 12px;margin:2px 0 6px;font-size:14px;cursor:default}.pudet .kv{display:grid;grid-template-columns:104px minmax(0,1fr);gap:6px 10px;margin:0}.pudet dt{color:var(--muted)}.pudet dd{margin:0;overflow-wrap:anywhere}.pudet .linkbtn{margin:0;padding:0}.pudet dd a{color:var(--blue)}.pusub1{padding-bottom:8px;margin-bottom:8px;border-bottom:1px solid var(--line)}.puacts{display:flex;gap:16px;margin-top:2px}.cerr{color:var(--red);margin:4px 0 0;font-weight:600}.cerr:empty{display:none}.pudet .btn{display:inline-flex;margin-top:10px;background:var(--panel);text-decoration:none}
 @media (max-width:560px){.purow{grid-template-columns:minmax(0,1fr) 92px 104px;gap:6px}.purow .pstat{padding:3px 8px}}
 .uftot{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:center;border-top:1px solid var(--line);padding-top:8px;margin-top:2px;font-size:14px}.uftot button{margin-left:auto}
 .ufst{border:0;padding:0;margin:0 0 10px;display:flex;gap:18px;flex-wrap:wrap}.ufst legend{padding:0;margin-bottom:4px;font-weight:600}#ufDlg .ufst label{display:inline-flex!important;flex-direction:row;gap:8px;align-items:center;margin:0;font-weight:500}#ufDlg .ufst input{width:18px;height:18px;margin:0;min-height:0}#ufDlg label>input:not([type=radio]){font:inherit;width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink,inherit);margin-top:4px}
@@ -2349,8 +2349,8 @@ function contactsHTML(){
 const PROLES=["Owner","Project manager","Superintendent","Estimator","Office","Billing","Sales","Foreman","Inspector"];
 function personRow(x){return`<div class="prow" data-pid="${esc(x.legacy?"":x.id||"")}"><input data-pf="name" value="${esc(x.name||"")}" placeholder="Name" aria-label="Name"><input data-pf="role" list="proleList" value="${esc(x.role||"")}" placeholder="Role" aria-label="Role"><input data-pf="phone" type="tel" value="${esc(x.phone||"")}" placeholder="Phone" aria-label="Phone"><input data-pf="email" type="email" value="${esc(x.email||"")}" placeholder="Email" aria-label="Email"><button type="button" class="prx" data-act="rmperson" aria-label="Remove person">×</button></div>`}
 const companiesSorted=()=>contacts.filter(c=>c.company).sort((a,b)=>a.company.localeCompare(b.company,undefined,{numeric:true}));
-function contactDialog(id,toCompany){
-  const c=id?contacts.find(x=>x.id===id)||{}:{},cos=companiesSorted(),ex=!id&&!!toCompany;
+function contactDialog(id,toCompany,pre){
+  const c=id?contacts.find(x=>x.id===id)||{}:pre||{},cos=companiesSorted(),ex=!id&&!!toCompany;
   $("#contactForm").innerHTML=`<h3>${id?"Edit contact":"Add contact"}</h3>
    ${!id&&cos.length?`<div class="seg cmode" role="radiogroup" aria-label="What are you adding?"><label><input type="radio" name="cmode" value="new" ${ex?"":"checked"}><span>New company</span></label><label><input type="radio" name="cmode" value="existing" ${ex?"checked":""}><span>Add person to existing company</span></label></div>
    <label class="f cex">Company<select name="target" data-cs data-csadd="no">${cos.map(x=>`<option value="${x.id}" ${x.id===toCompany?"selected":""}>${esc(x.company)}</option>`).join("")}</select></label>`:""}
@@ -2358,7 +2358,7 @@ function contactDialog(id,toCompany){
    <datalist id="coList">${id?"":cos.map(x=>`<option value="${esc(x.company)}">`).join("")}</datalist>
    <p class="cmatch" hidden></p></div>
    <div class="cnew"><fieldset class="ctypes"><legend>Type <small>pick all that apply</small></legend>${(()=>{const cur=Array.isArray(c.types)&&c.types.length?c.types:[c.type||"Sub"];return CTYPES.map(t=>`<label><input type="checkbox" name="types" value="${t}" ${cur.includes(t)?"checked":""}><span>${t}</span></label>`).join("")})()}</fieldset>
-   ${(()=>{const cur=String(c.role||"").split(/[,;/]+/).map(x=>x.trim()).filter(Boolean),lc=cur.map(x=>x.toLowerCase()),pick=TRADES.filter(t=>lc.includes(t.toLowerCase())),extra=cur.filter(x=>!TRADES.some(t=>t.toLowerCase()===x.toLowerCase()));
+   ${(()=>{const cur=String(c.role||"").split(/[,;]+/).map(x=>x.trim()).filter(Boolean),lc=cur.map(x=>x.toLowerCase()),pick=TRADES.filter(t=>lc.includes(t.toLowerCase())),extra=cur.filter(x=>!TRADES.some(t=>t.toLowerCase()===x.toLowerCase()));
      return`<fieldset class="ctypes ctrades"><legend>Trades <small>pick all that apply</small></legend>${TRADES.map(t=>`<label><input type="checkbox" name="trades" value="${esc(t)}" ${pick.includes(t)?"checked":""}><span>${esc(t)}</span></label>`).join("")}</fieldset>
      <label class="f">Other trades or roles <small class="dim" style="font-weight:500">not in the list, separate with commas</small><input name="role" list="roleList2" value="${esc(extra.join(", "))}" placeholder="Surveyor, Building inspector"></label>`})()}
    <datalist id="proleList">${PROLES.map(r=>`<option value="${esc(r)}">`).join("")}</datalist><datalist id="roleList2">${[...TRADES,...ROLES].map(r=>`<option value="${esc(r)}">`).join("")}</datalist>
@@ -2368,9 +2368,20 @@ function contactDialog(id,toCompany){
    <div class="cnew">${(()=>{const leg=peopleOf(c).some(x=>x.legacy);return`<div class="two"><label class="f">Office phone <small class="dim" style="font-weight:500">optional</small><input name="phone" type="tel" value="${esc(leg?"":c.phone||"")}" placeholder="615-555-0100"></label><label class="f">Office email <small class="dim" style="font-weight:500">optional</small><input name="email" type="email" value="${esc(leg?"":c.email||"")}" placeholder="office@abcplumbing.com"></label></div>`})()}
    <label class="f">County / area they cover (optional)<input name="area" value="${esc(c.area||"")}" placeholder="Wilson County"></label>
    <label class="f">Notes<input name="notes" value="${esc(c.notes||"")}" placeholder="Call before 9am, net 30…"></label></div>
+   <p class="cerr" role="alert"></p>
    <div class="acts">${id?`<button type="button" class="btn danger" data-act="delcontact" data-cid="${id}" style="margin-right:auto">Delete</button>`:""}<button type="button" class="btn" data-act="cancelcontact">Cancel</button><button class="btn primary">${id?"Save":"Add contact"}</button></div>`;
-  $("#contactForm").dataset.id=id||"";syncCMode();$("#contactDlg").showModal();setTimeout(()=>{const i=ex?$('#contactForm .prow input'):$('#contactForm [name="company"]');if(i)i.focus()},30);
+  $("#contactForm").dataset.id=id||"";syncCMode();$("#contactDlg").showModal();setTimeout(()=>{const i=ex||c.company&&!id?$('#contactForm .prow input'):$('#contactForm [name="company"]');if(i)i.focus()},30);
 }
+const cErr=t=>{const e=$("#contactForm .cerr");if(e)e.textContent=t;if(t&&e)e.scrollIntoView({block:"nearest"})};
+/* Any search that finds nobody opens the same window, filled in with what was typed. Resolves to who was added, or null. */
+let cWait=null;
+function quickContact(q,o={}){return new Promise(done=>{
+  const mail=/@/.test(q),who={name:o.contact||"",role:"",phone:o.phone||"",email:mail?q:o.email||""},has=who.name||who.email||(!o.company&&who.phone);
+  contactDialog("","",{company:mail?"":q,types:[o.type||"Sub"],role:o.role||"",area:o.area||"",phone:has?"":who.phone,people:has?{["p"+uid()]:who}:{}});
+  cWait={done,needEmail:!!o.needEmail};checkCoMatch()})}
+function cDone(cid,c,ppl){const w=cWait;if(!w)return;cWait=null;const p=(ppl||[]).find(x=>x&&(x.name||x.phone||x.email))||{};
+  w.done(cid?{value:cid,label:c.company||p.name||c.name||"",company:c.company||"",contact:p.name||"",phone:p.phone||c.phone||"",email:p.email||c.email||(ppl||[]).map(x=>x&&x.email).find(Boolean)||"",role:c.role||""}:null)}
+$("#contactDlg").addEventListener("close",()=>{if(cWait&&!cWait.saving)cDone(null)});
 function syncCMode(){const f=$("#contactForm"),m=f.querySelector('[name=cmode]:checked'),exist=!!m&&m.value==="existing";f.classList.toggle("exist",exist);
   f.querySelectorAll(".cnew input,.cnew select").forEach(i=>i.disabled=exist);const sel=f.querySelector('[name=target]');if(sel)sel.disabled=!exist;
   const btn=f.querySelector('.acts .btn.primary');if(btn&&!f.dataset.id)btn.textContent=exist?"Add to company":"Add contact"}
@@ -2475,14 +2486,14 @@ const contactStore={
   async del(id){if(db)return db.doc("contacts/"+id).delete();contacts=contacts.filter(c=>c.id!==id);render()}
 };
 $("#contactForm").addEventListener("submit",async e=>{
-  e.preventDefault();const fd=new FormData(e.target),id=e.target.dataset.id,d={};
+  e.preventDefault();cErr("");const fd=new FormData(e.target),id=e.target.dataset.id,d={};
   if(!id&&fd.get("cmode")==="existing"){const tid=fd.get("target"),co=contacts.find(c=>c.id===tid),add={};let n=0;
     e.target.querySelectorAll(".prow").forEach(r=>{const v={};r.querySelectorAll("[data-pf]").forEach(i=>v[i.dataset.pf]=i.value.trim());if(v.name||v.phone||v.email)add["p"+uid()]={...v,order:Date.now()+n++}});
-    if(!co){toast("Pick a company");return}if(!n){toast("Enter at least one person");return}
+    if(!co){cErr("Pick a company.");return}const news=Object.values(add);if(!n){cErr("Enter at least one person.");return}if(cWait&&cWait.needEmail&&!news.some(v=>v.email)){cErr("Add their email so this can be sent to them.");return}
     // an older single-person contact keeps that person when others are added
     if(!co.people||!Object.keys(co.people).length){const lg=peopleOf(co)[0];if(lg&&lg.legacy){add["p"+uid()]={name:lg.name,role:"",phone:lg.phone,email:lg.email,order:0};}}
-    $("#contactDlg").close();
-    try{await contactStore.update(tid,{people:add,...(peopleOf(co).some(x=>x.legacy)?{name:"",phone:"",email:""}:{})});toast(`Added ${n} ${n===1?"person":"people"} to ${co.company}`)}catch(err){report(err)}
+    if(cWait)cWait.saving=true;$("#contactDlg").close();
+    try{await contactStore.update(tid,{people:add,...(peopleOf(co).some(x=>x.legacy)?{name:"",phone:"",email:""}:{})});toast(`Added ${n} ${n===1?"person":"people"} to ${co.company}`);cDone(tid,co,news)}catch(err){cDone(null);report(err)}
     return}
   ["company","role","phone","email","area","notes"].forEach(k=>d[k]=(fd.get(k)||"").trim());
   const old=id?contacts.find(x=>x.id===id):null,people={},keep=new Set();let k=0;
@@ -2492,10 +2503,18 @@ $("#contactForm").addEventListener("submit",async e=>{
   d.people=people;d.name="";
   d.types=fd.getAll("types");if(!d.types.length)d.types=["Other"];d.type=d.types[0];
   d.role=[...fd.getAll("trades"),d.role].filter(Boolean).join(", ");
-  {const seenR=new Set();d.role=d.role.split(/[,;/]+/).map(x=>x.trim()).filter(x=>x&&!seenR.has(x.toLowerCase())&&seenR.add(x.toLowerCase())).join(", ")}
-  if(!d.company&&!Object.values(people).some(v=>v&&v.name)){toast("Enter a company or a person's name");return}
-  $("#contactDlg").close();
-  try{if(id){await contactStore.update(id,d);toast("Saved")}else{await contactStore.add({...d,order:Date.now()});toast("Contact added")}}catch(err){report(err)}
+  {const seenR=new Set();d.role=d.role.split(/[,;]+/).map(x=>x.trim()).filter(x=>x&&!seenR.has(x.toLowerCase())&&seenR.add(x.toLowerCase())).join(", ")}
+  if(!d.company&&!Object.values(people).some(v=>v&&v.name)){cErr("Enter a company or a person's name.");return}
+  const news=Object.values(people).filter(Boolean);
+  if(cWait&&cWait.needEmail&&!d.email&&!news.some(v=>v.email)){cErr("Add their email so this can be sent to them.");return}
+  // picking someone for a job: if the company is already in Contacts, add these people to it instead of making a second one
+  const same=!id&&cWait&&d.company&&contacts.find(c=>normCo(c.company)&&normCo(c.company)===normCo(d.company));
+  if(cWait)cWait.saving=true;$("#contactDlg").close();
+  if(same){try{const had=peopleOf(same).map(x=>(x.name||"").toLowerCase()),add=Object.fromEntries(Object.entries(people).filter(([,v])=>v&&!(v.name&&had.includes(v.name.toLowerCase())))),n=Object.keys(add).length;
+      const lg=peopleOf(same)[0];if(n&&lg&&lg.legacy)add["p"+uid()]={name:lg.name,role:"",phone:lg.phone,email:lg.email,order:0};
+      const pt={...(n?{people:add}:{}),...(n&&lg&&lg.legacy?{name:"",phone:"",email:""}:{...(d.phone&&!same.phone?{phone:d.phone}:{}),...(d.email&&!same.email?{email:d.email}:{})})};
+      if(Object.keys(pt).length)await contactStore.update(same.id,pt);toast(`${same.company} was already in Contacts`);cDone(same.id,{...same,role:same.role||d.role,phone:d.phone||fsPhone(same),email:d.email||fsEmail(same)},news)}catch(err){cDone(null);report(err)}return}
+  try{if(id){await contactStore.update(id,d);toast("Saved")}else{const cid=await contactStore.add({...d,order:Date.now()});toast("Contact added");cDone(cid,d,news)}}catch(err){cDone(null);report(err)}
 });
 $("#contactForm").addEventListener("change",e=>{if(e.target.name==="cmode")syncCMode()});
 $("#contactForm").addEventListener("input",e=>{if(e.target.name==="company")checkCoMatch()});
@@ -2541,7 +2560,7 @@ function acResHTML(aid){
 }
 document.addEventListener("click",e=>{
   const a=e.target.closest("[data-acadd]");if(a){const aid=a.dataset.acadd,q=acQ.trim();quickContact(q,{type:"Inspector"}).then(r=>{if(r)acAttach(aid,r.value,r.role)}).catch(report);return}
-  const n=e.target.closest("[data-cnew]");if(n){const q=contactQ.trim();contactDialog("");const f=document.querySelector("#contactForm [name=company]");if(f){f.value=q;f.dispatchEvent(new Event("input",{bubbles:true}));f.focus()}}});
+  const n=e.target.closest("[data-cnew]");if(n)quickContact(contactQ.trim()).catch(report)});
 async function acMake(aid,eid){
   const a=allAreas().find(x=>x.id===aid),raw=((areas.find(x=>x.id===aid)||{}).contacts||{})[eid];if(!a||!raw)return;
   const ty=areaType(raw.role),pid="p"+uid();
@@ -2622,7 +2641,7 @@ let utilAIOff=false;
 async function utilAI(id,kind){
   const x=xFind(kind,id);if(!x||utilBusy.has(id))return;const p=placeOf(x,kind),roles=urolesFor(x,kind);
   const sample=window.claude&&window.claude.use?await window.claude.use("sample").catch(()=>null):null;
-  if(!sample){utilAIOff=true;render();if(FS&&FS.jid===id&&FS.mode==="pick"&&!FS.add&&!FS.busy)fsPaint();return}
+  if(!sample){utilAIOff=true;render();if(FS&&FS.jid===id&&FS.mode==="pick"&&!FS.busy)fsPaint();return}
   utilBusy.add(id);render();
   const known=[...jobs.map(j=>[j,"job"]),...pipeline.map(q=>[q,"pipe"])].filter(([o])=>o.id!==id).flatMap(([o,ok])=>{const q=placeOf(o,ok);return roles.map(([k,l])=>{const u=utilOf(o,k);return u?`${[q.city,q.county&&q.county+" County",q.zip].filter(Boolean).join(", ")}: ${l} = ${u.company||u.contact}`:""}).filter(Boolean)}).slice(0,60);
   const prompt=`Bison Developments builds single-family homes in Tennessee. For a new home at this address, name who most likely provides or handles each item.
@@ -2638,7 +2657,7 @@ Reply with JSON only, one key per item: {"<key>":{"name":"organization name","al
     for(const[k]of roles){const g=r&&r[k];if(g&&g.name&&!/^none/i.test(g.name))out[k]={name:String(g.name).slice(0,120),alt:String(g.alt||"").slice(0,160),phone:String(g.phone||"").slice(0,40),website:String(g.website||"").slice(0,200),note:String(g.note||"").slice(0,160),sure:["high","medium","low"].includes(g.sure)?g.sure:"low"}}
     await xPatch(kind,id,{utilsAI:{key:placeKey(p),at:Date.now(),roles:out}})}
   catch(e){if(e&&e.code==="not_granted")utilAIOff=true;else{await xPatch(kind,id,{utilsAI:{key:placeKey(p),at:Date.now(),roles:{}}}).catch(()=>{});toast("Claude couldn't look these up right now. Pick them by hand.")}}
-  finally{utilBusy.delete(id);render();if(FS&&FS.jid===id&&FS.mode==="pick"&&!FS.add&&!FS.busy&&(FS_STEPS.find(q=>q.id===FS.step)||{}).util)fsPaint()}}
+  finally{utilBusy.delete(id);render();if(FS&&FS.jid===id&&FS.mode==="pick"&&!FS.busy&&(FS_STEPS.find(q=>q.id===FS.step)||{}).util)fsPaint()}}
 // saving: link to the master contact (adding it there if it's new) and remember it on this home
 async function utilSet(kind,id,k,r){
   const role=UROLES.find(q=>q[0]===k),x=xFind(kind,id);if(!x)return;let cid=r.cid||"";
@@ -2664,12 +2683,6 @@ function askAreaLink(cid,role,list){
   setTimeout(()=>{const f=el.querySelector("button");if(f)f.focus()},50);
 }
 function utilPickHTML(){const u=utilPick;
-  if(u.mode==="new"){const d=u.d;return`<div class="sqbox ubox"><div class="sqgrid">
-     <label class="f">Company / office<input id="un-company" data-keep="un-company" data-uf="company" value="${esc(d.company)}"></label>
-     <label class="f">Contact<input id="un-contact" data-keep="un-contact" data-uf="contact" value="${esc(d.contact)}" placeholder="Optional"></label>
-     <label class="f">Phone<input id="un-phone" data-keep="un-phone" data-uf="phone" type="tel" value="${esc(d.phone)}"></label>
-     <label class="f">Email<input id="un-email" data-keep="un-email" data-uf="email" type="email" value="${esc(d.email)}" placeholder="Optional"></label></div>
-    <div class="docrow" style="justify-content:flex-end"><button type="button" class="btn" data-act="upickx">Cancel</button><button type="button" class="btn primary" data-act="unewsave">Save</button></div></div>`}
   return`<div class="sqbox ubox"><input id="uq" data-keep="uq" class="sqin" placeholder="Search contacts, or type a new one…" value="${esc(u.q)}" autocomplete="off" aria-label="Search contacts"><div id="uqres" class="sqres">${utilResHTML()}</div>
    <div class="docrow" style="justify-content:flex-end">${utilPick.had?`<button type="button" class="linkbtn" data-act="uclear">Clear</button>`:""}<button type="button" class="btn" data-act="upickx">Cancel</button></div></div>`}
 function utilResHTML(){const u=utilPick,q=u.q.trim(),role=UROLES.find(r=>r[0]===u.k);
@@ -2678,8 +2691,8 @@ function utilResHTML(){const u=utilPick,q=u.q.trim(),role=UROLES.find(r=>r[0]===
   return m.map((r,i)=>`<button type="button" class="sqrow ${i===u.i?"on":""}" data-uqpick="${i}"><b>${esc(r.company||r.contact)}</b>${r.company&&r.contact?`<span>${esc(r.contact)}</span>`:""}${r.trade?roleChips(r.trade):""}<small>${esc(r.phone)}</small></button>`).join("")
    +(q?`<button type="button" class="sqrow sqnew ${u.i===m.length?"on":""}" data-uqnew="1"><b>+ New "${esc(q)}"</b><span>Saves here and to Contacts</span></button>`:"")}
 function utilPickOpen(ref){const[kind,id,k]=ref.split("|"),x=xFind(kind,id);utilPick={ref,kind,id,k,q:"",i:0,m:[],had:!!(x&&utilOf(x,k))};render();setTimeout(()=>{const el=$("#uq");if(el)el.focus()},0)}
-function utilNew(){const u=utilPick;utilPick={...u,mode:"new",d:{company:u.q.trim(),contact:"",phone:"",email:""}};render();setTimeout(()=>{const el=$("#un-phone");if(el)el.focus()},0)}
-function utilNewSave(){const d=utilPick.d;Object.keys(d).forEach(k=>d[k]=String(d[k]||"").trim());if(!d.company&&!d.contact){toast("Enter a company or a name");return}const u=utilPick;utilSet(u.kind,u.id,u.k,d)}
+function utilNew(){const u=utilPick,role=UROLES.find(r=>r[0]===u.k),x=xFind(u.kind,u.id),co=x&&placeOf(x,u.kind).county;
+  quickContact(u.q.trim(),{type:role[2],role:role[3],area:co?co+" County":""}).then(r=>{if(r)utilSet(u.kind,u.id,u.k,{cid:r.value,company:r.company,contact:r.contact,phone:r.phone,email:r.email})}).catch(report)}
 
 /* ===== Email a document from the Bison Gmail, attached ===== */
 const blobB64=b=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(",")[1]||"");r.onerror=()=>rej(r.error);r.readAsDataURL(b)});
@@ -2692,31 +2705,7 @@ window.csInfo=v=>{const c=contacts.find(x=>x.id===v);return c?csRow(c):null};
 window.csMore=()=>contacts.map(csRow).filter(x=>x.label).sort((a,b)=>a.label.localeCompare(b.label));
 window.csEmails=contactEmails;
 window.csNames=()=>[...new Set(contacts.map(c=>c.company||c.name).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
-/* Quick "Add Contact" for any search that finds nobody. Saves to Contacts and hands back who was added (null if canceled). */
-function quickContact(q,o={}){return new Promise(done=>{
-  let d=document.getElementById("qcDlg");if(d)d.remove();d=document.createElement("dialog");d.id="qcDlg";document.body.appendChild(d);
-  const mail=/@/.test(q),f=(k,l,v="",x="")=>`<label class="f">${l}<input data-q="${k}" value="${esc(v)}" autocomplete="off" ${x}></label>`;let out=null;
-  d.innerHTML=`<form class="dlg insp-dlg" method="dialog"><h2 style="margin:0 0 2px">Add Contact</h2><p class="dim" style="margin:0 0 10px">Saves to Contacts, so they're there next time.</p>
-    ${f("company","Company",mail?"":q)}${f("contact","Contact name")}<div class="two">${f("phone","Phone","",'type="tel"')}${f("email","Email",mail?q:"",'type="text" inputmode="email"')}</div>
-    <div class="two"><label class="f">Type<select data-q="type">${CTYPES.map(t=>`<option ${t===(o.type||"Sub")?"selected":""}>${t}</option>`).join("")}</select></label>${f("role","Trade or role",o.role||"",'placeholder="e.g. Framing"')}</div>
-    <p class="qcmsg" role="alert" style="color:var(--red);margin:0"></p>
-    <div class="dlg-acts" style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px"><button type="button" class="btn" data-q="x">Cancel</button><button type="submit" class="btn primary" data-q="ok">Add Contact</button></div></form>`;
-  const g=k=>d.querySelector(`[data-q="${k}"]`),msg=t=>{d.querySelector(".qcmsg").textContent=t};
-  d.querySelector("form").oninput=()=>msg("");g("x").onclick=()=>d.close();d.addEventListener("close",()=>{d.remove();done(out)});
-  d.querySelector("form").onsubmit=async e=>{e.preventDefault();const n={};["company","contact","phone","email","type","role"].forEach(k=>n[k]=g(k).value.trim());
-    if(!n.company&&!n.contact)return msg("Enter a company or a name.");if(n.email&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(n.email))return msg("That email doesn't look right.");
-    if(o.email&&!n.email)return msg("Add their email so this can be sent to them.");
-    g("ok").disabled=true;
-    try{const pid="p"+uid(),who=n.contact&&n.company,person=who?{[pid]:{name:n.contact,role:"",phone:n.phone,email:n.email,order:Date.now()}}:{};
-      const hit=n.company&&contacts.find(c=>normCo(c.company)&&normCo(c.company)===normCo(n.company));let cid;
-      // already have the company: add the person to it rather than making a second one
-      if(hit){cid=hit.id;const p={};if(who&&!peopleOf(hit).some(x=>(x.name||"").toLowerCase()===n.contact.toLowerCase()))p.people=person;if(!who){if(n.phone&&!hit.phone)p.phone=n.phone;if(n.email&&!hit.email)p.email=n.email}
-        if(Object.keys(p).length)await contactStore.update(cid,p);toast(hit.company+" was already in Contacts"+(p.people?`. Added ${n.contact}`:""))}
-      else{if(who)person[pid].primary=true;cid=await contactStore.add({company:n.company,name:n.company?"":n.contact,type:n.type,types:[n.type],role:n.role,phone:who?"":n.phone,email:who?"":n.email,area:"",notes:"",order:Date.now(),people:person});toast(`${n.company||n.contact} added to Contacts`)}
-      out={value:cid,label:hit?hit.company:n.company||n.contact,email:n.email||(hit?fsEmail(hit):""),contact:n.contact,phone:n.phone,role:n.role};d.close()}
-    catch(err){g("ok").disabled=false;msg("Didn't save: "+((err&&err.message)||err))}};
-  d.showModal();(g(mail?"company":"contact")).focus()})}
-window.csAdd=async(q,el)=>{const mode=el.dataset.csadd,r=await quickContact(q,{type:el.dataset.cstype||"Sub",role:el.dataset.csrole||"",email:mode==="to"||el.dataset.csmail!==undefined});if(!r)return null;
+window.csAdd=async(q,el)=>{const mode=el.dataset.csadd,r=await quickContact(q,{type:el.dataset.cstype||"Sub",role:el.dataset.csrole||"",needEmail:mode==="to"||el.dataset.csmail!==undefined});if(!r)return null;
   // "who do we email" pop-ups: put their address in the To box
   if(mode==="to"){const to=el.closest("dialog").querySelector("[data-k=to]");if(to){to.value=r.email;to.dispatchEvent(new Event("input",{bubbles:true}))}return null}
   // lien waivers pick from the home's subs: add them to the home too
@@ -2982,27 +2971,22 @@ function puPickDlg(j,o){
   const here=o.line?"":fsCounty(j).toLowerCase(),near=c=>here&&String(c.area||"").toLowerCase().includes(here)?0:1;
   d.innerHTML=`<form class="dlg insp-dlg" method="dialog"><h2 style="margin:0 0 2px">${o.ids&&o.ids.length?"Change":"Pick"} ${esc(/^HVAC/.test(title)?title:title.toLowerCase())}</h2><p class="dim" style="margin:0 0 10px">${esc(j.name)}</p>
     <input data-k="q" class="sqin" placeholder="Search contacts…" autocomplete="off" aria-label="Search contacts"><div data-k="res" class="sqres" style="margin-top:8px"></div>
-    <div data-k="new" hidden><div class="sqgrid"><label class="f">Company<input data-n="company"></label><label class="f">Contact<input data-n="contact"></label><label class="f">Phone<input data-n="phone" type="tel"></label><label class="f">Email<input data-n="email" type="email"></label></div><button type="button" class="btn primary" data-k="save">Save and use</button></div>
     <div class="dlg-acts" style="display:flex;justify-content:flex-end;margin-top:12px"><button type="button" class="btn" data-k="cancel">Cancel</button></div></form>`;
   const q=k=>d.querySelector(`[data-k="${k}"]`);
   const draw=()=>{const t=q("q").value.trim().toLowerCase(),hay=c=>[c.company,c.name,c.role,...peopleOf(c).map(p=>p.name)].join(" ").toLowerCase();
     const m=contacts.filter(c=>fsCo(c)&&(t?t.split(/\s+/).every(w=>hay(c).includes(w)):fits(c))).sort((x,y)=>(fits(y)-fits(x))||near(x)-near(y)||fsCo(x).localeCompare(fsCo(y))).slice(0,30);
     q("res").innerHTML=m.map(c=>`<button type="button" class="sqrow" data-c="${esc(c.id)}"><b>${esc(fsCo(c))}</b>${fsPerson(c).name&&fsPerson(c).name!==fsCo(c)?`<span>${esc(fsPerson(c).name)}</span>`:""}<small>${esc(fmtPhone(fsPhone(c)))}</small></button>`).join("")
-      +(m.length||t?"":`<p class="dim">No ${esc(want.toLowerCase())} contacts yet. Search for one, or add them.</p>`)+`<button type="button" class="sqrow sqnew" data-c=""><b>+ Add someone new</b></button>`};
+      +(m.length||t?"":`<p class="dim">No ${esc(want.toLowerCase())} contacts yet. Search for one, or add them.</p>`)+`<button type="button" class="sqrow sqnew" data-c=""><b>+ Add Contact${t?` "${esc(q("q").value.trim())}"`:""}</b></button>`};
   const use=async r=>{try{
       if(o.line)await store.patch(j.id,{subcons:{...subsOffPatch(j,o.line,o.ids||[]),["s-"+uid()]:{trade:o.line,company:r.company||"",contact:r.contact||"",phone:r.phone||"",notes:"",cid:r.cid,pid:"",line:o.line,order:Date.now()}}}),toast(`${r.company||r.contact} is on ${o.line}`);
       else await utilSet("job",j.id,o.k,r);
       d.close()}catch(e){report(e)}};
-  q("q").oninput=draw;q("cancel").onclick=()=>d.close();d.querySelector("form").onsubmit=e=>{e.preventDefault();if(q("new").hidden){const f=q("res").querySelector('[data-c]:not([data-c=""])');if(f&&q("q").value.trim())f.click()}else q("save").click()};
+  q("q").oninput=draw;q("cancel").onclick=()=>d.close();d.querySelector("form").onsubmit=e=>{e.preventDefault();{const f=q("res").querySelector('[data-c]:not([data-c=""])');if(f&&q("q").value.trim())f.click()}};
   q("res").onclick=e=>{const b=e.target.closest("[data-c]");if(!b)return;
-    if(!b.dataset.c){q("new").hidden=false;q("res").hidden=q("q").hidden=true;const f=d.querySelector('[data-n=company]');f.value=q("q").value.trim();f.focus();return}
+    if(!b.dataset.c){quickContact(q("q").value.trim(),{type:o.line?"Sub":role[2],role:want,area:!o.line&&fsCounty(j)?fsCounty(j)+" County":""}).then(r=>{if(r)use({cid:r.value,company:r.company,contact:r.contact,phone:r.phone,email:r.email})}).catch(report);return}
     const c=contacts.find(x=>x.id===b.dataset.c),n=fsPerson(c).name||"";if(!c)return;
     if(o.line&&puSubGroups(j,o.line).some(g=>g.x.cid===c.id&&!(o.ids||[]).some(i=>g.ids.includes(i)))){toast(fsCo(c)+" is already on "+o.line);return}
     use({cid:c.id,company:c.company||"",contact:n||c.name||"",phone:fsPhone(c),email:fsEmail(c)})};
-  q("save").onclick=async()=>{const n={};d.querySelectorAll("[data-n]").forEach(x=>n[x.dataset.n]=x.value.trim());if(!n.company&&!n.contact){toast("Enter a company or a name");return}
-    q("save").disabled=true;try{if(!o.line){await use(n);return}
-      const has=n.contact,cid=await contactStore.add({company:n.company,name:n.company?"":n.contact,type:"Sub",types:["Sub"],role:o.line,phone:has?"":n.phone,email:has?"":n.email,area:"",notes:"",order:Date.now(),people:has?{["p"+uid()]:{name:n.contact,role:"",phone:n.phone,email:n.email,primary:true,order:Date.now()}}:{}});
-      await use({...n,cid})}catch(e){report(e)}finally{q("save").disabled=false}};
   draw();if(!d.open)d.showModal();q("q").focus()}
 document.addEventListener("click",e=>{
   const ed=e.target.closest("[data-puedit]"),off=e.target.closest("[data-puoff]"),b=ed||off;if(!b)return;
@@ -3557,16 +3541,6 @@ function subResHTML(){
 function subAddHTML(j){
   if(subAdd&&subAdd.job!==j.id)subAdd=null;
   if(!subAdd)return`<button type="button" class="btn primary scaddbtn" data-act="subadd">+ Add</button>`;
-  if(subAdd.mode==="new"){const d=subAdd.d;
-    return`<div class="sqbox sqform"><div class="sqfh"><b>New contact</b><small class="dim">Saves to this home and to Contacts</small></div>
-     <div class="sqgrid">
-      <label class="f">Company<input id="sqn-company" data-keep="sqn-company" data-sqf="company" value="${esc(d.company)}" placeholder="ABC Framing LLC"></label>
-      <label class="f">Trades<input id="sqn-trade" data-keep="sqn-trade" data-sqf="trade" data-tradepick="1" autocomplete="off" value="${esc(d.trade)}" placeholder="Framing"></label>
-      <label class="f">Contact<input id="sqn-contact" data-keep="sqn-contact" data-sqf="contact" value="${esc(d.contact)}" placeholder="Mike R."></label>
-      <label class="f">Phone<input id="sqn-phone" data-keep="sqn-phone" data-sqf="phone" type="tel" value="${esc(d.phone)}" placeholder="615-555-0100"></label>
-      <label class="f">Email<input id="sqn-email" data-keep="sqn-email" data-sqf="email" type="email" value="${esc(d.email)}" placeholder="name@company.com"></label>
-     </div>
-     <div class="docrow" style="justify-content:flex-end"><button type="button" class="btn" data-act="subaddx">Cancel</button><button type="button" class="btn primary" data-act="subnewsave">Save</button></div></div>`}
   return`<div class="sqbox"><input id="subq" data-keep="subq" class="sqin" placeholder="Search contacts, or type a new company…" value="${esc(subAdd.q)}" autocomplete="off" aria-label="Search contacts">
    <div id="subqres" class="sqres">${subResHTML()}</div>
    <div class="docrow" style="justify-content:flex-end"><button type="button" class="btn" data-act="subaddx">Cancel</button></div></div>`}
@@ -3576,14 +3550,7 @@ function subPick(r){
   if(subList(j).some(([,s])=>s.cid===r.cid&&(s.pid||"")===(r.pid||"")&&(!line||(s.line?s.line===line:hasTrade(s.trade,line))))){toast(line?"Already connected for "+line:"Already on this home");return}
   subAdd=null;
   store.patch(j.id,{subcons:{["s-"+uid()]:{trade:r.trade||line||"",company:r.company||"",contact:r.contact||"",phone:r.phone||"",notes:"",cid:r.cid,pid:r.pid||"",line,order:Date.now()}}}).then(()=>toast(`${r.company||r.contact} added`)).catch(report)}
-function subNew(){subAdd={mode:"new",job:subAdd.job,line:subAdd.line||"",d:{company:subAdd.q.trim(),trade:subAdd.line||"",contact:"",phone:"",email:""}};render();setTimeout(()=>{const el=$("#sqn-trade");if(el)el.focus()},0)}
-async function subNewSave(){
-  const d=subAdd.d;Object.keys(d).forEach(k=>d[k]=String(d[k]||"").trim());
-  if(!d.company&&!d.contact){toast("Enter a company or a contact name");return}
-  try{const pid="p"+uid(),person={name:d.contact,role:"",phone:d.phone,email:d.email,order:Date.now()};
-    const cid=await contactStore.add({company:d.company,name:d.company?"":d.contact,type:"Sub",types:["Sub"],role:d.trade,phone:"",email:"",area:"",notes:"",order:Date.now(),people:(d.contact||d.phone||d.email)?{[pid]:person}:{}});
-    subPick({cid,pid:(d.contact||d.phone||d.email)?pid:"",company:d.company,trade:d.trade,contact:d.contact,phone:d.phone});
-    toast(`${d.company||d.contact} added here and to Contacts`)}catch(e){report(e)}}
+function subNew(){const line=subAdd.line||"";quickContact(subAdd.q.trim(),{role:line}).then(r=>{if(!r)return;if(!subAdd)subAdd={line};subPick({cid:r.value,pid:"",company:r.company,trade:r.role||line,contact:r.contact,phone:r.phone})}).catch(report)}
 
 /* ===== Contact card: slides in from the right when a sub's name is tapped (styled after the iPhone contact card) ===== */
 const CC_IC={msg:'<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 4C7 4 3 7.1 3 11c0 2.2 1.3 4.2 3.4 5.5L6 20l3.8-2.3c.7.2 1.4.3 2.2.3 5 0 9-3.1 9-7s-4-7-9-7z" fill="currentColor"/></svg>',
@@ -4305,11 +4272,9 @@ document.addEventListener("click",e=>{
     else if(a==="close")closeDrawer();
     else if(a==="addsc")addSub();
     else if(a==="upickx"){utilPick=null;render()}
-    else if(a==="unewsave")utilNewSave();
     else if(a==="uclear"){const u=utilPick;utilPick=null;xPatch(u.kind,u.id,{utils:{[u.k]:null}}).catch(report)}
     else if(a==="subadd"){subAdd={mode:"search",q:"",i:0,job:view.jobId};render();setTimeout(()=>{const el=$("#subq");if(el)el.focus()},0)}
     else if(a==="subaddx"){subAdd=null;render()}
-    else if(a==="subnewsave")subNewSave();
     else if(a==="addtodo")addTodo();
     else if(a==="newcontact")contactDialog("");
     else if(a==="oldernotes"){showOlderNotes=showOlderNotes===view.jobId?null:view.jobId;render()}
@@ -4395,12 +4360,10 @@ document.addEventListener("keydown",e=>{
     if(e.key==="ArrowDown"||e.key==="ArrowUp"){e.preventDefault();utilPick.i=Math.max(0,Math.min(n-1,utilPick.i+(e.key==="ArrowDown"?1:-1)));$("#uqres").innerHTML=utilResHTML();return}
     if(e.key==="Enter"){e.preventDefault();if(utilPick.i<utilPick.m.length)utilSet(utilPick.kind,utilPick.id,utilPick.k,utilPick.m[utilPick.i]);else if(utilPick.q.trim())utilNew();return}
     if(e.key==="Escape"){utilPick=null;render();return}}
-  if(e.key==="Enter"&&e.target.dataset&&e.target.dataset.uf){e.preventDefault();utilNewSave();return}
   if(e.target.id==="subq"&&subAdd){const n=subAdd.m.length+(subAdd.q.trim()?1:0);
     if(e.key==="ArrowDown"||e.key==="ArrowUp"){e.preventDefault();subAdd.i=Math.max(0,Math.min(n-1,subAdd.i+(e.key==="ArrowDown"?1:-1)));$("#subqres").innerHTML=subResHTML();return}
     if(e.key==="Enter"){e.preventDefault();if(subAdd.i<subAdd.m.length)subPick(subAdd.m[subAdd.i]);else if(subAdd.q.trim())subNew();return}
     if(e.key==="Escape"){subAdd=null;render();return}}
-  if(e.key==="Enter"&&e.target.dataset&&e.target.dataset.sqf&&!tpFor){e.preventDefault();subNewSave();return}
   if(e.key==="Enter"&&e.target.dataset&&e.target.dataset.sc){e.target.blur();return}
   if(e.key==="Enter"&&e.target.dataset&&e.target.dataset.tdnew){e.preventDefault();addTodo();return}
   if(e.key==="Enter"&&e.target.dataset&&e.target.dataset.td&&e.target.type!=="checkbox"){e.target.blur();return}
@@ -5240,7 +5203,7 @@ function fsOpen(jid){
   fsEnter();fsPaint();
 }
 function fsClose(){const d=document.getElementById("fsDlg");if(d&&d.open)d.close();FS=null}
-function fsGo(id){FS.step=id;FS.mode="pick";FS.msg="";FS.q="";FS.add=null;FS.mail=null;fsEnter();fsPaint();const d=document.getElementById("fsDlg");if(d)d.scrollTop=0}
+function fsGo(id){FS.step=id;FS.mode="pick";FS.msg="";FS.q="";FS.mail=null;fsEnter();fsPaint();const d=document.getElementById("fsDlg");if(d)d.scrollTop=0}
 const fsNext=()=>{const i=FS_STEPS.findIndex(s=>s.id===FS.step);fsGo(FS_STEPS[Math.min(i+1,FS_STEPS.length-1)].id)};
 const fsBack=()=>{const i=FS_STEPS.findIndex(s=>s.id===FS.step);fsGo(FS_STEPS[Math.max(i-1,0)].id)};
 // ----- who to suggest -----
@@ -5302,7 +5265,7 @@ function fsEl(){let d=document.getElementById("fsDlg");if(d)return d;d=document.
   d.addEventListener("cancel",e=>{e.preventDefault();fsClose()});
   d.addEventListener("input",e=>{const t=e.target;if(!FS)return;
     if(t.dataset.fl){(t.dataset.fi!==undefined?FS.lend.ppl[+t.dataset.fi]:FS.lend)[t.dataset.fl]=t.value;return}if(t.dataset.fsi){FS.info[t.dataset.fsi]=t.value;if(t.dataset.fsi==="lender")fsLendPaint()}else if(t.dataset.fsd){FS.dig[t.dataset.fsd]=t.value;const pr=d.querySelector(".fspre"),w=d.querySelector("#fsSoon");if(pr)pr.textContent=fsDigText(fsJob());if(w)w.hidden=!(FS.dig.date&&FS.dig.date<fsDigFirst())}   // updated in place: a repaint here would swallow the next tap
-    else if(t.dataset.fsm)FS.mail[t.dataset.fsm]=t.value;else if(t.dataset.fsa)FS.add[t.dataset.fsa]=t.value;
+    else if(t.dataset.fsm)FS.mail[t.dataset.fsm]=t.value;;
     if(t.dataset.fsi==="zip"&&/^\d{5}$/.test(t.value.trim())){const z=zipInfo(t.value.trim());if(z){if(!FS.info.county.trim()){FS.info.county=z[1];d.querySelector('[data-fsi="county"]').value=z[1]}if(!FS.info.city.trim()){FS.info.city=z[2];d.querySelector('[data-fsi="city"]').value=z[2]}}}});
   d.addEventListener("change",e=>{const t=e.target;if(!FS)return;
     if(t.name==="fspick"){FS.pick[FS.step]=t.value;FS.msg="";fsPaint()}
@@ -5366,7 +5329,7 @@ document.addEventListener("click",e=>{const k=e.target.closest("[data-lendkind]"
   else if(a==="more"){FS.lend.ppl.push({});fsLendPaint();const f=document.querySelector(`#fsLend [data-fl=name][data-fi="${FS.lend.ppl.length-1}"]`);if(f)f.focus()}
   else if(a==="rm"){FS.lend.ppl.splice(+b.dataset.i,1);fsLendPaint()}else if(a==="x"){FS.lend=null;fsLendPaint()}else fsLendSave(b)});
 function fsPaint(){const d=fsEl(),j=fsJob();if(!j){fsClose();return}const st=FS_STEPS.find(s=>s.id===FS.step),r=fsRec(j,st.id),idx=FS_STEPS.indexOf(st);let b="",acts="";
-  const f=(set,k,label,ph="",x="")=>`<label class="f">${label}<input data-${set}="${k}" value="${esc((set==="fsi"?FS.info:set==="fsd"?FS.dig:set==="fsm"?FS.mail:FS.add)[k]??"")}" placeholder="${esc(ph)}" ${x}></label>`;
+  const f=(set,k,label,ph="",x="")=>`<label class="f">${label}<input data-${set}="${k}" value="${esc((set==="fsi"?FS.info:set==="fsd"?FS.dig:FS.mail)[k]??"")}" placeholder="${esc(ph)}" ${x}></label>`;
   const btn=(a,l,p,v="")=>`<button type="button" class="btn${p?" primary":""}" data-fs="${a}" ${v?`data-v="${v}"`:""} ${FS.busy?"disabled":""}>${l}</button>`;
   if(FS.mode==="mail"){const c=st.id==="dig"?fsC(FS.dig.who):fsC(FS.pick[st.id]),ph=fsPhone(c);
     b=`<h3>Email to ${esc(fsCo(c))}</h3><p class="dim small">Check it and change anything you like. It sends from bisondevelopments@gmail.com.</p>
@@ -5386,9 +5349,6 @@ function fsPaint(){const d=fsEl(),j=fsJob();if(!j){fsClose();return}const st=FS_
       <p class="dim small" style="margin:-4px 0 8px">Fills in automatically on every draw for this home in BuildTrack.</p>
       <label class="f">Directions or access notes <textarea data-fsi="access" rows="2" placeholder="Optional. Where to set the dumpster, gate code, soft ground…">${esc(FS.info.access)}</textarea></label>`;
     acts=btn("close","Close")+btn("info","Next",1)}
-  else if(FS.add){
-    b=`<h3>Add a company</h3><p class="dim small">Saves to Contacts, so it's there for the next job.</p>${f("fsa","company","Company *")}${f("fsa","contact","Contact name")}<div class="two">${f("fsa","phone","Phone","",'type="tel"')}${f("fsa","email","Email","",'type="email"')}</div>`;
-    acts=btn("addx","Back")+btn("addsave","Save company",1)}
   else if(st.q){const list=fsList(st),cur=FS.pick[st.id],c=fsC(cur),inList=list.some(x=>x.id===cur),rows=c&&!inList?[c,...list]:list;
     b=`<h3>${st.q}</h3>${r.how?`<div class="fsnote ok">${esc(fsHow(r))}${r.company?": "+esc(r.company):""}. You can change it or send it again.</div>`:""}
       ${fsRecHTML(st)}<div class="fspicks">${rows.map(x=>{const n=fsUsed(st.id,x.id),em=fsEmail(x),ph=fsPhone(x),why=[n?`Used on ${n} other home${n===1?"":"s"}`:"",x.area||"",em||(ph?fmtPhone(ph)+" (no email)":"No email or phone")].filter(Boolean).join(" · ");
@@ -5459,21 +5419,16 @@ function fsRecHTML(st){
 async function fsClick(a,v){const st=FS_STEPS.find(s=>s.id===FS.step),j=fsJob();FS.msg="";
   if(a==="close")return fsClose();if(a==="back")return fsBack();if(a==="goto")return fsGo(v);
   if(a==="unmail"){FS.mode="pick";return fsPaint()}
-  if(a==="add"){FS.add={company:"",contact:"",phone:"",email:""};return fsPaint()}
-  if(a==="rec"){const r=fsRec1(st);if(!r)return fsPaint();if(r.c)FS.pick[st.id]=r.c.id;else FS.add={company:r.company||"",contact:r.contact||"",phone:r.phone||"",email:r.email||""};return fsPaint()}
+  const addNew=async(q,x={})=>{const r=await quickContact(q,{type:st.type,role:st.role,area:(st.util||st.byCounty)&&fsCounty(j)?fsCounty(j)+" County":"",...x});if(r&&FS&&FS.jid===j.id){FS.pick[st.id]=r.value;if(FS.step===st.id)fsPaint()}};
+  if(a==="add")return addNew("");
+  if(a==="rec"){const r=fsRec1(st);if(!r)return fsPaint();if(r.c)FS.pick[st.id]=r.c.id;else return addNew(r.company||"",{contact:r.contact,phone:r.phone,email:r.email,company:true});return fsPaint()}
   if(a==="recask"){utilAIOff=false;await store.patch(j.id,{utilsAI:null});utilAI(j.id,"job").catch(report);return fsPaint()}
-  if(a==="addx"){FS.add=null;return fsPaint()}
   if(a==="info"){const i=FS.info;Object.keys(i).forEach(k=>i[k]=String(i[k]||"").trim());
     if(!i.sale){FS.msg="Pick spec home or custom home.";return fsPaint()}
     if(!i.street||!i.city){FS.msg="Add the street address and city.";return fsPaint()}if(!i.contact){FS.msg="Add who they should call about the site.";return fsPaint()}
     FS.busy=true;fsPaint();const area=optVal(j,"area")||{};
     await store.patch(j.id,{opts:{saleType:i.sale,area:{street:i.street,city:i.city,state:i.state||"TN",zip:i.zip,county:i.county,inCity:area.inCity!==undefined?area.inCity:true}},setup:{info:{need:i.need,contact:i.contact,phone:i.phone,access:i.access,lender:i.lender,on:TODAY},startedOn:(j.setup||{}).startedOn||TODAY}});
     FS.busy=false;return fsNext()}
-  if(a==="addsave"){const n=FS.add;Object.keys(n).forEach(k=>n[k]=String(n[k]||"").trim());if(!n.company){FS.msg="Add the company name.";return fsPaint()}
-    if(n.email&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(n.email)){FS.msg="That email doesn't look right.";return fsPaint()}
-    const hit=contacts.find(c=>normCo(c.company)&&normCo(c.company)===normCo(n.company));if(hit){FS.pick[st.id]=hit.id;FS.add=null;toast(hit.company+" was already in Contacts");return fsPaint()}
-    FS.busy=true;fsPaint();const has=n.contact,pid="p"+uid(),cid=await contactStore.add({company:n.company,name:"",type:st.type,types:[st.type],role:st.role,phone:has?"":n.phone,email:has?"":n.email,area:(st.util||st.byCounty)&&fsCounty(j)?fsCounty(j)+" County":"",notes:"",order:Date.now(),people:has?{[pid]:{name:n.contact,role:"",phone:n.phone,email:n.email,primary:true,order:Date.now()}}:{}});
-    FS.busy=false;FS.pick[st.id]=cid;FS.add=null;return fsPaint()}
   if(a==="mark"){FS.busy=true;fsPaint();await fsRecord(st.id,v,st.id==="dig"?{date:FS.dig.date,who:FS.dig.who}:{});FS.busy=false;return fsNext()}
   if(a==="mail"){if(!(st.id==="dig"?FS.dig.who:FS.pick[st.id])){FS.msg="Pick a company first, or tap Already set up or Not needed.";return fsPaint()}
     FS.mail=fsMail(st);FS.mode="mail";fsPaint();document.getElementById("fsDlg").scrollTop=0;return}

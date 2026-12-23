@@ -57,7 +57,7 @@ dialog#fsDlg{width:min(620px,96vw);box-sizing:border-box}.fsdlg{min-width:0;gap:
 .fsprog{display:flex;gap:4px;list-style:none;margin:0;padding:0}.fsprog li{flex:1;height:6px;border-radius:3px;background:var(--line)}.fsprog .ok{background:var(--green)}.fsprog .on{background:var(--yellow)}.fsstep{font-size:13px;color:var(--muted)}
 .fspicks{display:grid;gap:6px}.fspicks label{display:flex;align-items:center;gap:12px;padding:11px 12px;border:1px solid var(--line);border-radius:8px;cursor:pointer;min-width:0}.fspicks label.on{border-color:var(--yellow);box-shadow:inset 0 0 0 1px var(--yellow)}.fspicks input{width:20px;height:20px;flex:none;margin:0}.fspicks span{min-width:0}.fspicks b{display:block;overflow-wrap:anywhere}.fspicks small,.fssum small{display:block;color:var(--muted);font-size:13px;overflow-wrap:anywhere}
 .fsmore{align-items:end}.fslinks{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center}.fsnote{padding:9px 12px;border-radius:8px;background:var(--panel2);border:1px solid var(--line);font-size:14px}.fsnote.ok{border-color:var(--green)}.fserr{color:var(--red);font-weight:600}
-.fspre{margin:0;padding:12px;background:var(--panel2);border:1px solid var(--line);border-radius:8px;font:13px/1.5 var(--font);white-space:pre-wrap;overflow-wrap:anywhere}
+.fsclaude{width:100%;min-height:46px;font-size:16px}.fspre{margin:0;padding:12px;background:var(--panel2);border:1px solid var(--line);border-radius:8px;font:13px/1.5 var(--font);white-space:pre-wrap;overflow-wrap:anywhere}
 .fsacts{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;position:sticky;bottom:0;background:var(--panel);padding:10px 0 2px;border-top:1px solid var(--line)}.fsacts .btn{min-height:44px}.fsright{display:flex;gap:8px;flex-wrap:wrap}
 .fssum{list-style:none;margin:0;padding:0;border:1px solid var(--line);border-radius:8px}.fssum li+li{border-top:1px solid var(--line)}.fssum button{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;gap:12px;width:100%;padding:10px 12px}.fssum button:focus-visible{outline:2px solid var(--yellow)}.fssum i{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-weight:700;font-size:13px;background:var(--yellow);color:#1D2733;flex:none}.fssum i.ok{background:var(--green);color:#fff}
 .undorow{position:sticky;top:0;z-index:40;display:flex;align-items:center;gap:10px;padding:8px 28px 0;pointer-events:none}
@@ -5002,7 +5002,7 @@ function fsDefault(step){const j=fsJob(),r=fsRec(j,step.id);if(r.cid&&contacts.s
   return Object.keys(n).sort((a,b)=>n[b]-n[a])[0]||""}
 function fsEnter(){const j=fsJob(),st=FS_STEPS.find(s=>s.id===FS.step);if(!j)return;
   if(st.q&&!FS.pick[st.id])FS.pick[st.id]=fsDefault(st);
-  if(st.id==="dig"&&!FS.dig){const r=fsRec(j,"dig");FS.dig={who:r.who||fsSubFor(j,"Excavation")||"",date:r.date&&r.date>=TODAY?r.date:fsDigFirst(),work:r.work||fsDigWork(j),mark:r.mark||"Entire lot, from the road to the back of the house site",ticket:r.ticket||""}}
+  if(st.id==="dig"&&!FS.dig){const r=fsRec(j,"dig");FS.dig={who:r.who||fsSubFor(j,"Excavation")||"",date:r.date&&r.date>=TODAY?r.date:fsDigFirst(),work:r.work||fsDigWork(j),mark:r.mark&&r.mark!=="Entire lot, from the road to the back of the house site"?r.mark:"Entire lot",cross:r.cross||"",ticket:r.ticket||""}}
   if(st.id==="crew")FS_CREW.forEach(t=>{if(FS.crew[t]===undefined)FS.crew[t]=fsSubFor(j,t)})}
 const fsC=cid=>contacts.find(c=>c.id===cid)||null;
 const fsPerson=c=>{const p=primaryOf(c)||peopleOf(c).find(x=>x.email)||peopleOf(c)[0]||{};return p};
@@ -5018,7 +5018,8 @@ function fsHoliday(s){const d=parse(s),m=d.getMonth()+1,n=d.getDate(),w=d.getDay
 function fsDigFirst(){let s=TODAY,n=0;while(n<4){s=addDays(s,1);if(isWork(s)&&!fsHoliday(s))n++}return s}
 const fsDigWork=j=>optVal(j,"homeType")==="mfg"?"Clearing, grading, driveway, piers, septic and utility trenches for a new home":"Clearing, grading, driveway, footers, septic and utility trenches for a new home";
 function fsDigText(j){const d=FS.dig,i=FS.info,x=fsC(d.who);
-  return["Tennessee 811 locate request","",`Excavator (ticket must be in their name): ${x?fsCo(x):"Bison Developments"}${x&&fsPhone(x)?", "+fmtPhone(fsPhone(x)):""}`,`Work done for: Bison Developments`,`Address: ${fsAddr(j)}`,`County: ${fsCounty(j)||"(add county)"}`,j.subdivision?`Subdivision: ${j.subdivision}`:"",`Home / lot: ${j.name}`,`Type of work: ${d.work}`,`Area to mark: ${d.mark}`,`Dig start date: ${lwDay(d.date)}`,`Site contact: ${[i.contact,i.phone?fmtPhone(i.phone):""].filter(Boolean).join(", ")}`,i.access?`Directions / access: ${i.access}`:""].filter((l,n)=>l||n===1).join("\n")}
+  return["Tennessee 811 locate request","",`Excavator (ticket must be in their name): ${x?fsCo(x):"Bison Developments"}${x&&fsPhone(x)?", "+fmtPhone(fsPhone(x)):""}`,`Work done for: Bison Developments`,`Address: ${fsAddr(j)}`,`County: ${fsCounty(j)||"(add county)"}`,`Nearest cross street: ${d.cross.trim()||"(add cross street)"}`,j.subdivision?`Subdivision: ${j.subdivision}`:"",`Home / lot: ${j.name}`,`Type of work: ${d.work}`,`Area to mark: ${d.mark}`,x?"":"White marking: house location is marked in white",`Dig start date: ${lwDay(d.date)}`,`Site contact: ${[i.contact,i.phone?fmtPhone(i.phone):""].filter(Boolean).join(", ")}`,i.access?`Directions / access: ${i.access}`:""].filter((l,n)=>l||n===1).join("\n")}
+const fsDigSaved=()=>{const g=FS.dig;return{date:g.date,who:g.who,work:g.work,mark:g.mark,cross:g.cross.trim()}};
 // ----- emails -----
 function fsMail(step){const j=fsJob(),i=FS.info,addr=fsAddr(j),c=step.id==="dig"?fsC(FS.dig.who):fsC(FS.pick[step.id]),p=fsPerson(c);
   const first=/^(office|any|main|front|dispatch|customer)\b/i.test(p.name||"")?"":String(p.name||"").trim().split(/\s+/)[0],hi=first?`Hi ${first},`:"Hello,";
@@ -5048,8 +5049,17 @@ function fsEl(){let d=document.getElementById("fsDlg");if(d)return d;d=document.
     else if(t.dataset.fsd==="who")fsPaint()});
   d.addEventListener("click",e=>{const b=e.target.closest("[data-fs]");if(b&&FS&&!FS.busy){e.preventDefault();fsClick(b.dataset.fs,b.dataset.v).catch(err=>{if(FS){FS.busy=false;FS.msg=(err&&err.message)||String(err);fsPaint()}else report(err)})}});
   return d}
-const fsDigWait=r=>r.how==="emailed"||r.how==="called";   // the digger was asked, but there is no ticket number yet
-const fsHow=r=>({emailed:"Emailed"+(r.on?" "+fmt(r.on):""),called:"Called"+(r.on?" "+fmt(r.on):""),done:"Already set up",skip:"Not needed",ticket:"Ticket "+(r.ticket||""),set:"Saved"})[r.how]||"";
+const fsDigWait=r=>["emailed","called","claude","filed"].includes(r.how);   // asked for (the digger, Claude's list, or already called in), but there is no ticket number yet
+const fsDigNote=r=>r.how==="claude"?`On Claude's list since ${fmt(r.on)}. Next, tell Claude "file the 811s". It shows you the request before it goes in.`:r.how==="filed"?`Sent to 811 ${fmt(r.on)}. Add the ticket number when their email comes.`:`${r.how==="called"?"Called":"Emailed"} ${r.company||"the excavator"} ${fmt(r.on)}. Add the ticket number when they reply.`;
+// what 811 needs before Claude can file: a real 911 address (0, 1, 2... are usually stand-ins until the county assigns one), county and cross street
+function fsDigCheck(j){const g=FS.dig,n=(/^\s*(\d+)/.exec((optVal(j,"area")||{}).street||"")||[])[1];
+  if(n===undefined||+n===0)return"This home needs its real 911 address first. Fix it on the Job details step.";
+  if(!fsCounty(j))return"Add the county on the Job details step first.";
+  if(!g.date)return"Add the dig start date.";
+  if(!g.cross.trim())return"Add the nearest cross street. 811 needs it to find the lot.";
+  if(+n<10&&!g.sure){g.sure=true;return`Is ${optVal(j,"area").street} the real 911 address? If it is, tap Have Claude file it again. If not, fix it on the Job details step.`}
+  return""}
+const fsHow=r=>({emailed:"Emailed"+(r.on?" "+fmt(r.on):""),called:"Called"+(r.on?" "+fmt(r.on):""),done:"Already set up",skip:"Not needed",ticket:"Ticket "+(r.ticket||""),claude:"On Claude's list"+(r.on?" "+fmt(r.on):""),filed:"Sent to 811"+(r.on?" "+fmt(r.on):""),set:"Saved"})[r.how]||"";
 function fsPaint(){const d=fsEl(),j=fsJob();if(!j){fsClose();return}const st=FS_STEPS.find(s=>s.id===FS.step),r=fsRec(j,st.id),idx=FS_STEPS.indexOf(st);let b="",acts="";
   const f=(set,k,label,ph="",x="")=>`<label class="f">${label}<input data-${set}="${k}" value="${esc((set==="fsi"?FS.info:set==="fsd"?FS.dig:set==="fsm"?FS.mail:FS.add)[k]??"")}" placeholder="${esc(ph)}" ${x}></label>`;
   const btn=(a,l,p,v="")=>`<button type="button" class="btn${p?" primary":""}" data-fs="${a}" ${v?`data-v="${v}"`:""} ${FS.busy?"disabled":""}>${l}</button>`;
@@ -5082,15 +5092,16 @@ function fsPaint(){const d=fsEl(),j=fsJob();if(!j){fsClose();return}const st=FS_
     acts=btn("back","Back")+btn("mail","Next",1)}
   else if(st.id==="dig"){const x=fsC(FS.dig.who),ex=contacts.filter(c=>c.company&&/excavat|grading|septic/i.test(fsText(c))).sort((p,q)=>p.company.localeCompare(q.company));
     if(x&&!ex.includes(x))ex.unshift(x);const first=fsDigFirst();
-    b=`<h3>Request 811</h3><p class="dim small">811 doesn't take requests by email. Enter it on their website or call, using the details below. The ticket has to be in the name of whoever is digging.</p>
+    b=`<h3>Request 811</h3><p class="dim small">811 doesn't take requests by email. ${x?"The ticket has to be in the name of whoever is digging, so ask them to request it.":"Have Claude file it, or enter it yourself on their website or by phone with the details below."}</p>
       <div class="two"><label class="f">Who is digging?<select data-fsd="who"><option value="">Bison Developments</option>${ex.map(c=>`<option value="${esc(c.id)}" ${c.id===FS.dig.who?"selected":""}>${esc(c.company)}</option>`).join("")}</select></label>${f("fsd","date","Dig start date","",`type="date" min="${first}"`)}</div>
       <div class="fsnote" id="fsSoon" ${FS.dig.date&&FS.dig.date<first?"":"hidden"}>811 needs three full working days' notice. The soonest is ${esc(lwDay(first))}.</div>
-      <label class="f">Work being done<input data-fsd="work" value="${esc(FS.dig.work)}"></label><label class="f">Area to mark<input data-fsd="mark" value="${esc(FS.dig.mark)}"></label>
+      ${f("fsd","cross","Nearest cross street","e.g. Oak Knob Rd")}<label class="f">Work being done<input data-fsd="work" value="${esc(FS.dig.work)}"></label><label class="f">Area to mark<input data-fsd="mark" value="${esc(FS.dig.mark)}"></label>
       <pre class="fspre">${esc(fsDigText(j))}</pre>
+      ${r.how==="claude"||r.how==="filed"?`<div class="fsnote ok">${esc(fsDigNote(r))}</div>`:x||r.ticket?"":`<button type="button" class="btn primary fsclaude" data-fs="digclaude" ${FS.busy?"disabled":""}>Have Claude file it</button>`}
       <div class="fslinks"><button type="button" class="btn sm" data-fs="digcopy">Copy details</button><a class="btn sm" href="https://www.tenn811.com/e-ticket" target="_blank" rel="noopener">Open 811 website</a><a class="btn sm" href="tel:811">Call 811</a>${x?`<button type="button" class="btn sm" data-fs="mail">Ask ${esc(fsCo(x))} to do it</button>`:""}</div>
       ${f("fsd","ticket","811 ticket number","Enter it once you have it")}
-      ${r.ticket?`<div class="fsnote ok">Ticket ${esc(r.ticket)} saved. Good for 15 days from the dig date, through ${esc(lwDay(addDays(r.date,14)))}.</div>`:fsDigWait(r)?`<div class="fsnote ok">${r.how==="called"?"Called":"Emailed"} ${esc(r.company||"the excavator")} ${fmt(r.on)}. Add the ticket number when they reply.</div>`:""}
-      <div class="fslinks"><button type="button" class="linkbtn plain" data-fs="mark" data-v="done">Already called in</button></div>`;
+      ${r.ticket?`<div class="fsnote ok">Ticket ${esc(r.ticket)} saved. ${r.expires?`Good through ${esc(lwDay(r.expires))}.`:`Good for 15 days from the dig date, through ${esc(lwDay(addDays(r.date,14)))}.`}</div>`:r.how==="called"||r.how==="emailed"?`<div class="fsnote ok">${esc(fsDigNote(r))}</div>`:""}
+      <div class="fslinks">${r.ticket||r.how==="filed"?"":`<button type="button" class="linkbtn plain" data-fs="digfiled">Already called in</button>`}${r.how==="claude"?`<button type="button" class="linkbtn plain" data-fs="digundo">Take it off Claude's list</button>`:""}</div>`;
     acts=btn("back","Back")+btn("dig",FS.dig.ticket.trim()?"Save and continue":"Next",1)}
   else if(st.id==="crew"){const sw=optVal(j,"sewer");
     b=`<h3>Who else is on this job?</h3><p class="dim small">Pick who you know now. Everyone you pick in setup goes on this home's Subs tab. Leave the rest blank and add them later.</p>
@@ -5099,7 +5110,7 @@ function fsPaint(){const d=fsEl(),j=fsJob();if(!j){fsClose();return}const st=FS_
     acts=btn("back","Back")+btn("crew","Next",1)}
   else{const need=fsNeeded().filter(s=>s.id!=="info"),open=need.filter(s=>!fsHandled(j,s.id)||(s.id==="dig"&&fsDigWait(fsRec(j,"dig"))));
     b=`<h3>${open.length?"Almost there":"Setup is done"}</h3><p class="dim small">${open.length?"These still need something. Tap one to go back to it, or finish now and come back from + Add.":"Everything has been requested or marked. Replies come to the Bison inbox."}</p>
-      <ul class="fssum">${need.map(s=>{const x=fsRec(j,s.id),wait=s.id==="dig"&&fsDigWait(x);return`<li><button type="button" data-fs="goto" data-v="${s.id}"><i class="${x.how&&!wait?"ok":""}">${x.how&&!wait?"✓":"!"}</i><span><b>${esc(s.name)}</b><small>${esc(x.how?[x.company,wait?"Waiting on ticket number":fsHow(x)].filter(Boolean).join(" · "):"Not done yet")}</small></span></button></li>`}).join("")}</ul>`;
+      <ul class="fssum">${need.map(s=>{const x=fsRec(j,s.id),wait=s.id==="dig"&&fsDigWait(x);return`<li><button type="button" data-fs="goto" data-v="${s.id}"><i class="${x.how&&!wait?"ok":""}">${x.how&&!wait?"✓":"!"}</i><span><b>${esc(s.name)}</b><small>${esc(x.how?[x.company,wait?(x.how==="claude"?"On Claude's list to file":"Waiting on ticket number"):fsHow(x)].filter(Boolean).join(" · "):"Not done yet")}</small></span></button></li>`}).join("")}</ul>`;
     acts=btn("back","Back")+btn("finish","Finish setup",1)}
   d.innerHTML=`<div class="dlg fsdlg"><div class="fshead"><div><small>Setup File</small><b>${esc(j.name)}</b></div><button type="button" class="bx" data-fs="close" aria-label="Close">×</button></div>
     <ol class="fsprog" aria-label="Step ${idx+1} of ${FS_STEPS.length}">${FS_STEPS.map((s,n)=>`<li class="${n===idx?"on":fsHandled(j,s.id)?"ok":""}" ${n===idx?'aria-current="step"':""} title="${esc(s.name)}"></li>`).join("")}</ol><p class="fsstep">Step ${idx+1} of ${FS_STEPS.length} · ${esc(st.name)}</p>
@@ -5110,13 +5121,13 @@ function fsPaint(){const d=fsEl(),j=fsJob();if(!j){fsClose();return}const st=FS_
 async function fsRecord(id,how,extra={}){const j=fsJob(),st=FS_STEPS.find(s=>s.id===id),c=st.q?fsC(FS.pick[id]):id==="dig"?fsC(FS.dig.who):null;
   const keep=how!=="skip"&&c,rec={how,on:TODAY,by:me||"",cid:keep?c.id:"",company:keep?fsCo(c):"",...extra};
   const p={setup:{steps:{[id]:rec}}},nm=st.name;
-  const line=how==="emailed"?`${nm}: emailed ${rec.company} (${extra.to})`:how==="called"?`${nm}: called ${rec.company}`:how==="ticket"?`811 ticket ${rec.ticket}, dig date ${lwDay(rec.date)}`:"";
+  const line=how==="emailed"?`${nm}: emailed ${rec.company} (${extra.to})`:how==="called"?`${nm}: called ${rec.company}`:how==="ticket"?`811 ticket ${rec.ticket}, dig date ${lwDay(rec.date)}`:how==="claude"?"811: on Claude's list to file":how==="filed"?"811: called in, waiting on the ticket number":"";
   if(line)p.board={["b-"+uid()]:{txt:"Setup: "+line,by:me||"",on:TODAY,at:Date.now()}};
   if(keep&&st.util){const q=fsPerson(c);p.utils={[st.util]:{company:c.company||"",contact:q.name||"",phone:fsPhone(c),email:fsEmail(c),cid:c.id,by:me||"",on:TODAY}}}
   if(keep&&st.trade)Object.assign(p,fsSubPatch(j,st.trade,c));
   // switched companies: the one picked here before comes off that line, so emails (Swap Dumpster, HVAC passes) go to the right one
   const was=fsRec(j,id).cid;if(st.q&&keep&&was&&was!==c.id){const old=subsOnLine(j,st.trade).find(([,s])=>s.cid===was);if(old)p.subcons={...(p.subcons||{}),[old[0]]:null}}
-  if(id==="dig"&&(how==="ticket"||how==="done"))p.state={"p1-pre-build--call-811":{done:true}};
+  if(id==="dig"&&how==="ticket")p.state={"p1-pre-build--call-811":{done:true}};
   if(id==="addr911"&&how==="done")p.state={"p1-pre-build--confirm-911-address":{done:true}};
   await store.patch(j.id,p)}
 // connect a company to a trade on the Subs tab, once
@@ -5154,9 +5165,14 @@ async function fsClick(a,v){const st=FS_STEPS.find(s=>s.id===FS.step),j=fsJob();
     try{await fsRecord(st.id,"emailed",{to:to.join(", "),...(st.id==="dig"?{date:FS.dig.date,who:FS.dig.who}:{}),...(st.size?{size:FS.size}:{})})}
     catch(err){FS.busy=false;FS.mode="pick";FS.msg="The email was sent, but it couldn't be saved on this home. Don't send it again; tap Already set up.";return fsPaint()}
     FS.busy=false;return fsNext()}
+  if(a==="digclaude"){const no=fsDigCheck(j);if(no){FS.msg=no;return fsPaint()}
+    FS.busy=true;fsPaint();await fsRecord("dig","claude",fsDigSaved());FS.busy=false;toast("On Claude's list to file");return fsPaint()}
+  if(a==="digfiled"){const tk=FS.dig.ticket.trim();FS.busy=true;fsPaint();await fsRecord("dig",tk?"ticket":"filed",{...(tk?{ticket:tk}:{}),...fsDigSaved()});FS.busy=false;
+    if(tk)return fsNext();FS.msg="Saved as called in. Add the ticket number here when the 811 email comes. Call 811 gets checked off then.";return fsPaint()}
+  if(a==="digundo"){FS.busy=true;fsPaint();await fsSave(j.id,{steps:{dig:null}});FS.busy=false;return fsPaint()}
   if(a==="digcopy"){const t=fsDigText(j);try{await navigator.clipboard.writeText(t);toast("Details copied")}catch(_){prompt("Copy these details",t)}return}
   if(a==="dig"){const g=FS.dig,tk=g.ticket.trim();if(!g.date){FS.msg="Add the dig start date.";return fsPaint()}
-    if(tk){FS.busy=true;fsPaint();await fsRecord("dig","ticket",{ticket:tk,date:g.date,who:g.who,work:g.work,mark:g.mark});FS.busy=false}else{const c=fsC(g.who),p=c?fsSubPatch(j,"Excavation",c):{};if(p.subcons)await store.patch(j.id,p)}return fsNext()}
+    if(tk){FS.busy=true;fsPaint();await fsRecord("dig","ticket",{ticket:tk,...fsDigSaved()});FS.busy=false}else{const c=fsC(g.who),p=c?fsSubPatch(j,"Excavation",c):{};if(["claude","filed"].includes(fsRec(j,"dig").how))p.setup={steps:{dig:fsDigSaved()}};if(p.subcons||p.setup)await store.patch(j.id,p)}return fsNext()}
   if(a==="crew"){const subs={},names=[];for(const t of FS_CREW){const c=fsC(FS.crew[t]);if(!c)continue;names.push(fsCo(c));Object.assign(subs,(fsSubPatch(j,t,c).subcons)||{})}
     FS.busy=true;fsPaint();await store.patch(j.id,{...(Object.keys(subs).length?{subcons:subs}:{}),setup:{steps:{crew:{how:"set",on:TODAY,by:me||"",company:[...new Set(names)].join(", ")}}}});FS.busy=false;return fsNext()}
   if(a==="finish"){FS.busy=true;fsPaint();await fsSave(j.id,{doneOn:TODAY,doneBy:me||""});fsClose();toast("Setup saved. Open it again any time from + Add.")}

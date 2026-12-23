@@ -552,6 +552,7 @@ dialog#mailDlg{width:min(600px,94vw);box-sizing:border-box}.maildlg{width:auto;m
 .libh{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px}.libn{flex:1;min-width:220px;font:inherit;font-size:18px;font-weight:700;border:1px solid transparent;background:none;color:inherit;padding:4px 6px;border-radius:6px}.libn:hover,.libn:focus{border-color:var(--line);background:var(--panel)}
 .libh select{font:inherit;padding:4px 6px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:inherit}.libfiles{margin:0 0 8px}.libadd{cursor:pointer;margin-right:12px}.libnote{display:block;margin-top:6px}.btn.danger{background:var(--red);border-color:var(--red);color:#fff}
 .lendadd{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:var(--yellow-soft);border-radius:8px;padding:8px 12px;margin:6px 0 10px;font-size:14px}.lendform{border:1px solid var(--line);border-radius:8px;padding:12px;margin:6px 0 10px}.drawseg{margin:6px 0 10px;gap:0}.drawseg button{font:inherit;font-weight:600;border:1px solid var(--line);background:var(--panel);color:inherit;padding:8px 16px;cursor:pointer}.drawseg button:first-child{border-radius:6px 0 0 6px}.drawseg button:last-child{border-radius:0 6px 6px 0;border-left:0}.drawseg button.on{background:var(--yellow);border-color:var(--yellow);color:#1D2733}
+.fsrec{border:1px solid var(--blue);background:var(--blue-soft);border-radius:8px;padding:10px 14px;margin:0 0 12px}.fsrec p{margin:4px 0 0}.fsrec b,.fsrec small{display:block;overflow-wrap:anywhere}.fsrec b{font-size:17px;margin-top:2px}.fsrec small{color:var(--muted);font-size:13px;margin-top:2px}.fsrecl{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--blue)}.fsrecb{display:flex;gap:14px;align-items:center;margin-top:8px}.fsrecok{font-weight:700;color:var(--green)}
 .lendp{border:0;border-top:1px solid var(--line);padding:10px 0 4px;margin:10px 0 6px;position:relative}.lendp legend{float:left;font-weight:600;font-size:13px;color:var(--muted);padding:0;margin-bottom:6px}.lendp .two{clear:both}.lendp .two+.two{margin-top:10px}.lendp .bx{position:absolute;right:0;top:4px}
 .lendok{color:var(--green);margin:4px 0 8px;font-weight:600}
 .libpick{display:grid;gap:8px;margin-top:12px}.libtabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:6px}.libtabs button{all:unset;cursor:pointer;padding:8px 14px;font-weight:600;color:var(--muted);border-bottom:3px solid transparent;margin-bottom:-1px}.libtabs button.on{color:var(--ink,inherit);border-color:var(--yellow)}.libtabs button:focus-visible{outline:3px solid var(--yellow);outline-offset:-3px}.libtabs span{font-weight:500;font-size:13px;opacity:.75}.libtabs i{font-style:normal;font-size:12px;font-weight:700;background:var(--yellow-soft);border-radius:999px;padding:2px 8px;margin-left:6px}.body>.libtabs{margin-bottom:14px}.libopts{display:grid;gap:6px;grid-template-columns:repeat(auto-fill,minmax(240px,1fr))}
@@ -2588,8 +2589,11 @@ function utilLearned(x,kind,k){
   const role=UROLES.find(r=>r[0]===k)[3];
   for(const a of areaKeysOf(p.county?{county:p.county,city:p.city,state:p.state}:null))for(const[,c]of areaContacts(a.id))if((c.role||"")===role)return c.linked?{company:c.name,contact:c.person||"",phone:c.phone||"",email:c.email||"",cid:c.cid,why:"Saved for "+a.name,src:"area"}:{company:"",contact:c.name||"",phone:c.phone||"",email:c.email||"",why:"Saved for "+a.name,src:"area"};
   const g=x.utilsAI&&x.utilsAI.key===placeKey(p)&&x.utilsAI.roles&&x.utilsAI.roles[k];
-  if(g&&g.name)return{company:g.name,contact:"",phone:g.phone||"",email:"",website:g.website||"",why:"Claude's best guess"+(g.sure==="high"?"":", please check")+(g.note?": "+g.note:""),src:"claude",sure:g.sure};
+  const gn=utilName(g);if(g&&gn.name)return{company:gn.name,alt:gn.alt,note:g.note||"",contact:"",phone:g.phone||"",email:"",website:g.website||"",why:"Claude's best guess"+(g.sure==="high"?"":", please check")+(gn.alt?". Could also be "+gn.alt:"")+(g.note?": "+g.note:""),src:"claude",sure:g.sure};
   return null}
+// Claude sometimes hedges with "X, or Y if outside town": keep the first as the name and the rest as the other possibility
+function utilName(g){const n=String(g&&g.name||"").trim(),m=n.match(/^(.+?)(?:\s*[,;]\s*(?:or\s+)?|\s+or\s+)(.+)$/i),cut=m&&/\bor\b|;/i.test(n)?m:null;
+  return{name:(cut?cut[1]:n).trim(),alt:String(g&&g.alt||"").trim()||(cut?cut[2].replace(/^or\s+/i,"").trim():"")}}
 const xPatch=(kind,id,p)=>kind==="job"?store.patch(id,p):pstore.patch(id,p);
 const xFind=(kind,id)=>(kind==="job"?jobs:pipeline).find(o=>o.id===id);
 function utilsPanelHTML(x,kind){
@@ -2615,7 +2619,7 @@ let utilAIOff=false;
 async function utilAI(id,kind){
   const x=xFind(kind,id);if(!x||utilBusy.has(id))return;const p=placeOf(x,kind),roles=urolesFor(x,kind);
   const sample=window.claude&&window.claude.use?await window.claude.use("sample").catch(()=>null):null;
-  if(!sample){utilAIOff=true;render();return}
+  if(!sample){utilAIOff=true;render();if(FS&&FS.jid===id&&FS.mode==="pick"&&!FS.add&&!FS.busy)fsPaint();return}
   utilBusy.add(id);render();
   const known=[...jobs.map(j=>[j,"job"]),...pipeline.map(q=>[q,"pipe"])].filter(([o])=>o.id!==id).flatMap(([o,ok])=>{const q=placeOf(o,ok);return roles.map(([k,l])=>{const u=utilOf(o,k);return u?`${[q.city,q.county&&q.county+" County",q.zip].filter(Boolean).join(", ")}: ${l} = ${u.company||u.contact}`:""}).filter(Boolean)}).slice(0,60);
   const prompt=`Bison Developments builds single-family homes in Tennessee. For a new home at this address, name who most likely provides or handles each item.
@@ -2624,12 +2628,14 @@ Items:
 ${roles.map(([k,l])=>`- ${k}: ${l}`).join("\n")}
 Notes: electric is usually a co-op or municipal utility whose territory covers the address. Water may be a utility district. Sewer is the city or a utility district. Gas may not be available (say "none likely"). Building and electrical inspections are done by the county or city codes office where one exists; where there is no local program, Tennessee's State Fire Marshal's Office handles them. Septic permits are usually TDEC Division of Water Resources (ground water protection) unless the county has a local program.
 ${known.length?"What Bison has used on its other homes:\n"+known.join("\n"):""}
-Reply with JSON only, one key per item: {"<key>":{"name":"organization name","phone":"only if you are confident, else empty","website":"only if confident, else empty","note":"short, e.g. which office","sure":"high|medium|low"}}. Use "sure":"low" when the address sits near a boundary or you are not sure.`;
+Contacts Bison already has (use the exact name when it's the right one): ${contacts.filter(c=>c.company&&[c.type,...(c.types||[])].some(t=>t==="Utility"||t==="Inspector")).map(c=>c.company+(c.area?" ("+c.area+")":"")).slice(0,80).join("; ")||"none"}
+"name" is ONE organization, your best single pick, never "X or Y". Put the runner-up in "alt".
+Reply with JSON only, one key per item: {"<key>":{"name":"organization name","alt":"the other possibility and when it applies, else empty","phone":"only if you are confident, else empty","website":"only if confident, else empty","note":"short, e.g. which office","sure":"high|medium|low"}}. Use "sure":"low" when the address sits near a boundary or you are not sure.`;
   try{const r=await sample.json(prompt,{cache:false,modelTier:"default"});const out={};
-    for(const[k]of roles){const g=r&&r[k];if(g&&g.name&&!/^none/i.test(g.name))out[k]={name:String(g.name).slice(0,120),phone:String(g.phone||"").slice(0,40),website:String(g.website||"").slice(0,200),note:String(g.note||"").slice(0,160),sure:["high","medium","low"].includes(g.sure)?g.sure:"low"}}
+    for(const[k]of roles){const g=r&&r[k];if(g&&g.name&&!/^none/i.test(g.name))out[k]={name:String(g.name).slice(0,120),alt:String(g.alt||"").slice(0,160),phone:String(g.phone||"").slice(0,40),website:String(g.website||"").slice(0,200),note:String(g.note||"").slice(0,160),sure:["high","medium","low"].includes(g.sure)?g.sure:"low"}}
     await xPatch(kind,id,{utilsAI:{key:placeKey(p),at:Date.now(),roles:out}})}
   catch(e){if(e&&e.code==="not_granted")utilAIOff=true;else{await xPatch(kind,id,{utilsAI:{key:placeKey(p),at:Date.now(),roles:{}}}).catch(()=>{});toast("Claude couldn't look these up right now. Pick them by hand.")}}
-  finally{utilBusy.delete(id);render()}}
+  finally{utilBusy.delete(id);render();if(FS&&FS.jid===id&&FS.mode==="pick"&&!FS.add&&!FS.busy&&(FS_STEPS.find(q=>q.id===FS.step)||{}).util)fsPaint()}}
 // saving: link to the master contact (adding it there if it's new) and remember it on this home
 async function utilSet(kind,id,k,r){
   const role=UROLES.find(q=>q[0]===k),x=xFind(kind,id);if(!x)return;let cid=r.cid||"";
@@ -5347,7 +5353,7 @@ function fsPaint(){const d=fsEl(),j=fsJob();if(!j){fsClose();return}const st=FS_
     acts=btn("addx","Back")+btn("addsave","Save company",1)}
   else if(st.q){const list=fsList(st),cur=FS.pick[st.id],c=fsC(cur),inList=list.some(x=>x.id===cur),rows=c&&!inList?[c,...list]:list;
     b=`<h3>${st.q}</h3>${r.how?`<div class="fsnote ok">${esc(fsHow(r))}${r.company?": "+esc(r.company):""}. You can change it or send it again.</div>`:""}
-      <div class="fspicks">${rows.map(x=>{const n=fsUsed(st.id,x.id),em=fsEmail(x),ph=fsPhone(x),why=[n?`Used on ${n} other home${n===1?"":"s"}`:"",x.area||"",em||(ph?fmtPhone(ph)+" (no email)":"No email or phone")].filter(Boolean).join(" · ");
+      ${fsRecHTML(st)}<div class="fspicks">${rows.map(x=>{const n=fsUsed(st.id,x.id),em=fsEmail(x),ph=fsPhone(x),why=[n?`Used on ${n} other home${n===1?"":"s"}`:"",x.area||"",em||(ph?fmtPhone(ph)+" (no email)":"No email or phone")].filter(Boolean).join(" · ");
         return`<label class="${x.id===cur?"on":""}"><input type="radio" name="fspick" value="${esc(x.id)}" ${x.id===cur?"checked":""}><span><b>${esc(fsCo(x))}</b><small>${esc(why)}</small></span></label>`}).join("")||`<p class="dim">${st.byCounty?`No 911 addressing office in Contacts for ${esc(fsCounty(j)?fsCounty(j)+" County":"this county")} yet.`:`No ${esc(st.name.toLowerCase())} companies in Contacts yet.`} Add one below.</p>`}</div>
       <div class="two fsmore"><label class="f">Someone else from Contacts<select data-fsany="1"><option value="">Choose…</option>${contacts.filter(x=>x.company&&!rows.includes(x)).sort((p,q)=>p.company.localeCompare(q.company)).map(x=>`<option value="${esc(x.id)}">${esc(x.company)}</option>`).join("")}</select></label>
        ${st.size?`<label class="f">Dumpster size<select data-fssize="1">${["","10 yard","15 yard","20 yard","30 yard","40 yard"].map(v=>`<option value="${v}" ${FS.size===v?"selected":""}>${v||"Not sure / let them suggest"}</option>`).join("")}</select></label>`:""}</div>
@@ -5396,10 +5402,28 @@ async function fsRecord(id,how,extra={}){const j=fsJob(),st=FS_STEPS.find(s=>s.i
 // connect a company to a trade on the Subs tab, once
 function fsSubPatch(j,trade,c){if(subsOnLine(j,trade).some(([,s])=>s.cid===c.id))return{};const q=fsPerson(c);
   return{subcons:{["s-"+uid()]:{trade,company:c.company||"",contact:q.name||"",phone:fsPhone(c),notes:"",cid:c.id,pid:q.legacy?"":q.id||"",line:trade,order:Date.now()}}}}
+// Water and electric steps: who Claude thinks serves this address. Homes nearby come first, then Claude's lookup for the address.
+const recKey=n=>String(n||"").toLowerCase().replace(/\(.*?\)/g," ").replace(/[^a-z ]/g," ").replace(/\b(city|town|of|the|water|sewer|department|dept|utility|utilities|district|electric|electrical|system|service|board|membership|corporation|corp|cooperative|coop|co|op|emc|inc|company|county|authority)\b/g," ").replace(/\s+/g," ").trim();
+function fsRec1(st){const j=fsJob(),u=utilLearned(j,"job",st.util);if(!u)return null;const list=fsList(st),n=fsCounty(j).toLowerCase(),k=recKey(u.company);
+  const c=fsC(u.cid)||list.find(x=>normCo(x.company)===normCo(u.company))||(k?list.find(x=>recKey(x.company)===k&&(!x.area||!n||normArea(x.area)===n)):null)||null;return{...u,c}}
+function fsRecHTML(st){
+  if(!st.util)return"";const j=fsJob(),p=placeOf(j,"job"),ai=(t,b="")=>`<div class="fsrec"><span class="fsrecl">Claude's recommendation</span>${t}${b?`<div class="fsrecb">${b}</div>`:""}</div>`;
+  if(!p.county&&!p.zip)return"";
+  const again=utilAIOff?"":`<button type="button" class="linkbtn plain small" data-fs="recask">Ask again</button>`;
+  if(utilBusy.has(j.id))return ai(`<p class="dim"><i class="pqspin" aria-hidden="true"></i> Looking up who serves ${esc(placeTxt(p))}…</p>`);
+  const r=fsRec1(st);
+  if(!r||r.src==="claude"){if(!(j.utilsAI&&j.utilsAI.key===placeKey(p))){if(utilAIOff)return"";setTimeout(()=>utilAI(j.id,"job").catch(report),0);return ai(`<p class="dim">Looking up who serves ${esc(placeTxt(p))}…</p>`)}}
+  if(!r)return ai(`<p>Claude couldn't tell who serves this address.</p>`,again);
+  const cur=r.c&&FS.pick[st.id]===r.c.id,sure={high:"Pretty sure",medium:"Fairly sure, worth a quick check",low:"Not sure, please check"}[r.sure];
+  const why=r.src==="claude"?[sure,r.note,r.alt?"Could also be "+r.alt:""]:[r.why];
+  return ai(`<b>${esc(r.c?r.c.company:r.company)}</b><small>${esc(why.filter(Boolean).map(x=>x.replace(/\.$/,"")).join(". "))}</small>${r.src==="claude"&&!r.c&&r.phone?`<small>${esc(fmtPhone(r.phone))}</small>`:""}`,
+    (cur?`<span class="fsrecok">✓ Picked</span>`:`<button type="button" class="btn sm primary" data-fs="rec">${r.c?"Use this one":"Add and use"}</button>`)+(r.src==="claude"?again:""))}
 async function fsClick(a,v){const st=FS_STEPS.find(s=>s.id===FS.step),j=fsJob();FS.msg="";
   if(a==="close")return fsClose();if(a==="back")return fsBack();if(a==="goto")return fsGo(v);
   if(a==="unmail"){FS.mode="pick";return fsPaint()}
   if(a==="add"){FS.add={company:"",contact:"",phone:"",email:""};return fsPaint()}
+  if(a==="rec"){const r=fsRec1(st);if(!r)return fsPaint();if(r.c)FS.pick[st.id]=r.c.id;else FS.add={company:r.company||"",contact:r.contact||"",phone:r.phone||"",email:r.email||""};return fsPaint()}
+  if(a==="recask"){utilAIOff=false;await store.patch(j.id,{utilsAI:null});utilAI(j.id,"job").catch(report);return fsPaint()}
   if(a==="addx"){FS.add=null;return fsPaint()}
   if(a==="info"){const i=FS.info;Object.keys(i).forEach(k=>i[k]=String(i[k]||"").trim());
     if(!i.sale){FS.msg="Pick spec home or custom home.";return fsPaint()}

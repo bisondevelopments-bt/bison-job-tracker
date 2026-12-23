@@ -681,7 +681,7 @@ create trigger jt_uf_stamp before insert or update on public.jt_utility_fees for
 
 -- One home's utilities: rows set by hand, plus the best match per utility from BuildTrack (approved bills) and QuickBooks (payments and bills).
 -- A bill still on the open-bills list is owed; a check, card charge or cleared bill is paid. Monthly power and water bills are left out:
--- a match needs the utility's cost code, words like "tap" or "hook up", or to be $300 or more.
+-- a match needs the utility's cost code, words like "tap" or "hook up" and $150 or more, or to be $300 or more.
 create or replace function public.jt_job_utils(p_job text) returns jsonb
 language plpgsql stable security definer set search_path = public as $$
 declare v_cost boolean := public.can_see_costs(); v_hand jsonb; v_found jsonb := '[]'::jsonb;
@@ -718,7 +718,7 @@ begin
         (code is not null or t ~ '\m(tap|hook|pole|connection|service fee|meter)') sure
         from r
     ), best as (
-      select distinct on (kind) * from k where kind is not null and (sure or amount >= 300) order by kind, sure desc, is_paid desc, amount desc, d desc
+      select distinct on (kind) * from k where kind is not null and (code is not null or amount >= case when sure then 150 else 300 end) order by kind, sure desc, is_paid desc, amount desc, d desc
     )
     select coalesce(jsonb_agg(jsonb_build_object('kind', kind, 'status', case when is_paid then 'paid' else 'due' end, 'on', case when is_paid then d end, 'vendor', who,
            'amount', case when v_cost then amount end, 'src', src)), '[]'::jsonb) into v_found from best;

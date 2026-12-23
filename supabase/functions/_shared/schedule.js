@@ -29,8 +29,8 @@ const SCHEDULE=[
   ["Drywall",ORD],["Door/Trim",ORD],["Floors",ORD],["Paint Rough in",["done"]],["Cabinets",ORD],["Countertops",ORD],
   ["Tile",DAT,[["Tile Shower",["done"],{extras:"tileShower"}],["Tile Bathroom Floors",["done"],{extras:"tileFloor"}],["Tile Backsplash",["done"],{extras:"tileBacksplash"}]],{extras:["tileShower","tileFloor","tileBacksplash"]}],
   ["Fireplace",["ready","ordered","drop","start","end","done"],[],{extras:"fireplace"}],
-  ["Electrical Trim out",["done"]],["Call in final Electrical",["ready","ordered","pf","done"],[],undefined,"electrical-state-final"],["Insulation Trimout",["done"]],
-  ["HVAC Trim out",["done"]],["HVAC State Final",["done"],[INSP]],["Plumbing Trim out",DAT],["Paint Trim Out",DAT],
+  ["Electrical Trim out",["done"]],["Insulation Trimout",["done"]],
+  ["HVAC Trim out",["done"]],["HVAC State Final",["done"],[INSP]],["Final Electrical",["pf","done"],[],undefined,"electrical-state-final"],["Plumbing Trim out",DAT],["Paint Trim Out",DAT],
   ["Punchout",DAT,["Mailbox","Closet Shelves","Transition Strips","Toiletries","Mirrors","Door Knobs/Stops","Exterior Door Hinges","Confirm all utilities"]],
   ["Appliances",ORD],["Garage Door",["done"]]]},
  {id:"p5",home:"site",name:"Phase 5: Sale Prep",dates:false,tasks:[
@@ -69,7 +69,7 @@ const SUBBED=new Set(["p3-roofing","p3-siding","p4-drywall","p4-cabinets","p4-fl
 const OPS_TASKS=new Set(["p1-pre-build","p5-close-out","m5-close-out"]);
 const TPL_DEF={days:120,preDays:7,pipeTodos:["Plans finalized","Selections made","Financing confirmed","Septic permit applied for"],t:{},s:{},add:{},adds:{}};
 function tplParse(str){let o={};try{o=str?JSON.parse(str):{}}catch(e){}return{...JSON.parse(JSON.stringify(TPL_DEF)),...o}}
-const defNoMat=t=>/^(install footers|mark home location|site prep\/excavation|(install )?vapor barrier|exterior final|hvac state final|certificate of occupancy|framing)$/i.test(String(t.name||"").trim());
+const defNoMat=t=>/^(install footers|mark home location|site prep\/excavation|(install )?vapor barrier|exterior final|hvac state final|final electrical|certificate of occupancy|framing)$/i.test(String(t.name||"").trim());
 function tplPhase(T,p,all){
   const subsOf=(t)=>t.subs.map((s,i)=>{const o=T.s[s.key]||{};return{...s,name:o.name||s.name,ord:o.ord??i*10,hide:!!o.hide}})
     .concat(Object.entries(T.adds).filter(([,a])=>a&&a.parent===t.key).map(([k,a])=>({key:k,name:a.name,f:["done"],ord:a.ord??9999,added:true})))

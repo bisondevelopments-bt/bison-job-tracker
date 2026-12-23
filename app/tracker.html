@@ -1255,8 +1255,8 @@ const SCHEDULE=[
   ["Drywall",ORD],["Door/Trim",ORD],["Floors",ORD],["Paint Rough in",["done"]],["Cabinets",ORD],["Countertops",ORD],
   ["Tile",DAT,[["Tile Shower",["done"],{extras:"tileShower"}],["Tile Bathroom Floors",["done"],{extras:"tileFloor"}],["Tile Backsplash",["done"],{extras:"tileBacksplash"}]],{extras:["tileShower","tileFloor","tileBacksplash"]}],
   ["Fireplace",["ready","ordered","drop","start","end","done"],[],{extras:"fireplace"}],
-  ["Electrical Trim out",["done"]],["Call in final Electrical",["ready","ordered","pf","done"],[],undefined,"electrical-state-final"],["Insulation Trimout",["done"]],
-  ["HVAC Trim out",["done"]],["HVAC State Final",["done"],[INSP]],["Plumbing Trim out",DAT],["Paint Trim Out",DAT],
+  ["Electrical Trim out",["done"]],["Insulation Trimout",["done"]],
+  ["HVAC Trim out",["done"]],["HVAC State Final",["done"],[INSP]],["Final Electrical",["pf","done"],[],undefined,"electrical-state-final"],["Plumbing Trim out",DAT],["Paint Trim Out",DAT],
   ["Punchout",DAT,["Mailbox","Closet Shelves","Transition Strips","Toiletries","Mirrors","Door Knobs/Stops","Exterior Door Hinges","Confirm all utilities"]],
   ["Appliances",ORD],["Garage Door",["done"]]]},
  {id:"p5",home:"site",name:"Phase 5: Sale Prep",dates:false,tasks:[
@@ -1429,7 +1429,7 @@ const TPL_DEF={days:120,preDays:7,pipeTodos:["Plans finalized","Selections made"
 let tplStr="",TPL=JSON.parse(JSON.stringify(TPL_DEF));
 function tplParse(str){let o={};try{o=str?JSON.parse(str):{}}catch(e){}return{...JSON.parse(JSON.stringify(TPL_DEF)),...o}}
 // tasks with nothing to order: no "To order" pill (Settings can still turn it on per task)
-const defNoMat=t=>/^(install footers|mark home location|site prep\/excavation|(install )?vapor barrier|exterior final|hvac state final|certificate of occupancy|framing)$/i.test(String(t.name||"").trim());
+const defNoMat=t=>/^(install footers|mark home location|site prep\/excavation|(install )?vapor barrier|exterior final|hvac state final|final electrical|certificate of occupancy|framing)$/i.test(String(t.name||"").trim());
 // one phase's tasks with the template applied. all=true keeps removed tasks (Settings shows them greyed out)
 function tplPhase(T,p,all){
   const subsOf=(t)=>t.subs.map((s,i)=>{const o=T.s[s.key]||{};return{...s,name:o.name||s.name,ord:o.ord??i*10,hide:!!o.hide}})
@@ -2114,6 +2114,61 @@ function dumpSwapDlg(j){
   };
   if(!d.open)d.showModal();
 }
+/* ===== Ready for Final Electrical: the Final Electrical task is a button that emails the home's electrician =====
+   The electrician comes from the Electrical line on the Subs tab (their primary contact), or the one picked in Setup File.
+   Saved on the task as efOn / efTo. The button then shows when they were told; tapping it again can send another. */
+const EF_KEY="p4-electrical-state-final";
+function efBtn(j,t){const x=S(j,t.key),on=x.efOn;
+  return`<button type="button" class="inspcall ${on?"st1":"st0"}" data-efinal="${j.id}" title="${on?"Told "+esc(x.efTo||"the electrician")+". Tap to send again":"Tap to email the electrician that this home is ready"}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2L4 14h7l-1 8l9-12h-7z"/></svg>${on?"Electrician notified "+fmt(on):"Ready for Final Electrical"}</button>`}
+function efCos(j){
+  const seen=new Map();
+  subsOnLine(j,"Electrical").forEach(([id,s])=>{const k=s.cid?contacts.find(x=>x.id===s.cid):null,p=k?fsPerson(k):{};
+    const c={company:s.company||(k&&k.company)||s.contact||"Electrician",name:p.name||s.contact||"",phone:(k&&fsPhone(k))||s.phone||"",email:(k&&fsEmail(k))||s.email||""};if(!seen.has(c.company))seen.set(c.company,c)});
+  if(!seen.size){const k=fsC(fsRec(j,"electrician").cid);if(k)seen.set(fsCo(k),{company:fsCo(k),name:fsPerson(k).name||"",phone:fsPhone(k),email:fsEmail(k)})}
+  return[...seen.values()]}
+function efDlg(j){
+  let d=document.getElementById("efDlg");if(!d){d=document.createElement("dialog");d.id="efDlg";document.body.appendChild(d)}
+  const cos=efCos(j),x=S(j,EF_KEY),addr=fsAddr(j)||j.name,co=fsCounty(j),hv=S(j,"p4-hvac-state-final--inspection").pf==="pass";
+  let cur=cos.find(c=>c.email)||cos[0]||{};
+  const bodyFor=c=>`Hi${c.name&&!/^(office|main|front|dispatch)\b/i.test(c.name)?" "+c.name.trim().split(/\s+/)[0]:""},\n\nWe're ready for the final electrical at the home below.\n\nAddress: ${addr}${co?` (${co} County)`:""}${j.subdivision?`\nSubdivision: ${j.subdivision}`:""}${hv?"\nHVAC state final: passed":""}\n\nPlease call in the final electrical inspection and reply with the date it's scheduled. If anything is left to finish first, let us know.\n\nThank you,\n${me?me+"\n":""}Bison Developments`;
+  d.innerHTML=`<form class="dlg insp-dlg" method="dialog">
+    <h2 style="margin:0 0 2px">Ready for Final Electrical</h2><p class="dim" style="margin:0 0 10px">${esc(j.name)}${cos.length===1?" · "+esc(cur.company):""}</p>
+    ${x.efOn?`<p style="margin:0 0 8px"><span class="ipill req">Already sent</span> ${esc(x.efTo||"The electrician")} on ${fmt(x.efOn)}. Sending again emails them a second time.</p>`:""}
+    ${hv?"":`<p style="margin:0 0 8px"><span class="ipill fail">Heads up</span> HVAC State Final isn't marked passed on this home yet.</p>`}
+    ${cos.length>1?`<label>Electrician<select data-k="pick">${cos.map((c,i)=>`<option value="${i}" ${c===cur?"selected":""}>${esc(c.company)}${c.email?"":" (no email on file)"}</option>`).join("")}</select></label>`:""}
+    ${!cos.length?`<p class="dim" style="margin:0 0 6px">No electrician on this home yet. Connect one on the Subs tab, or type their email below.</p>`:!cur.email?`<p class="dim" style="margin:0 0 6px">No email on file for ${esc(cur.company)}. Type it below, or add it to their contact.</p>`:""}
+    <label>To<input data-k="to" type="email" value="${esc(cur.email||"")}" placeholder="electrician@company.com"></label>
+    <label>Subject<input data-k="subject" value="${esc("Ready for final electrical: "+addr)}"></label>
+    <label>Email<textarea data-k="body" rows="${window.innerWidth<700?7:12}">${esc(bodyFor(cur))}</textarea></label>
+    ${cos.some(c=>c.phone)?`<p style="margin:6px 0 0;font-size:14px">${cos.filter(c=>c.phone).map(c=>`${esc(c.company)}: <a href="tel:${esc(telOf(c.phone))}">${esc(fmtPhone(c.phone))}</a>`).join(" · ")}</p>`:""}
+    <small class="dim">Sends from ${BISON_EMAIL}. Check the task off once the final passes.</small>
+    <div class="dlg-acts" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;justify-content:flex-end">
+      <button type="button" class="btn" data-k="cancel">Cancel</button>
+      <button type="button" class="btn" data-k="called">I called them</button>
+      <button type="button" class="btn primary" data-k="send">Send email</button></div>
+    <small class="ai-status" data-k="status" aria-live="polite"></small></form>`;
+  const q=k=>d.querySelector(`[data-k="${k}"]`),stat=t=>{q("status").textContent=t};
+  if(q("pick"))q("pick").onchange=()=>{const same=q("body").value===bodyFor(cur);cur=cos[+q("pick").value]||{};q("to").value=cur.email||"";if(same)q("body").value=bodyFor(cur)};
+  const mark=(how,to)=>{const e={what:"Ready for final electrical",txt:how,by:me||"",on:TODAY};
+    return store.patch(j.id,{state:{[EF_KEY]:{efOn:TODAY,efTo:to,lastNote:e,log:{["n-"+uid()]:{...e,at:Date.now()}}}}})};
+  q("cancel").onclick=()=>d.close();
+  q("called").onclick=()=>{const w=cur.company||"the electrician";mark("Called "+w,w).then(()=>{toast("Marked: electrician notified");d.close()}).catch(report)};
+  q("send").onclick=async()=>{
+    const to=q("to").value.split(/[,;\s]+/).filter(Boolean);
+    if(!to.length||!to.every(v=>/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v))){toast("Add the electrician's email in To");q("to").focus();return}
+    if(!q("subject").value.trim()||!q("body").value.trim()){toast("Subject and email can't be empty");return}
+    const btn=q("send"),cb=q("called");btn.disabled=cb.disabled=true;btn.textContent="Sending…";stat("");
+    try{
+      const sb=window.jtSupabase;if(!sb)throw new Error("Email isn't available here. Use I called them, or send it from your own email.");
+      const {error}=await sb.functions.invoke("jt-mail",{body:{to,subject:q("subject").value.trim(),body:q("body").value,includeSignature:false}});
+      if(error){let m=error.message;try{m=(await error.context.json()).message||m}catch(_){}throw new Error(m)}
+    }catch(e){btn.disabled=cb.disabled=false;btn.textContent="Send email";stat("Couldn't send: "+((e&&e.message)||e));return}
+    // the email is out: a hiccup saving it must not invite a second send
+    try{await mark("Emailed "+to.join(", "),to.join(", "));toast("Sent to "+to.join(", "));d.close()}
+    catch(e){btn.textContent="Sent";stat("The email was sent, but it couldn't be saved on this home. Don't send it again.")}
+  };
+  if(!d.open)d.showModal();
+}
 function inspEmailStep(j,groups,gi){
   const g=groups[gi],d=inspDlgEl(),pick=g.contact,list=g.contacts,names=g.items.map(inspLabel);
   const a=optVal(j,"area")||{},addr=[a.street||j.name,[a.city,[a.state||"TN",a.zip].filter(Boolean).join(" ")].filter(Boolean).join(", ")].filter(Boolean).join(", ");
@@ -2204,9 +2259,10 @@ function rowHTML(j,t){
   if(t.subs.length)bits.push(t.subs.filter(s=>subDone(j,s)).length+" of "+t.subs.length+" sub-tasks");
   if(late)bits.push(diff(x.end,TODAY)+"d past end date");
   const pct=st==="na"?null:taskPct(j,t);
-  return`<tr class="${st} ${t.f.includes("pf")?"insprow":""}" data-open="${j.id}|${t.key}">
+  const ef=t.key===EF_KEY&&st!=="done"&&st!=="na";   // Final Electrical is a button until it's done
+  return`<tr class="${st} ${t.f.includes("pf")&&t.key!==EF_KEY?"insprow":""}" data-open="${j.id}|${t.key}">
    <td>${completeBox(j,t,st)}</td>
-   <td class="tn">${esc(t.name)}${t.custom?` <button type="button" class="linkbtn plain renbtn" data-crename="${j.id}|${t.key}">Rename</button>`:""}${noteIcon(x)}${bits.length?`<small>${esc(bits.join(" · "))}</small>`:""}</td>
+   <td class="tn">${ef?efBtn(j,t):esc(t.name)}${t.custom?` <button type="button" class="linkbtn plain renbtn" data-crename="${j.id}|${t.key}">Rename</button>`:""}${noteIcon(x)}${bits.length?`<small>${esc(bits.join(" · "))}</small>`:""}</td>
    <td>${st==="na"?`<span class="dim">—</span>`:OPS_TASKS.has(t.key)?(CLOSE_KEYS.has(t.key)?closeoutBtn(j,t):`<span class="opstag">Handled by ops</span>`):noMat(t)?"":`<div class="schcell">${matBtn(j,t)}${matStage(x)===2?dateLine(x,"delivDate","Delivery",false):""}</div>`}</td>
    <td>${st==="na"?`<span class="dim">—</span>`:OPS_TASKS.has(t.key)?estDate(j,t,"start",false):estDate(j,t,SUBBED.has(t.key)?"expStart":"start",startLate(j,t))}</td>
    <td>${st==="na"?`<span class="dim">—</span>`:estDate(j,t,"end",late)}</td>
@@ -3545,6 +3601,7 @@ function drawerFieldsHTML(j,t){
   if(!OPS_TASKS.has(t.key)){const x=S(j,t.key);
   if(!noMat(t))h+=`<div class="dsec"><b>Material (tap to change)</b><div class="fields">${matBtn(j,t)}${matStage(x)===2?dt(j,t.key,"delivDate"):""}</div></div>`;
   h+=`<div class="dsec"><b>Dates</b><div class="fields">${estDate(j,t,SUBBED.has(t.key)?"expStart":"start",startLate(j,t))}${estDate(j,t,"end",status(j,t)==="late")}</div></div>`;}
+  if(t.key===EF_KEY&&!isDone(j,t))h+=`<div class="dsec"><b>Electrician</b><div class="fields">${efBtn(j,t)}</div></div>`;
   const ownNoMat=fieldsHTML(j,t.key,t.f.filter(x=>x!=="ready"&&x!=="ordered"&&x!=="drop"),late);
   if(ownNoMat)h+=`<div class="dsec"><b>Schedule &amp; inspection</b><div class="fields">${ownNoMat}</div></div>`;
   if(plain.length)h+=`<div class="dsec"><b>Sub-tasks</b><div class="plain">${plain.map(s=>ck(j,s.key,"done",s.name)).join("")}</div></div>`;
@@ -3933,6 +3990,7 @@ document.addEventListener("click",e=>{
   const lk=e.target.closest("[data-locked]");if(lk){const n=+lk.dataset.locked;toast(`Check off ${n===1?"the last sub-task":"all "+n+" sub-tasks"} before marking this completed`);return}
   const mb=e.target.closest("[data-mat]");if(mb){cycleMat(mb.dataset.mat);return}
   const icy=e.target.closest("[data-icycle]");if(icy){cycleInspX(icy.dataset.icycle);return}
+  const efb=e.target.closest("[data-efinal]");if(efb){const j=jobs.find(x=>x.id===efb.dataset.efinal);if(j)efDlg(j);return}
   const ib=e.target.closest("[data-isched]");if(ib){cycleInsp(ib.dataset.isched);return}
   const lp=e.target.closest("[data-libpick]");if(lp){const[ctx,id]=lp.dataset.libpick.split("|"),arr=ctx==="wiz"?(wiz.data.libPicks=wiz.data.libPicks||[]):libSel,i=arr.indexOf(id);i<0?arr.push(id):arr.splice(i,1);ctx==="wiz"?renderWiz():render();return}
   const la=e.target.closest("[data-libadd]");if(la){const ids=[...libSel];libSel=null;Promise.all(ids.map(x=>libApply(la.dataset.libadd,x))).then(r=>toast(`Added ${r.reduce((a,b)=>a+b,0)} file${r.reduce((a,b)=>a+b,0)===1?"":"s"} from the library`)).catch(report);render();return}

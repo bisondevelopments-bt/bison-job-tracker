@@ -669,13 +669,20 @@ create table if not exists public.jt_utility_fees (
   updated_by  uuid,
   primary key (job_id, kind)
 );
+-- what the total is made of: [{"for": "Temp pole", "amount": 150}, ...]; amount is always their sum
+alter table public.jt_utility_fees add column if not exists lines jsonb not null default '[]'::jsonb;
 alter table public.jt_utility_fees enable row level security;
 drop policy if exists jt_uf_costs on public.jt_utility_fees;
 create policy jt_uf_costs on public.jt_utility_fees for all to authenticated using (public.can_see_costs()) with check (public.can_see_costs());
 revoke all on public.jt_utility_fees from anon;
 grant select, insert, update, delete on public.jt_utility_fees to authenticated;
 create or replace function public.jt_uf_stamp() returns trigger language plpgsql as $$
-begin new.updated_at := now(); new.updated_by := public.hub_person_id(); return new; end $$;
+begin
+  new.updated_at := now(); new.updated_by := public.hub_person_id();
+  if jsonb_typeof(new.lines) <> 'array' then raise exception 'lines must be a list'; end if;
+  if jsonb_array_length(new.lines) > 0 then select sum((x->>'amount')::numeric) into new.amount from jsonb_array_elements(new.lines) x; end if;
+  return new;
+end $$;
 drop trigger if exists jt_uf_stamp on public.jt_utility_fees;
 create trigger jt_uf_stamp before insert or update on public.jt_utility_fees for each row execute function public.jt_uf_stamp();
 
@@ -687,7 +694,7 @@ language plpgsql stable security definer set search_path = public as $$
 declare v_cost boolean := public.can_see_costs(); v_hand jsonb; v_found jsonb := '[]'::jsonb;
 begin
   if public.my_role() is null then return null; end if;
-  select coalesce(jsonb_agg(jsonb_build_object('kind', kind, 'label', label, 'status', status, 'on', paid_on, 'vendor', vendor, 'amount', case when v_cost then amount end,
+  select coalesce(jsonb_agg(jsonb_build_object('kind', kind, 'label', label, 'status', status, 'on', paid_on, 'vendor', vendor, 'amount', case when v_cost then amount end, 'lines', case when v_cost then lines end,
          'set_on', (updated_at at time zone 'America/Chicago')::date) order by kind), '[]'::jsonb) into v_hand from public.jt_utility_fees where job_id = p_job;
   if to_regclass('public.bt_qb_txn') is not null and to_regclass('public.bt_invoices') is not null and to_regclass('public.bt_ap_bills') is not null and to_regclass('public.bt_bill_costs') is not null then
     with raw as (

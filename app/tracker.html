@@ -443,6 +443,7 @@ dialog{max-height:92vh;overflow:auto}
 .pstat.sbad{background:var(--red-soft);color:var(--red)}
 .uftot{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:center;border-top:1px solid var(--line);padding-top:8px;margin-top:2px;font-size:14px}.uftot button{margin-left:auto}
 .ufst{border:0;padding:0;margin:0 0 10px;display:flex;gap:18px;flex-wrap:wrap}.ufst legend{padding:0;margin-bottom:4px;font-weight:600}#ufDlg .ufst label{display:inline-flex!important;flex-direction:row;gap:8px;align-items:center;margin:0;font-weight:500}#ufDlg .ufst input{width:18px;height:18px;margin:0;min-height:0}#ufDlg label>input:not([type=radio]){font:inherit;width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink,inherit);margin-top:4px}
+.ufl{margin:4px 0 14px}.ufln{display:grid;grid-template-columns:minmax(0,1fr) 120px 32px;gap:8px;align-items:center;margin-top:6px}.ufln input{font:inherit;width:100%;min-width:0;padding:9px 10px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink,inherit)}.ufln [data-lf=a]{text-align:right}.ufln button{font-size:22px;line-height:1;min-height:36px}.ufln button:disabled{opacity:.25}.ufl [data-k=add]{margin:8px 0 0;padding-left:0}.ufltot{display:grid;grid-template-columns:minmax(0,1fr) 120px 32px;gap:8px;border-top:2px solid var(--line);margin-top:8px;padding-top:8px;font-size:17px}.ufltot b{text-align:right;padding-right:10px}
 @media (max-width:560px){.ufees .pnm{white-space:normal}}
 .pdone .pnm{opacity:.7}
 /* folded permits */
@@ -2920,7 +2921,7 @@ function ufeesHTML(j){
   const unk=rows.filter(r=>r.status!=="paid"&&r.amount==null&&!r.note).length,co=k=>{const u=utilOf(j,k);return u?u.company||u.contact:""};
   return`<section class="panel ufees"><h3>Utilities</h3><ul class="ostlist plist2">${rows.map(r=>{
     const who=r.vendor||co(r.k),paid=r.status==="paid",due=!paid&&r.amount!=null;
-    const small=[who?esc(who):"",r.note?esc(r.note):""].filter(Boolean).join(" · ");
+    const small=[who?esc(who):"",(r.lines||[]).map(l=>l.for).filter(Boolean).map(esc).join(", "),r.note?esc(r.note):""].filter(Boolean).join(" · ");
     const label=paid?`Paid${r.amount!=null?" "+coMoney(r.amount):""}${r.on?" · "+fmt(r.on):""}`:due?`Owed ${coMoney(r.amount)}`:can?"Not paid · add amount":"Not paid";
     const cls=paid?"s4":due?"s1":"s0";
     return`<li><span class="pnm"><b>${esc(r.label)}</b>${small?` <small class="dim">${small}</small>`:""}</span>${can?`<button type="button" class="pstat ${cls}" data-ufee="${esc(r.k)}" title="Change">${label}</button>`:`<span class="pstat ${cls}" style="cursor:default">${label}</span>`}</li>`}).join("")}</ul>
@@ -2934,22 +2935,32 @@ function ufDlg(j,k){
     ${src?`<p class="dim small" style="margin:0 0 8px">${src}</p>`:""}
     ${other?`<label>What is it?<input data-k="label" value="${esc(r.label||"")}" placeholder="e.g. Internet hookup" maxlength="60"></label>`:""}
     <fieldset class="ufst"><legend>Has it been paid?</legend><label><input type="radio" name="ufst" value="due" ${r.status!=="paid"?"checked":""}> Not paid yet</label><label><input type="radio" name="ufst" value="paid" ${r.status==="paid"?"checked":""}> Paid</label></fieldset>
-    <label><span data-k="amtl">How much?</span><input data-k="amt" inputmode="decimal" value="${r.amount==null?"":(+r.amount).toFixed(2)}" placeholder="0.00"></label>
+    <div class="ufl"><b data-k="amtl"></b><div data-k="lines"></div><button type="button" class="linkbtn plain" data-k="add">+ Add line</button><div class="ufltot"><span>Total</span><b data-k="tot" aria-live="polite"></b></div></div>
     <label data-k="onw">Date paid<input data-k="on" type="date" value="${esc(r.on||"")}"></label>
     <label>Who gets paid<input data-k="vendor" value="${esc(r.vendor||(u&&(u.company||u.contact))||"")}" maxlength="120"></label>
     <div class="dlg-acts" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;justify-content:flex-end">${r.hand?`<button type="button" class="btn" data-k="clear" style="margin-right:auto">${other?"Remove":"Clear"}</button>`:""}<button type="button" class="btn" data-k="cancel">Cancel</button><button type="submit" class="btn primary" data-k="save">Save</button></div>
     <small class="ai-status" data-k="status" aria-live="polite"></small></form>`;
-  const q=x=>d.querySelector(`[data-k="${x}"]`),st=()=>d.querySelector("[name=ufst]:checked").value,sync=()=>{const p=st()==="paid";q("onw").hidden=!p;q("amtl").textContent=p?"How much was paid?":"How much is owed?";if(p&&!q("on").value)q("on").value=TODAY};
+  const q=x=>d.querySelector(`[data-k="${x}"]`),st=()=>d.querySelector("[name=ufst]:checked").value,sync=()=>{const p=st()==="paid";q("onw").hidden=!p;q("amtl").textContent=p?"What was paid?":"What is owed?";if(p&&!q("on").value)q("on").value=TODAY};
+  // the lines: what it's for on the left, the amount on the right, added up at the bottom
+  let L=(r.lines&&r.lines.length?r.lines.map(l=>({t:l.for||"",a:l.amount==null?"":(+l.amount).toFixed(2)})):[{t:"",a:r.amount==null?"":(+r.amount).toFixed(2)}]);
+  const amtOf=v=>{const t=String(v).replace(/[$,\s]/g,"");return t===""?null:Number(t)},okAmt=n=>n===null||(n>=0&&n<1e8);
+  const tot=()=>{q("tot").textContent=coMoney(L.reduce((t,l)=>{const n=amtOf(l.a);return t+(n&&okAmt(n)?Math.round(n*100)/100:0)},0))};
+  const draw=f=>{q("lines").innerHTML=L.map((l,i)=>`<div class="ufln"><input data-li="${i}" data-lf="t" aria-label="What line ${i+1} is for" placeholder="What is it for?" maxlength="120" value="${esc(l.t)}"><input data-li="${i}" data-lf="a" aria-label="Amount for line ${i+1}" inputmode="decimal" placeholder="0.00" value="${esc(l.a)}"><button type="button" class="linkbtn plain" data-lx="${i}" aria-label="Remove line ${i+1}" ${L.length<2?"disabled":""}>×</button></div>`).join("");tot();if(f!=null){const e=q("lines").querySelector(`[data-li="${f}"]`);if(e)e.focus()}};
+  q("lines").oninput=e=>{const x=e.target;L[+x.dataset.li][x.dataset.lf]=x.value;tot()};
+  q("lines").onclick=e=>{const x=e.target.closest("[data-lx]");if(x){L.splice(+x.dataset.lx,1);draw(0)}};
+  q("add").onclick=()=>{L.push({t:"",a:""});draw(L.length-1)};
+  draw();
   const had=r.on||"";sync();if(r.status==="paid"&&!had)q("on").value="";d.querySelectorAll("[name=ufst]").forEach(x=>x.onchange=sync);
   const sb=window.jtSupabase,done=async(p,msg)=>{q("save").disabled=true;const x=await p;if(x.error){q("save").disabled=false;q("status").textContent="Didn't save: "+x.error.message;return}d.close();toast(msg);ufLoad(j.id)};
   q("cancel").onclick=()=>d.close();
   if(q("clear"))q("clear").onclick=()=>done(sb.from("jt_utility_fees").delete().eq("job_id",j.id).eq("kind",k),other?"Removed":"Cleared");
   d.querySelector("form").onsubmit=e=>{e.preventDefault();
-    const t=q("amt").value.replace(/[$,\s]/g,""),n=t===""?null:Number(t),lab=other?q("label").value.trim():null;
+    const lab=other?q("label").value.trim():null,rows=L.map(l=>({for:l.t.trim(),amount:amtOf(l.a)})).filter(l=>l.for||l.amount!==null);
     if(other&&!lab){q("status").textContent="Say what it is.";return}
-    if(n!==null&&!(n>=0&&n<1e8)){q("status").textContent="Enter the amount as a number, like 2075.";return}
-    done(sb.from("jt_utility_fees").upsert({job_id:j.id,kind:isNew?"o-"+uid():k,label:lab,status:st(),amount:n===null?null:Math.round(n*100)/100,paid_on:st()==="paid"?q("on").value||null:null,vendor:q("vendor").value.trim()||null}),"Saved")};
-  if(!d.open)d.showModal();q(other?"label":"amt").focus();
+    if(rows.some(l=>!okAmt(l.amount))){q("status").textContent="Enter each amount as a number, like 2075.";return}
+    rows.forEach(l=>{if(l.amount!==null)l.amount=Math.round(l.amount*100)/100});
+    done(sb.from("jt_utility_fees").upsert({job_id:j.id,kind:isNew?"o-"+uid():k,label:lab,status:st(),lines:rows,amount:rows.some(l=>l.amount!==null)?Math.round(rows.reduce((t,l)=>t+(l.amount||0),0)*100)/100:null,paid_on:st()==="paid"?q("on").value||null:null,vendor:q("vendor").value.trim()||null}),"Saved")};
+  if(!d.open)d.showModal();(other?q("label"):q("lines").querySelector("input")).focus();
 }
 document.addEventListener("click",e=>{const b=e.target.closest("[data-ufee]");if(!b)return;const j=jobs.find(x=>x.id===view.jobId);if(j)ufDlg(j,b.dataset.ufee)});
 

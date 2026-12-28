@@ -21,7 +21,7 @@ Only logins marked for the Job Tracker (`app_metadata.jt = true`) can read or ch
 
 `company.json` holds the company's name, email, web address, people, colors and time zone. Every deploy runs
 `scripts/company.py`, which puts that information into the app, the database rules, the emails and the connector.
-For Bison it changes nothing.
+For Bison it changes nothing. BuildTrack uses the same two files: fill in `company.json` once and copy it there.
 
 1. Copy this repo into the new company's GitHub account. Keep the name `bison-job-tracker`; the other apps look for it.
 2. Fill in `company.json`. `python3 scripts/company.py --check` checks it and lists what still needs a person

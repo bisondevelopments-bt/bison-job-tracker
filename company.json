@@ -10,5 +10,9 @@
   "main_color": "#F5B700",
   "dark_color": "#1D2733",
   "owner": "Allen Dixon",
-  "access_manager": "James Monroe"
+  "access_manager": "James Monroe",
+  "street": "102 S Hartmann Dr, Suite G329",
+  "city_line": "Lebanon, TN 37087",
+  "billing_email": "billingbison@gmail.com",
+  "vendor_drive_folder": "1vh1scD3DMzbyhda9-vgsbSAT-hb4O2L0"
 }

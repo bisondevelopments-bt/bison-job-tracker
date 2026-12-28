@@ -552,7 +552,7 @@ dialog#mailDlg{width:min(600px,94vw);box-sizing:border-box}.maildlg{width:auto;m
 .libh{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px}.libn{flex:1;min-width:220px;font:inherit;font-size:18px;font-weight:700;border:1px solid transparent;background:none;color:inherit;padding:4px 6px;border-radius:6px}.libn:hover,.libn:focus{border-color:var(--line);background:var(--panel)}
 .libh select{font:inherit;padding:4px 6px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:inherit}.libfiles{margin:0 0 8px}.libadd{cursor:pointer;margin-right:12px}.libnote{display:block;margin-top:6px}.btn.danger{background:var(--red);border-color:var(--red);color:#fff}
 .lendadd{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:var(--yellow-soft);border-radius:8px;padding:8px 12px;margin:6px 0 10px;font-size:14px}.lendform{border:1px solid var(--line);border-radius:8px;padding:12px;margin:6px 0 10px}.drawseg{margin:6px 0 10px;gap:0}.drawseg button{font:inherit;font-weight:600;border:1px solid var(--line);background:var(--panel);color:inherit;padding:8px 16px;cursor:pointer}.drawseg button:first-child{border-radius:6px 0 0 6px}.drawseg button:last-child{border-radius:0 6px 6px 0;border-left:0}.drawseg button.on{background:var(--yellow);border-color:var(--yellow);color:#1D2733}
-.fsrec{border:1px solid var(--blue);background:var(--blue-soft);border-radius:8px;padding:10px 14px;margin:0 0 12px}.fsrec p{margin:4px 0 0}.fsrec b,.fsrec small{display:block;overflow-wrap:anywhere}.fsrec b{font-size:17px;margin-top:2px}.fsrec small{color:var(--muted);font-size:13px;margin-top:2px}.fsrecl{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--blue)}.fsrecb{display:flex;gap:14px;align-items:center;margin-top:8px}.fsrecok{font-weight:700;color:var(--green)}
+.fsrec{border:1px solid var(--blue);background:var(--blue-soft);border-radius:8px;padding:10px 14px;margin:0 0 12px}.fsrec p{margin:4px 0 0}.fsrec b,.fsrec small{display:block;overflow-wrap:anywhere}.fsrec b{font-size:17px;margin-top:2px}.fsrec small{color:var(--muted);font-size:13px;margin-top:2px}.fsrecl{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--blue)}.srv{border-top:1px solid var(--line);margin-top:10px;padding-top:8px}.fsrec .srv p,.srv p{margin:0 0 6px}.fsrec .srv p b{display:inline;font-size:inherit}.srv>div{display:flex;gap:10px;flex-wrap:wrap}.uval .srv{border:0;margin-top:4px;padding:0;font-size:13px}#srvDlg{width:min(600px,94vw);box-sizing:border-box}.fsrecb{display:flex;gap:14px;align-items:center;margin-top:8px}.fsrecok{font-weight:700;color:var(--green)}
 .lendp{border:0;border-top:1px solid var(--line);padding:10px 0 4px;margin:10px 0 6px;position:relative}.lendp legend{float:left;font-weight:600;font-size:13px;color:var(--muted);padding:0;margin-bottom:6px}.lendp .two{clear:both}.lendp .two+.two{margin-top:10px}.lendp .bx{position:absolute;right:0;top:4px}
 .lendok{color:var(--green);margin:4px 0 8px;font-weight:600}
 .libpick{display:grid;gap:8px;margin-top:12px}.libtabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:6px}.libtabs button{all:unset;cursor:pointer;padding:8px 14px;font-weight:600;color:var(--muted);border-bottom:3px solid transparent;margin-bottom:-1px}.libtabs button.on{color:var(--ink,inherit);border-color:var(--yellow)}.libtabs button:focus-visible{outline:3px solid var(--yellow);outline-offset:-3px}.libtabs span{font-weight:500;font-size:13px;opacity:.75}.libtabs i{font-style:normal;font-size:12px;font-weight:700;background:var(--yellow-soft);border-radius:999px;padding:2px 8px;margin-left:6px}.body>.libtabs{margin-bottom:14px}.libopts{display:grid;gap:6px;grid-template-columns:repeat(auto-fill,minmax(240px,1fr))}
@@ -1599,7 +1599,7 @@ function undoLabel(job,p){
   if(keys.length){let all=[];try{all=schedFor(job.tpl).flatMap(ph=>ph.items.flatMap(t=>[t,...(t.subs||[])]))}catch(_){}
     const k=keys.find(x=>p.state[x]&&"done" in p.state[x])||keys[0],t=all.find(x=>x.key===k),x=p.state[k]||{};
     const nm=t?t.name:"a task";return("done" in x?(x.done?"checked off ":"un-checked ")+nm:"changed "+nm)+" · "+job.name}
-  return"changed "+(Object.keys(p).filter(k=>k!=="doneOn")[0]||"a home")+" · "+job.name}
+  const k0=Object.keys(p).filter(k=>k!=="doneOn")[0]||"a home";return"changed "+({utils:"utilities",utilsAI:"utilities",utilsAsk:"utilities",utilsNo:"utilities",opts:"job details",setup:"Setup File",subcons:"subs",board:"notes"}[k0]||k0)+" · "+job.name}
 function undoPush(job,p){UNDO.stack.push({id:job.id,inv:undoInvert(job,p),label:undoLabel(job,p),at:Date.now()});if(UNDO.stack.length>30)UNDO.stack.shift();undoPaint()}
 function undoPaint(){const b=document.getElementById("undoBtn"),l=document.getElementById("undoLbl");if(!b)return;const top=UNDO.stack[UNDO.stack.length-1];
   b.disabled=!top;b.title=top?"Undo: "+top.label+" (Ctrl+Z)":"Nothing to undo";if(l)l.textContent=top?"Undo "+top.label:""}
@@ -2611,7 +2611,7 @@ function utilLearned(x,kind,k){
   const role=UROLES.find(r=>r[0]===k)[3];
   for(const a of areaKeysOf(p.county?{county:p.county,city:p.city,state:p.state}:null))for(const[,c]of areaContacts(a.id))if((c.role||"")===role)return c.linked?{company:c.name,contact:c.person||"",phone:c.phone||"",email:c.email||"",cid:c.cid,why:"Saved for "+a.name,src:"area"}:{company:"",contact:c.name||"",phone:c.phone||"",email:c.email||"",why:"Saved for "+a.name,src:"area"};
   const g=x.utilsAI&&x.utilsAI.key===placeKey(p)&&x.utilsAI.roles&&x.utilsAI.roles[k];
-  const gn=utilName(g);if(g&&gn.name)return{company:gn.name,alt:gn.alt,note:g.note||"",contact:"",phone:g.phone||"",email:"",website:g.website||"",why:"Claude's best guess"+(g.sure==="high"?"":", please check")+(gn.alt?". Could also be "+gn.alt:"")+(g.note?": "+g.note:""),src:"claude",sure:g.sure};
+  const gn=utilName(g);if(g&&gn.name&&!srvNo(x,k).some(n=>normCo(n)===normCo(gn.name)))return{company:gn.name,alt:gn.alt,note:g.note||"",contact:"",phone:g.phone||"",email:"",website:g.website||"",why:"Claude's best guess"+(g.sure==="high"?"":", please check")+(gn.alt?". Could also be "+gn.alt:"")+(g.note?": "+g.note:""),src:"claude",sure:g.sure};
   return null}
 // Claude sometimes hedges with "X, or Y if outside town": keep the first as the name and the rest as the other possibility
 function utilName(g){const n=String(g&&g.name||"").trim(),m=n.match(/^(.+?)(?:\s*[,;]\s*(?:or\s+)?|\s+or\s+)(.+)$/i),cut=m&&/\bor\b|;/i.test(n)?m:null;
@@ -2627,8 +2627,8 @@ function utilsPanelHTML(x,kind){
     if(utilPick&&utilPick.ref===ref)return`<li class="urow upick"><span class="ulab">${label}</span>${utilPickHTML()}</li>`;
     if(u)return`<li class="urow"><span class="ulab">${label}</span><span class="uval"><b>${esc(u.company||u.contact)}</b>${u.company&&u.contact?` <span class="dim">${esc(u.contact)}</span>`:""}</span>${u.phone?`<a class="uph" href="tel:${esc(u.phone)}">${esc(u.phone)}</a>`:""}<button type="button" class="linkbtn plain" data-upick="${ref}">Change</button></li>`;
     const s=utilLearned(x,kind,k);
-    if(s)return`<li class="urow usug ${s.src}"><span class="ulab">${label}</span><span class="uval"><b>${esc(s.company||s.contact)}</b><small>${esc(s.why)}</small></span><button type="button" class="btn sm primary" data-uuse="${ref}">Use</button><button type="button" class="linkbtn plain" data-upick="${ref}">Other</button></li>`;
-    return`<li class="urow"><span class="ulab">${label}</span><span class="uval dim">${busy?`<i class="pqspin" aria-hidden="true"></i>Claude is looking this up…`:"Not set"}</span><button type="button" class="linkbtn plain" data-upick="${ref}">Pick</button></li>`}).join("");
+    if(s)return`<li class="urow usug ${s.src}"><span class="ulab">${label}</span><span class="uval"><b>${esc(s.company||s.contact)}</b><small>${esc(s.why)}</small>${srvHTML(x,kind,k,s,1)}</span><button type="button" class="btn sm primary" data-uuse="${ref}">Use</button><button type="button" class="linkbtn plain" data-upick="${ref}">Other</button></li>`;
+    return`<li class="urow"><span class="ulab">${label}</span><span class="uval dim">${busy?`<i class="pqspin" aria-hidden="true"></i>Claude is looking this up…`:"Not set"}${srvPend(x,k)?srvHTML(x,kind,k,null,1):""}</span><button type="button" class="linkbtn plain" data-upick="${ref}">Pick</button></li>`}).join("");
   const extra=kind==="job"?areaKeys(x).flatMap(a=>areaContacts(a.id).filter(([,c])=>!UROLES.some(r=>r[3]===c.role)).map(([,c])=>c)):[];
   return`<section class="panel upanel"><h3>Utilities & inspectors</h3><ul class="ulist">${rows}</ul>
    ${extra.length?`<ul class="aclist" style="margin-top:8px">${extra.map(c=>`<li><span class="acrole">${esc(c.role||"Contact")}</span><span class="acname">${esc(c.name||"")}</span>${c.phone?`<span class="acval">${esc(c.phone)}</span>`:""}</li>`).join("")}</ul>`:""}
@@ -2638,8 +2638,8 @@ function utilNeedsAI(x,kind){
   if(x.utilsAI&&x.utilsAI.key===placeKey(p))return false;
   return urolesFor(x,kind).some(([k])=>!utilOf(x,k)&&!(utilLearned(x,kind,k)||{}).src)}
 let utilAIOff=false;
-async function utilAI(id,kind){
-  const x=xFind(kind,id);if(!x||utilBusy.has(id))return;const p=placeOf(x,kind),roles=urolesFor(x,kind);
+async function utilAI(id,kind,only){
+  const x=xFind(kind,id);if(!x||utilBusy.has(id))return;const p=placeOf(x,kind),roles=urolesFor(x,kind).filter(([k])=>!only||k===only);
   const sample=window.claude&&window.claude.use?await window.claude.use("sample").catch(()=>null):null;
   if(!sample){utilAIOff=true;render();if(FS&&FS.jid===id&&FS.mode==="pick"&&!FS.busy)fsPaint();return}
   utilBusy.add(id);render();
@@ -2651,9 +2651,10 @@ ${roles.map(([k,l])=>`- ${k}: ${l}`).join("\n")}
 Notes: electric is usually a co-op or municipal utility whose territory covers the address. Water may be a utility district. Sewer is the city or a utility district. Gas may not be available (say "none likely"). Building and electrical inspections are done by the county or city codes office where one exists; where there is no local program, Tennessee's State Fire Marshal's Office handles them. Septic permits are usually TDEC Division of Water Resources (ground water protection) unless the county has a local program.
 ${known.length?"What Bison has used on its other homes:\n"+known.join("\n"):""}
 Contacts Bison already has (use the exact name when it's the right one): ${contacts.filter(c=>c.company&&[c.type,...(c.types||[])].some(t=>t==="Utility"||t==="Inspector")).map(c=>c.company+(c.area?" ("+c.area+")":"")).slice(0,80).join("; ")||"none"}
+${roles.filter(([k])=>srvNo(x,k).length).map(([k,l])=>`These told us they do NOT serve this address for ${l}, so never name them for it: ${srvNo(x,k).join("; ")}`).join("\n")}
 "name" is ONE organization, your best single pick, never "X or Y". Put the runner-up in "alt".
 Reply with JSON only, one key per item: {"<key>":{"name":"organization name","alt":"the other possibility and when it applies, else empty","phone":"only if you are confident, else empty","website":"only if confident, else empty","note":"short, e.g. which office","sure":"high|medium|low"}}. Use "sure":"low" when the address sits near a boundary or you are not sure.`;
-  try{const r=await sample.json(prompt,{cache:false,modelTier:"default"});const out={};
+  try{const r=await sample.json(prompt,{cache:false,modelTier:"default"});const out=only?{[only]:null}:{};
     for(const[k]of roles){const g=r&&r[k];if(g&&g.name&&!/^none/i.test(g.name))out[k]={name:String(g.name).slice(0,120),alt:String(g.alt||"").slice(0,160),phone:String(g.phone||"").slice(0,40),website:String(g.website||"").slice(0,200),note:String(g.note||"").slice(0,160),sure:["high","medium","low"].includes(g.sure)?g.sure:"low"}}
     await xPatch(kind,id,{utilsAI:{key:placeKey(p),at:Date.now(),roles:out}})}
   catch(e){if(e&&e.code==="not_granted")utilAIOff=true;else{await xPatch(kind,id,{utilsAI:{key:placeKey(p),at:Date.now(),roles:{}}}).catch(()=>{});toast("Claude couldn't look these up right now. Pick them by hand.")}}
@@ -2665,7 +2666,7 @@ async function utilSet(kind,id,k,r){
     if(!cid){const nm=r.company||r.contact,hit=contacts.find(c=>normCo(c.company)&&normCo(c.company)===normCo(nm));
       if(hit)cid=hit.id;
       else{const p=placeOf(x,kind),pid="p"+uid();
-        cid=await contactStore.add({company:r.company||"",name:r.company?"":r.contact||"",type:role[2],types:[role[2]],role:role[3],phone:r.company&&!r.contact?r.phone||"":"",email:"",area:p.county?p.county+" County":"",notes:[r.website,p.county?"Serves "+(p.city?p.city+", ":"")+p.county+" County":""].filter(Boolean).join(" · "),order:Date.now(),
+        cid=await contactStore.add({company:r.company||"",name:r.company?"":r.contact||"",type:role[2],types:[role[2]],role:role[3],phone:r.company&&!r.contact?r.phone||"":"",email:r.company&&!r.contact?r.email||"":"",area:p.county?p.county+" County":"",notes:[r.website,p.county?"Serves "+(p.city?p.city+", ":"")+p.county+" County":""].filter(Boolean).join(" · "),order:Date.now(),
           people:r.contact?{[pid]:{name:r.contact,role:"",phone:r.phone||"",email:r.email||"",order:Date.now()}}:{}})}}
     utilPick=null;
     await xPatch(kind,id,{utils:{[k]:{company:r.company||"",contact:r.contact||"",phone:r.phone||"",email:r.email||"",cid,by:me||"",on:TODAY}}});
@@ -2693,6 +2694,66 @@ function utilResHTML(){const u=utilPick,q=u.q.trim(),role=UROLES.find(r=>r[0]===
 function utilPickOpen(ref){const[kind,id,k]=ref.split("|"),x=xFind(kind,id);utilPick={ref,kind,id,k,q:"",i:0,m:[],had:!!(x&&utilOf(x,k))};render();setTimeout(()=>{const el=$("#uq");if(el)el.focus()},0)}
 function utilNew(){const u=utilPick,role=UROLES.find(r=>r[0]===u.k),x=xFind(u.kind,u.id),co=x&&placeOf(x,u.kind).county;
   quickContact(u.q.trim(),{type:role[2],role:role[3],area:co?co+" County":""}).then(r=>{if(r)utilSet(u.kind,u.id,u.k,{cid:r.value,company:r.company,contact:r.contact,phone:r.phone,email:r.email})}).catch(report)}
+
+/* ===== Do they service this address? When the company is only Claude's guess, offer to email and ask them =====
+   Saved on the home as utilsAsk[k] = {company,to,how,on,by,ans} and utilsNo[k] = {id: company} for the ones that said no. */
+const srvNo=(x,k)=>Object.values((x.utilsNo||{})[k]||{}).filter(Boolean);
+const srvPend=(x,k)=>{const a=(x.utilsAsk||{})[k];return a&&a.company&&!a.ans?a:null};
+function srvFind(company,county){const n=String(county||"").toLowerCase(),k=recKey(company);
+  return contacts.find(c=>normCo(c.company)&&normCo(c.company)===normCo(company))||(k?contacts.find(c=>recKey(c.company)===k&&(!c.area||!n||normArea(c.area)===n)):null)||null}
+function srvHTML(x,kind,k,s,small){
+  const a=(x.utilsAsk||{})[k],w=srvPend(x,k),ref=`${kind}|${x.id}|${k}`,b=(d,l,p)=>small?`<button type="button" class="linkbtn plain small" data-srv="${d}|${ref}">${l}</button>`:`<button type="button" class="btn sm${p?" primary":""}" data-srv="${d}|${ref}">${l}</button>`;
+  if(w)return`<div class="srv"><p>${w.how==="called"?"Called":"Emailed"} <b>${esc(w.company)}</b> ${esc(fmt(w.on))} to ask if they service this address. What did they say?</p><div>${b("yes","Yes, they do",1)}${b("no","No, they don't")}${b("ask","Email again")}</div></div>`;
+  if(a&&a.ans==="yes"&&s&&[s.company,(srvFind(s.company,placeOf(x,kind).county)||{}).company].some(n=>normCo(n)===normCo(a.company)))return`<div class="srv"><p>✓ They confirmed they service this address (${esc(fmt(a.on))}).</p></div>`;
+  if(!s||s.src!=="claude"||!s.company)return"";
+  if(small)return`<div class="srv"><div>${b("ask","Ask them to confirm")}</div></div>`;
+  return`<div class="srv"><p>Would you like me to reach out and confirm they service this address?</p><div>${b("ask","Yes, draft the email")}</div></div>`}
+const srvPaint=()=>{render();if(FS&&FS.mode==="pick"&&!FS.busy)fsPaint()};
+function srvDlg(kind,id,k){
+  const x=xFind(kind,id);if(!x)return;const role=UROLES.find(r=>r[0]===k),p=placeOf(x,kind),w=srvPend(x,k),g=w||utilLearned(x,kind,k);if(!g||!g.company)return;
+  const c=srvFind(g.company,p.county),co=w?w.company:c?c.company:g.company,who=c?fsPerson(c):{},phone=c?fsPhone(c):g.phone||"",to=(w&&w.to)||(c?fsEmail(c):""),had=!!(c&&fsEmail(c)),util=role[2]==="Utility",addr=[p.street,[p.city,[p.state,p.zip].filter(Boolean).join(" ")].filter(Boolean).join(", ")].filter(Boolean).join(", ");
+  const nm=/^(office|any|main|front|dispatch|customer)\b/i.test(who.name||"")?"":String(who.name||"").trim().split(/\s+/)[0],what={electric:"electric service",water:"water service",sewer:"sewer service",gas:"natural gas service"}[k],does={septic:"septic permits",bldg:"building permits and inspections",elecinsp:"electrical inspections"}[k];
+  const i=(x.setup||{}).info||{},site=[`Address: ${addr}${p.county?` (${p.county} County)`:""}`,x.subdivision?"Subdivision: "+x.subdivision:"",i.contact?"Site contact: "+[i.contact,i.phone?fmtPhone(i.phone):""].filter(Boolean).join(", "):""].filter(Boolean).join("\n");
+  const subj=util?`Do you provide ${what} at ${addr}?`:`Does your office handle ${does} for ${addr}?`;
+  const body=`${nm?`Hi ${nm},`:"Hello,"}\n\nWe're building a new home at the address below and want to make sure we have the right ${util?"company":"office"}. Could you confirm whether ${util?`you provide ${what} there`:`your office handles ${does} there`}?\n\n${site}\n\nIf so, please let us know ${util?"how to start new service and any forms or fees":"what we need to submit and any fees"}. If not, do you know who does?\n\nThank you,\n${me?me+"\n":""}Bison Developments`;
+  let d=document.getElementById("srvDlg");if(!d){d=document.createElement("dialog");d.id="srvDlg";document.body.appendChild(d)}
+  d.innerHTML=`<form class="dlg maildlg" method="dialog"><h2 style="margin:0 0 2px">Ask ${esc(co)}</h2><p class="dim" style="margin:0 0 10px">Check it and change anything you like. Nothing sends until you tap Send email.</p>
+    ${to?"":`<p class="fsnote">No email on file for ${esc(co)}. <a href="https://www.google.com/search?q=${encodeURIComponent([co,p.county&&p.county+" County",p.state,"contact email"].filter(Boolean).join(" "))}" target="_blank" rel="noopener">Look it up</a> and add it below${phone?`, or call <a href="tel:${esc(telOf(phone))}">${esc(fmtPhone(phone))}</a>${c?"":" (Claude's number, please check)"}`:""}.</p>`}
+    <label class="f">To<input data-k="to" data-csmail data-cstype="${esc(role[2])}" data-csrole="${esc(role[3])}" type="text" inputmode="email" value="${esc(to)}" placeholder="name@company.com"></label>
+    <label class="f">Subject<input data-k="subject" value="${esc(subj)}"></label><label class="f">Email<textarea data-k="body" rows="${window.innerWidth<700?8:13}">${esc(body)}</textarea></label>
+    <small class="dim">Sends from ${BISON_EMAIL}. The answer comes to that inbox.</small>
+    <div class="dlg-acts" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;justify-content:flex-end"><button type="button" class="btn" data-k="cancel">Cancel</button><button type="button" class="btn" data-k="called">I called them</button><button type="button" class="btn primary" data-k="send">Send email</button></div>
+    <small class="ai-status" data-k="status" role="alert"></small></form>`;
+  const q=n=>d.querySelector(`[data-k="${n}"]`),stat=t=>{q("status").textContent=t};
+  const save=(how,em)=>xPatch(kind,id,{utilsAsk:{[k]:{company:co,guess:g.guess||g.company,to:em||"",how,on:TODAY,by:me||"",ans:""}},...(kind==="job"?{board:{["b-"+uid()]:{txt:`${how==="called"?"Called":"Emailed"} ${co} to ask if they ${util?"provide "+what:"handle "+does} at this address`,by:me||"",on:TODAY,at:Date.now()}}}:{})});
+  q("cancel").onclick=()=>d.close();
+  q("called").onclick=()=>{save("called",to).then(()=>{d.close();toast("Noted. Mark their answer here when you have it");srvPaint()}).catch(e=>stat("Couldn't save: "+((e&&e.message)||e)))};
+  q("send").onclick=async()=>{
+    const em=q("to").value.split(/[,;\s]+/).filter(Boolean),btn=q("send");
+    if(!em.length||!em.every(v=>/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v))){stat("Add their email in To, or tap I called them.");q("to").focus();return}
+    if(!q("subject").value.trim()||!q("body").value.trim()){stat("The subject and email can't be empty.");return}
+    btn.disabled=true;btn.textContent="Sending…";stat("");
+    try{const sb=window.jtSupabase;if(!sb)throw new Error("Email isn't available here.");
+      const {error}=await sb.functions.invoke("jt-mail",{body:{to:em,subject:q("subject").value.trim(),body:q("body").value,includeSignature:false}});
+      if(error){let m=error.message;try{m=(await error.context.json()).message||m}catch(_){}throw new Error(m)}
+    }catch(e){btn.disabled=false;btn.textContent="Send email";stat("Couldn't send: "+((e&&e.message)||e));return}
+    // it's out: a hiccup saving must not invite a second send
+    if(c&&!had){const w0=fsPerson(c);contactStore.update(c.id,w0.id&&!w0.legacy?{people:{[w0.id]:{...(c.people||{})[w0.id],email:em[0]}}}:{email:em[0]}).catch(()=>{})}
+    try{await save("emailed",em.join(", "));toast("Sent to "+em.join(", "));d.close();srvPaint()}catch(e){btn.textContent="Sent";stat("The email was sent, but it couldn't be saved on this home. Don't send it again.")}
+  };
+  if(!d.open)d.showModal();if(!to)setTimeout(()=>{const t=d.querySelector("[data-k=to]");if(t)t.focus()},50)}
+async function srvAnswer(yes,kind,id,k){
+  const x=xFind(kind,id),a=x&&srvPend(x,k);if(!a)return;const p=placeOf(x,kind),c=srvFind(a.company,p.county);
+  if(yes){const g=utilLearned(x,kind,k)||{},same=normCo(g.company)===normCo(a.guess||a.company);
+    await xPatch(kind,id,{utilsAsk:{[k]:{ans:"yes",on:TODAY,by:me||""}}});
+    await utilSet(kind,id,k,{cid:c?c.id:"",company:c?c.company:a.company,contact:c?fsPerson(c).name||"":"",phone:c?fsPhone(c):same?g.phone||"":"",email:c?fsEmail(c):a.how==="emailed"?String(a.to).split(",")[0].trim():"",website:same?g.website||"":""});
+    const u=utilOf(xFind(kind,id)||x,k);if(FS&&FS.jid===id&&u&&u.cid)FS.pick[(FS_STEPS.find(q=>q.util===k)||{}).id]=u.cid;
+    return srvPaint()}
+  await xPatch(kind,id,{utilsNo:{[k]:{["n"+uid()]:a.company,...(a.guess&&normCo(a.guess)!==normCo(a.company)?{["g"+uid()]:a.guess}:{})}},utilsAsk:{[k]:null}});
+  if(FS&&FS.jid===id){const st=FS_STEPS.find(q=>q.util===k);if(st&&c&&FS.pick[st.id]===c.id)FS.pick[st.id]=""}
+  toast(`${a.company} is ruled out. Claude is finding the next best match`);utilAIOff=false;utilAI(id,kind,k).catch(report);srvPaint()}
+document.addEventListener("click",e=>{const b=e.target.closest("[data-srv]");if(!b)return;e.preventDefault();const[a,kind,id,k]=b.dataset.srv.split("|");
+  if(a==="ask")return srvDlg(kind,id,k);b.disabled=true;srvAnswer(a==="yes",kind,id,k).catch(err=>{b.disabled=false;report(err)})});
 
 /* ===== Email a document from the Bison Gmail, attached ===== */
 const blobB64=b=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(",")[1]||"");r.onerror=()=>rej(r.error);r.readAsDataURL(b)});
@@ -5377,7 +5438,7 @@ function fsPaint(){const d=fsEl(),j=fsJob();if(!j){fsClose();return}const st=FS_
     acts=btn("back","Back")+btn("crew","Next",1)}
   else{const need=fsNeeded().filter(s=>s.id!=="info"),open=need.filter(s=>!fsHandled(j,s.id)||(s.id==="dig"&&fsDigWait(fsRec(j,"dig"))));
     b=`<h3>${open.length?"Almost there":"Setup is done"}</h3><p class="dim small">${open.length?"These still need something. Tap one to go back to it, or finish now and come back from + Add.":"Everything has been requested or marked. Replies come to the Bison inbox."}</p>
-      <ul class="fssum">${need.map(s=>{const x=fsRec(j,s.id),wait=s.id==="dig"&&fsDigWait(x);return`<li><button type="button" data-fs="goto" data-v="${s.id}"><i class="${x.how&&!wait?"ok":""}">${x.how&&!wait?"✓":"!"}</i><span><b>${esc(s.name)}</b><small>${esc(x.how?[x.company,wait?(x.how==="claude"?"On Claude's list to file":"Waiting on ticket number"):fsHow(x)].filter(Boolean).join(" · "):"Not done yet")}</small></span></button></li>`}).join("")}</ul>`;
+      <ul class="fssum">${need.map(s=>{const x=fsRec(j,s.id),wait=s.id==="dig"&&fsDigWait(x);return`<li><button type="button" data-fs="goto" data-v="${s.id}"><i class="${x.how&&!wait?"ok":""}">${x.how&&!wait?"✓":"!"}</i><span><b>${esc(s.name)}</b><small>${esc(x.how?[x.company,wait?(x.how==="claude"?"On Claude's list to file":"Waiting on ticket number"):fsHow(x)].filter(Boolean).join(" · "):s.util&&srvPend(j,s.util)?`Asked ${srvPend(j,s.util).company} if they service this address. Waiting on an answer`:"Not done yet")}</small></span></button></li>`}).join("")}</ul>`;
     acts=btn("back","Back")+btn("finish","Finish setup",1)}
   d.innerHTML=`<div class="dlg fsdlg"><div class="fshead"><div><small>Setup File</small><b>${esc(j.name)}</b></div><button type="button" class="bx" data-fs="close" aria-label="Close">×</button></div>
     <ol class="fsprog" aria-label="Step ${idx+1} of ${FS_STEPS.length}">${FS_STEPS.map((s,n)=>`<li class="${n===idx?"on":fsHandled(j,s.id)?"ok":""}" ${n===idx?'aria-current="step"':""} title="${esc(s.name)}"></li>`).join("")}</ol><p class="fsstep">Step ${idx+1} of ${FS_STEPS.length} · ${esc(st.name)}</p>
@@ -5411,11 +5472,11 @@ function fsRecHTML(st){
   if(utilBusy.has(j.id))return ai(`<p class="dim"><i class="pqspin" aria-hidden="true"></i> Looking up who serves ${esc(placeTxt(p))}…</p>`);
   const r=fsRec1(st);
   if(!r||r.src==="claude"){if(!(j.utilsAI&&j.utilsAI.key===placeKey(p))){if(utilAIOff)return"";setTimeout(()=>utilAI(j.id,"job").catch(report),0);return ai(`<p class="dim">Looking up who serves ${esc(placeTxt(p))}…</p>`)}}
-  if(!r)return ai(`<p>Claude couldn't tell who serves this address.</p>`,again);
+  if(!r)return ai(`<p>Claude couldn't tell who serves this address.</p>`,again)+(srvPend(j,st.util)?`<div class="fsrec">${srvHTML(j,"job",st.util,null)}</div>`:"");
   const cur=r.c&&FS.pick[st.id]===r.c.id,sure={high:"Pretty sure",medium:"Fairly sure, worth a quick check",low:"Not sure, please check"}[r.sure];
   const why=r.src==="claude"?[sure,r.note,r.alt?"Could also be "+r.alt:""]:[r.why];
   return ai(`<b>${esc(r.c?r.c.company:r.company)}</b><small>${esc(why.filter(Boolean).map(x=>x.replace(/\.$/,"")).join(". "))}</small>${r.src==="claude"&&!r.c&&r.phone?`<small>${esc(fmtPhone(r.phone))}</small>`:""}`,
-    (cur?`<span class="fsrecok">✓ Picked</span>`:`<button type="button" class="btn sm primary" data-fs="rec">${r.c?"Use this one":"Add and use"}</button>`)+(r.src==="claude"?again:""))}
+    (cur?`<span class="fsrecok">✓ Picked</span>`:`<button type="button" class="btn sm primary" data-fs="rec">${r.c?"Use this one":"Add and use"}</button>`)+(r.src==="claude"?again:"")).replace(/<\/div>$/,()=>srvHTML(j,"job",st.util,r)+"</div>")}
 async function fsClick(a,v){const st=FS_STEPS.find(s=>s.id===FS.step),j=fsJob();FS.msg="";
   if(a==="close")return fsClose();if(a==="back")return fsBack();if(a==="goto")return fsGo(v);
   if(a==="unmail"){FS.mode="pick";return fsPaint()}
@@ -5430,6 +5491,8 @@ async function fsClick(a,v){const st=FS_STEPS.find(s=>s.id===FS.step),j=fsJob();
     await store.patch(j.id,{opts:{saleType:i.sale,area:{street:i.street,city:i.city,state:i.state||"TN",zip:i.zip,county:i.county,inCity:area.inCity!==undefined?area.inCity:true}},setup:{info:{need:i.need,contact:i.contact,phone:i.phone,access:i.access,lender:i.lender,on:TODAY},startedOn:(j.setup||{}).startedOn||TODAY}});
     FS.busy=false;return fsNext()}
   if(a==="mark"){FS.busy=true;fsPaint();await fsRecord(st.id,v,st.id==="dig"?{date:FS.dig.date,who:FS.dig.who}:{});FS.busy=false;return fsNext()}
+  // waiting for the utility to say if they serve this address: move on, and come back when they answer
+  if(a==="mail"&&st.util&&!fsRec(j,st.id).how){const q=srvPend(j,st.util),c=fsC(FS.pick[st.id]);if(q&&(!c||normCo(fsCo(c))===normCo(q.company))){toast(`Waiting on ${q.company} to confirm. Come back to this step when they answer.`);return fsNext()}}
   if(a==="mail"){if(!(st.id==="dig"?FS.dig.who:FS.pick[st.id])){FS.msg="Pick a company first, or tap Already set up or Not needed.";return fsPaint()}
     FS.mail=fsMail(st);FS.mode="mail";fsPaint();document.getElementById("fsDlg").scrollTop=0;return}
   if(a==="called"){FS.busy=true;fsPaint();await fsRecord(st.id,"called",st.id==="dig"?{date:FS.dig.date,who:FS.dig.who}:{});FS.busy=false;return fsNext()}

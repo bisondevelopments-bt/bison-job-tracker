@@ -231,6 +231,7 @@ ${o.note ? `<p class="note">${esc(o.note)}</p>` : ""}
   const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const low = (s) => String(s || "").toLowerCase(), hit = (q, hay) => low(q).split(/\s+/).filter(Boolean).every((w) => low(hay).includes(w));
   let n = 0;
+  let pressing = false; window.addEventListener("mousedown", () => { pressing = true; }, true); window.addEventListener("mouseup", () => { pressing = false; }, true);
   // items(q) -> [{label, sub, head, pick}]; one keyboard and mouse behavior for both kinds
   function popup(input, items, closed) {
     const ul = document.createElement("ul"); ul.className = "cs-list"; ul.id = "cs" + ++n; ul.hidden = true; ul.setAttribute("role", "listbox"); input.after(ul);
@@ -252,7 +253,8 @@ ${o.note ? `<p class="note">${esc(o.note)}</p>` : ""}
       else if (e.key === "Enter" && !ul.hidden) { e.preventDefault(); e.stopPropagation(); if (at >= 0) take(at); }
       else if (e.key === "Escape" && !ul.hidden) { e.preventDefault(); e.stopPropagation(); shut(); }
     });
-    input.addEventListener("blur", shut);
+    // closing the list moves what's under it, so when a tap elsewhere closes it, wait until that tap has landed on its button
+    input.addEventListener("blur", () => { if (!pressing) return shut(); window.addEventListener("mouseup", () => setTimeout(() => { if (document.activeElement !== input) shut(); }, 60), { once: true, capture: true }); });
     return { open, shut, ul };
   }
   const adder = (q, el, got) => window.csAdd && el.dataset.csadd !== "no" ? [{ add: true, none: "No one matches that.", label: `+ Add Contact "${q}"`, pick: () => Promise.resolve(window.csAdd(q, el)).then((r) => { if (r) got(r); }) }] : [];

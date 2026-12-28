@@ -31,11 +31,11 @@ jobs:
           path: jt
       - uses: actions/checkout@v4
         with:
-          repository: bisondevelopments-bt/construction-invoice-processor
+          repository: ${{ github.repository_owner }}/construction-invoice-processor
           path: bt
       - uses: actions/checkout@v4
         with:
-          repository: bisondevelopments-bt/bison-lead-gen
+          repository: ${{ github.repository_owner }}/bison-lead-gen
           path: lg
       - name: Lot to invoice, signed in as each kind of person
         run: jt/tests/hub-e2e/run.sh jt bt lg

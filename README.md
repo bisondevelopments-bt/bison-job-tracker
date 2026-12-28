@@ -17,6 +17,19 @@ The project tracker for Bison Developments' homes, hosted on GitHub Pages with i
 
 Only logins marked for the Job Tracker (`app_metadata.jt = true`) can read or change its data. The deploy creates the shared team login and marks it.
 
+## Setting this up for another company
+
+`company.json` holds the company's name, email, web address, people, colors and time zone. Every deploy runs
+`scripts/company.py`, which puts that information into the app, the database rules, the emails and the connector.
+For Bison it changes nothing.
+
+1. Copy this repo into the new company's GitHub account. Keep the name `bison-job-tracker`; the other apps look for it.
+2. Fill in `company.json`. `python3 scripts/company.py --check` checks it and lists what still needs a person
+   (build steps, setup questions, permit links, icons and, in another state, ZIP codes, 811 and lien waiver wording).
+3. Replace the three `static/icon-*.png` files, add the GitHub settings below, and deploy.
+4. Add the owner and the access manager on the People page with the same names as in `company.json`, then deploy once
+   more. That second deploy gives them their protected full access.
+
 ## GitHub settings (Settings → Secrets and variables → Actions)
 
 **Variables** (not secret):

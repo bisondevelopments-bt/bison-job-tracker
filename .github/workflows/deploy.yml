@@ -25,6 +25,8 @@ jobs:
       SUPABASE_YES: "1"   # hosted changes need an explicit yes in CI
     steps:
       - uses: actions/checkout@v4
+      - name: Company information (from company.json)
+        run: python3 scripts/company.py
       - uses: supabase/setup-cli@v1
         with:
           version: 3.3.0
@@ -76,13 +78,13 @@ jobs:
           GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
         run: |
           set -e
-          jq -n --arg site "$SITE" --arg user "$GMAIL_USER" --arg pass "$GMAIL_APP_PASSWORD" '
-            {site_url:$site, uri_allow_list:($site+"**,https://bisondevelopments-bt.github.io/bison-lead-gen/**"), disable_signup:true,
-             mailer_subjects_invite:"You are invited to Bison Developments",
-             mailer_templates_invite_content:"<p>Hi,</p><p>You have been added to a Bison Developments app (Job Tracker or Lot Pipeline). Tap the button to choose your password:</p><p><a href=\"{{ .ConfirmationURL }}\" style=\"background:#F5B700;color:#1D2733;padding:10px 18px;border-radius:6px;font-weight:700;text-decoration:none\">Set my password</a></p><p>The link works once. If it has expired, ask an admin to resend it.</p><p>Bison Developments</p>",
-             mailer_subjects_recovery:"Set your Bison Developments password",
-             mailer_templates_recovery_content:"<p>Tap the button to choose a new password for your Bison Developments sign-in:</p><p><a href=\"{{ .ConfirmationURL }}\" style=\"background:#F5B700;color:#1D2733;padding:10px 18px;border-radius:6px;font-weight:700;text-decoration:none\">Set my password</a></p><p>If you did not ask for this, you can ignore this email.</p><p>Bison Developments</p>"}
-            + (if $pass != "" and $user != "" then {smtp_admin_email:$user, smtp_host:"smtp.gmail.com", smtp_port:"465", smtp_user:$user, smtp_pass:$pass, smtp_sender_name:"Bison Developments", rate_limit_email_sent:30} else {} end)' > /tmp/auth.json
+          jq -n --arg site "$SITE" --arg user "$GMAIL_USER" --arg pass "$GMAIL_APP_PASSWORD" --arg co "$CO_COMPANY_NAME" --arg web "$CO_SITE" --arg main "$CO_MAIN_COLOR" --arg dark "$CO_DARK_COLOR" '
+            {site_url:$site, uri_allow_list:($site+"**,"+$web+"/bison-lead-gen/**"), disable_signup:true,
+             mailer_subjects_invite:"You are invited to \($co)",
+             mailer_templates_invite_content:"<p>Hi,</p><p>You have been added to a \($co) app (Job Tracker or Lot Pipeline). Tap the button to choose your password:</p><p><a href=\"{{ .ConfirmationURL }}\" style=\"background:\($main);color:\($dark);padding:10px 18px;border-radius:6px;font-weight:700;text-decoration:none\">Set my password</a></p><p>The link works once. If it has expired, ask an admin to resend it.</p><p>\($co)</p>",
+             mailer_subjects_recovery:"Set your \($co) password",
+             mailer_templates_recovery_content:"<p>Tap the button to choose a new password for your \($co) sign-in:</p><p><a href=\"{{ .ConfirmationURL }}\" style=\"background:\($main);color:\($dark);padding:10px 18px;border-radius:6px;font-weight:700;text-decoration:none\">Set my password</a></p><p>If you did not ask for this, you can ignore this email.</p><p>\($co)</p>"}
+            + (if $pass != "" and $user != "" then {smtp_admin_email:$user, smtp_host:"smtp.gmail.com", smtp_port:"465", smtp_user:$user, smtp_pass:$pass, smtp_sender_name:"\($co)", rate_limit_email_sent:30} else {} end)' > /tmp/auth.json
           code=$(curl -sS -o /tmp/out.json -w '%{http_code}' -X PATCH "https://api.supabase.com/v1/projects/$REF/config/auth" \
             -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" --data-binary @/tmp/auth.json)
           rm -f /tmp/auth.json
@@ -123,6 +125,8 @@ jobs:
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+      - name: Company information (from company.json)
+        run: python3 scripts/company.py
       - name: Build
         env:
           SUPABASE_URL: ${{ vars.SUPABASE_URL }}

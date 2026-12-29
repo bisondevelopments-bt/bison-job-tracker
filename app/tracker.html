@@ -549,8 +549,8 @@ dialog#mailDlg{width:min(600px,94vw);box-sizing:border-box}.maildlg{width:auto;m
 .clist li.cdet{display:block;padding:4px 14px 12px 34px;background:var(--panel2);border-top:0}
 .cdetin{display:grid;gap:6px}.cdrow{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 16px;padding:4px 0;border-bottom:1px dashed var(--line)}
 .cnotes{margin:2px 0 0;font-size:13px;color:var(--muted);max-width:90ch}.cdnone{margin:0;font-size:13px}.cdacts{display:flex;gap:16px}
-.libh{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px}.libn{flex:1;min-width:220px;font:inherit;font-size:18px;font-weight:700;border:1px solid transparent;background:none;color:inherit;padding:4px 6px;border-radius:6px}.libn:hover,.libn:focus{border-color:var(--line);background:var(--panel)}
-.libh select{font:inherit;padding:4px 6px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:inherit}.libfiles{margin:0 0 8px}.libadd{cursor:pointer;margin-right:12px}.libnote{display:block;margin-top:6px}.btn.danger{background:var(--red);border-color:var(--red);color:#fff}
+.librow{all:unset;box-sizing:border-box;width:100%;display:flex;align-items:center;justify-content:space-between;gap:12px;cursor:pointer}.librow span{display:grid;gap:2px}.librow b{font-size:18px}.librow small{color:var(--muted);font-size:14px}.librow i{font-style:normal;color:var(--muted)}.librow:focus-visible{outline:3px solid var(--yellow);outline-offset:4px;border-radius:4px}.libed{border-top:1px solid var(--line);margin-top:12px;padding-top:12px}.libed h4{margin:20px 0 8px;font-size:15px}.libg{display:grid;gap:10px;align-items:end;grid-template-columns:repeat(auto-fill,minmax(130px,1fr))}.libg .f{min-width:0}.libwide{grid-column:span 2}.libev{list-style:none;margin:10px 0;padding:0;display:grid;gap:8px}.libev li{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}.libev input{flex:1;min-width:140px;max-width:260px}.libev label{display:flex;align-items:center;gap:8px;color:var(--muted)}.libev input,.libev select,.libfiles select{font:inherit;padding:7px 8px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:inherit}.libx{margin-top:10px}.libx span{padding:6px 12px;font-size:14px}.libfoot{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin-top:18px;border-top:1px solid var(--line);padding-top:10px}.libfoot small{flex:1;min-width:200px}.segb{font:inherit;font-weight:600;color:inherit;border:1px solid var(--line);border-radius:6px;padding:8px 16px;background:var(--panel);cursor:pointer}.segb.on{background:var(--yellow);border-color:var(--yellow);color:#1D2733}.layq{display:grid;gap:6px;margin-top:4px}.layline{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;margin-bottom:12px}#layDlg{width:min(640px,94vw);box-sizing:border-box}.libopt .ck{line-height:1;box-sizing:border-box;place-content:center}@media(max-width:600px){.libfiles li{flex-wrap:wrap}.libfiles .dmain{flex:1 1 70%}.libfiles select{flex:1 1 55%;min-width:0}.libg{grid-template-columns:1fr 1fr}}
+.libfiles{margin:0 0 8px}.libadd{cursor:pointer;margin-right:12px}.libnote{display:block;margin-top:6px}.btn.danger{background:var(--red);border-color:var(--red);color:#fff}
 .lendadd{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:var(--yellow-soft);border-radius:8px;padding:8px 12px;margin:6px 0 10px;font-size:14px}.lendform{border:1px solid var(--line);border-radius:8px;padding:12px;margin:6px 0 10px}.drawseg{margin:6px 0 10px;gap:0}.drawseg button{font:inherit;font-weight:600;border:1px solid var(--line);background:var(--panel);color:inherit;padding:8px 16px;cursor:pointer}.drawseg button:first-child{border-radius:6px 0 0 6px}.drawseg button:last-child{border-radius:0 6px 6px 0;border-left:0}.drawseg button.on{background:var(--yellow);border-color:var(--yellow);color:#1D2733}
 .fsrec{border:1px solid var(--blue);background:var(--blue-soft);border-radius:8px;padding:10px 14px;margin:0 0 12px}.fsrec p{margin:4px 0 0}.fsrec b,.fsrec small{display:block;overflow-wrap:anywhere}.fsrec b{font-size:17px;margin-top:2px}.fsrec small{color:var(--muted);font-size:13px;margin-top:2px}.fsrecl{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--blue)}.srv{border-top:1px solid var(--line);margin-top:10px;padding-top:8px}.fsrec .srv p,.srv p{margin:0 0 6px}.fsrec .srv p b{display:inline;font-size:inherit}.srv>div{display:flex;gap:10px;flex-wrap:wrap}.uval .srv{border:0;margin-top:4px;padding:0;font-size:13px}#srvDlg{width:min(600px,94vw);box-sizing:border-box}.fsrecb{display:flex;gap:14px;align-items:center;margin-top:8px}.fsrecok{font-weight:700;color:var(--green)}
 .lendp{border:0;border-top:1px solid var(--line);padding:10px 0 4px;margin:10px 0 6px;position:relative}.lendp legend{float:left;font-weight:600;font-size:13px;color:var(--muted);padding:0;margin-bottom:6px}.lendp .two{clear:both}.lendp .two+.two{margin-top:10px}.lendp .bx{position:absolute;right:0;top:4px}
@@ -1492,7 +1492,7 @@ function tplMove(kind,key,dir){
   list.forEach((x,n)=>{(kind==="t"?tRec:sRec)(x.key).ord=n*10});tplSave()}
 let setTab=lsGet("jt_settab")||"site";
 /* Menu: the three-line button at the top of the sidebar opens a panel that slides over. Settings lives here; add more items to MENU as needed. */
-const MENU=[{go:"archive",label:"Archived homes",hint:"Finished homes taken off everyday screens",icon:`<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="5" rx="1"/><path d="M5 9v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9M10 13h4"/></svg>`},{go:"library",label:"Document library",hint:"Foundation home packages and plans you reuse on many homes",icon:`<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5V5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M8 7h7M8 11h7"/></svg>`},{go:"settings",label:"Settings",hint:"Task templates, days per task, pipeline to-dos",icon:`<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3h.1a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8v.1a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>`}];
+const MENU=[{go:"archive",label:"Archived homes",hint:"Finished homes taken off everyday screens",icon:`<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="5" rx="1"/><path d="M5 9v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9M10 13h4"/></svg>`},{go:"library",label:"Home library",hint:"Layouts we build more than once: files, sizes and setup answers",icon:`<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5V5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M8 7h7M8 11h7"/></svg>`},{go:"settings",label:"Settings",hint:"Task templates, days per task, pipeline to-dos",icon:`<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3h.1a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8v.1a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>`}];
 function menuPanel(open){
   let m=document.getElementById("menuPanel");
   if(!m){m=document.createElement("div");m.id="menuPanel";m.innerHTML=`<div class="menuscrim" data-menu="close"></div><nav class="menusheet" aria-label="Menu"><div class="menuh"><b>Menu</b><button type="button" class="x" data-menu="close" aria-label="Close menu">×</button></div><div class="menulist"></div></nav>`;document.body.appendChild(m)}
@@ -1826,7 +1826,7 @@ async function pipeSave(e){
 }
 function startFromPipe(id){const p=pipeline.find(x=>x.id===id);if(!p)return;
   jobDialog(false);Object.assign(wiz.data,{name:p.name,subdivision:p.subdivision||"",pm:p.pm||wiz.data.pm,super:p.super||wiz.data.super,closing:p.closing||"",start:p.expStart&&p.expStart>TODAY?p.expStart:TODAY});
-  wiz.fromPipe=id;renderWiz()}
+  if(p.homeType){wiz.data.opts.homeType=p.homeType;wiz.lay.tab=p.homeType}wiz.fromPipe=id;renderWiz()}
 
 /* Home page boxes keep their left-right order, but each one tucks up under the box above it (no gaps) */
 function packHome(){const g=document.querySelector(".hmas");if(!g)return;
@@ -1959,7 +1959,8 @@ function headerMeta(j){
   const a=optVal(j,"area")||{},addr=a.street?[a.street,[a.city,[a.state,a.zip].filter(Boolean).join(" ")].filter(Boolean).join(", ")].filter(Boolean).join(", "):"";
   return`<div class="meta hmeta">
    <span>${addr?`<span class="sel">${esc(addr)}</span> <button type="button" class="linkbtn plain" data-copy="${esc(addr)}">Copy</button>`:`<span class="dim">No address yet</span> <button type="button" class="linkbtn plain" data-act="editjob">Add address</button>`}</span>
-   <span>Permit #: ${j.permit?`<b class="sel">${esc(j.permit)}</b> <button type="button" class="linkbtn plain" data-copy="${esc(j.permit)}">Copy</button>`:`<span class="dim">Not entered</span> <button type="button" class="linkbtn plain" data-act="editjob">Add permit #</button>`}</span></div>`;
+   <span>Permit #: ${j.permit?`<b class="sel">${esc(j.permit)}</b> <button type="button" class="linkbtn plain" data-copy="${esc(j.permit)}">Copy</button>`:`<span class="dim">Not entered</span> <button type="button" class="linkbtn plain" data-act="editjob">Add permit #</button>`}</span>${layOf(j)?`
+   <span>Layout: <b>${esc(layTxt(j))}</b></span>`:""}</div>`;
 }
 
 /* ===== Archive: finished homes leave the sidebar, Home, Ops queue and counts, but stay readable from Menu > Archived homes ===== */
@@ -2802,76 +2803,167 @@ async function emailDoc(href,name,type){
       stat.textContent=c==="not_granted"||c==="consent_denied"?"Gmail access wasn't allowed for this page. Allow it and try again.":c==="server_not_connected"?"Gmail isn't connected for you. Connect the Bison Gmail in claude.ai settings.":"Couldn't send: "+(e&&e.message||"unknown error")}};
   d.showModal();setTimeout(()=>d.querySelector("#mTo").focus(),30)}
 
-/* ===== Document library: packets of files reused on many homes (foundation plans, house plans, specs) =====
-   Stored in the "library" collection. Adding a packet to a home copies links to the same stored files,
-   so nothing is uploaded twice and a home keeps its copy even if the packet changes later. */
-let library=[],libNew=false,libDel=null,libBusy=null;
+/* ===== Home library: one entry for each layout we build more than once =====
+   Stored in the "library" collection: {name, home:site|mfg, sqft, beds, baths, found:""|slab|crawl ("" = either),
+   elevs:{id:{name,order,porch}}, opts:{porch|porch_slab|porch_crawl, extras, days}, files:{id:{name,asset,fd,ev}}}.
+   A file is for every home, or only for a foundation (fd) and/or an elevation (ev). A home keeps what it was built from in
+   job.layout = {id,name,ev,evName,sqft,beds,baths}; its foundation is the home's own setup answer.
+   Adding files to a home copies links to the same stored files, so nothing is uploaded twice and the home keeps its copy. */
+let library=[],libNew=false,libDel=null,libBusy=null,libOpen=null;
 const lstore={
   async add(d){if(db){const r=await db.collection("library").add(d);return r.id}const id=uid();library.push({id,...d});render();return id},
   async patch(id,p){if(db)return db.doc("library/"+id).update(p);const x=library.find(y=>y.id===id);if(x)merge(x,p);render()},
   async del(id){if(db)return db.doc("library/"+id).delete();library=library.filter(x=>x.id!==id);render()}};
 const libSorted=()=>[...library].sort((a,b)=>(a.name||"").localeCompare(b.name||"",undefined,{numeric:true}));
 const libFiles=k=>Object.entries(k.files||{}).filter(([,f])=>f).sort((a,b)=>(a[1].order||0)-(b[1].order||0));
-// copy a packet's files onto a home (or a pipeline home: "p:<id>")
-async function libApply(target,pk){const k=library.find(x=>x.id===pk);if(!k)return 0;let n=0;
-  for(const[,f]of libFiles(k)){await saveDocTo(target,{name:f.name,cat:k.cat||"Plans",asset:f.asset,type:f.type,size:f.size,added:TODAY,order:Date.now()+n,lib:k.name});n++}return n}
+const libElevs=k=>Object.entries(k.elevs||{}).filter(([,e])=>e).sort((a,b)=>(a[1].order||0)-(b[1].order||0));
 const LIB_KINDS=[["mfg","Doublewide"],["site","Site built"]],libWord=k=>k==="mfg"?"doublewide":"site built";
+const FOUND=[["slab","Slab"],["crawl","Crawl space"]],foundName=v=>(FOUND.find(x=>x[0]===v)||[])[1]||"";
+const optOf=id=>OPTIONS.find(o=>o.id===id);
 // packages saved before the tabs: go by the name
 const libKind=k=>k.home==="mfg"||k.home==="site"?k.home:/(double|single)[\s-]?wide|manufactured/i.test(k.name||"")?"mfg":"site";
-let libTab="mfg";const libPickTab={};   // the library page's tab, and the tab open in each picker (wiz, home)
-function libTabs(ctx,tab,sel){tab=tab||libTab;return`<div class="libtabs" role="tablist" aria-label="Type of home">${LIB_KINDS.map(([v,l])=>{const all=library.filter(k=>libKind(k)===v),on=sel?all.filter(k=>sel.includes(k.id)).length:0;
-  return`<button type="button" role="tab" aria-selected="${v===tab}" class="${v===tab?"on":""}" data-libtab="${ctx}|${v}">${l} <span>${all.length}</span>${on?`<i>${on} picked</i>`:""}</button>`}).join("")}</div>`}
-document.addEventListener("click",e=>{const b=e.target.closest("[data-libtab]");if(!b)return;const[ctx,v]=b.dataset.libtab.split("|");if(ctx==="lib"){libTab=v;libDel=null;render()}else{libPickTab[ctx]=v;ctx==="wiz"?renderWiz():render()}
-  const n=document.querySelector(`[data-libtab="${ctx}|${v}"]`);if(n)n.focus({preventScroll:true})});
+const libFacts=k=>[k.sqft?(+k.sqft).toLocaleString("en-US")+" sq ft":"",k.beds?k.beds+" bed":"",k.baths?k.baths+" bath":""].filter(Boolean).join(" · ");
+// the files one home gets: the shared ones, plus the ones for its foundation and its elevation
+const layFiles=(k,found,ev)=>libFiles(k).filter(([,f])=>(!f.fd||f.fd===found)&&(!f.ev||f.ev===ev)).map(([,f])=>f);
+// the setup answers a layout already knows
+function layPreset(k,found,ev){const o=k.opts||{},kind=libKind(k),r={homeType:kind};
+  if(+o.days>0)r.days=+o.days;
+  if(kind==="site"){if(k.found)r.foundation=k.found;const fd=k.found||found,e=(k.elevs||{})[ev]||{},p=e.porch||o.porch||(fd?o["porch_"+fd]:"");if(p)r.porch=p;if(Array.isArray(o.extras)&&o.extras.length)r.extras=[...o.extras]}
+  return r}
+const layRec=(k,ev)=>({id:k.id,name:k.name||"",ev:ev||"",evName:((k.elevs||{})[ev]||{}).name||"",sqft:+k.sqft||"",beds:k.beds||"",baths:k.baths||""});
+const layOf=j=>j.layout&&j.layout.id?j.layout:null;
+const layTxt=(j,long)=>{const l=layOf(j);return l?[l.name,l.evName,...(long?[foundName(optVal(j,"foundation")),libFacts(l)]:[])].filter(Boolean).join(" · "):""};
+// homes on the same street or subdivision already using this layout and elevation
+const layNear=(kid,ev,sub,not)=>sub?jobs.filter(x=>x.id!==not&&!x.archived&&(x.subdivision||"").toLowerCase()===sub.toLowerCase()&&layOf(x)&&x.layout.id===kid&&(x.layout.ev||"")===ev).map(x=>x.name):[];
+// copy the layout's files onto a home, leaving out ones it already has
+async function libApply(target,pk,found,ev){const k=library.find(x=>x.id===pk);if(!k)return 0;let n=0;
+  const j=jobs.find(x=>x.id===target),has=new Set(j?docList(j).map(([,d])=>d.asset).filter(Boolean):[]);
+  for(const f of layFiles(k,found,ev)){if(has.has(f.asset))continue;await saveDocTo(target,{name:f.name,cat:k.cat||"Plans",asset:f.asset,type:f.type,size:f.size,added:TODAY,order:Date.now()+n,lib:k.name});n++}return n}
+let libTab="mfg";
+const libTabs=(ctx,tab)=>`<div class="libtabs" role="tablist" aria-label="Type of home">${LIB_KINDS.map(([v,l])=>`<button type="button" role="tab" aria-selected="${v===tab}" class="${v===tab?"on":""}" ${ctx==="lib"?`data-libtab="${v}"`:`data-layp="${ctx}|tab|${v}"`}>${l} <span>${library.filter(k=>libKind(k)===v).length}</span></button>`).join("")}</div>`;
+document.addEventListener("click",e=>{const b=e.target.closest("[data-libtab]");if(!b)return;const v=b.dataset.libtab;libTab=v;libDel=libOpen=null;render();
+  const n=document.querySelector(`[data-libtab="${v}"]`);if(n)n.focus({preventScroll:true})});
+
+/* The library page: a list; click a layout to open it */
 function libraryHTML(){
-  if(isSup(me)||isExc(me))return`<div class="top"><h2>Document library</h2></div><div class="empty"><h3>The library is for project managers and operations</h3></div>`;
-  let h=`<div class="top"><div class="toprow"><h2>Document library</h2>${assetsApi?`<button class="btn primary" data-lib="new">+ New home package</button>`:""}</div>
-    <p class="dim setnote">Home packages: the layout, foundation plan and other files for a home you build more than once. Pick one when you set up a new home, or from a home's Docs tab.</p></div><div class="body">`;
-  h+=libTabs("lib");
-  if(!assetsApi)h+=`<p class="dim">Connecting to file storage…</p>`;
-  if(libNew)h+=`<section class="panel setp libnew"><h3>New home package</h3><div class="two"><label class="f">Name<input id="libName" data-keep="libName" placeholder="${libTab==="mfg"?"Apex 1564":"3 bed ranch, crawl space"}"></label>
-    <label class="f">Category<select id="libCat">${DOC_CATS.map(c=>`<option ${c==="Plans"?"selected":""}>${c}</option>`).join("")}</select></label></div>
-    <div class="docrow" style="justify-content:flex-end"><button type="button" class="btn" data-lib="newx">Cancel</button><button type="button" class="btn primary" data-lib="create">Create package</button></div></section>`;
+  if(isSup(me)||isExc(me))return`<div class="top"><h2>Home library</h2></div><div class="empty"><h3>The library is for project managers and operations</h3></div>`;
+  let h=`<div class="top"><div class="toprow"><h2>Home library</h2><button class="btn primary" data-lib="new">+ New layout</button></div>
+    <p class="dim setnote">Everything we already know about each home we build. Pick a layout when you add a home and it fills in the answers and files.</p></div><div class="body">`;
+  h+=libTabs("lib",libTab);
+  if(libNew)h+=`<section class="panel setp libnew"><h3>New ${libWord(libTab)} layout</h3><label class="f">Name<input id="libName" data-keep="libName" placeholder="${libTab==="mfg"?"Apex 1564":"Ranch 1452"}"></label>
+    <div class="docrow" style="justify-content:flex-end"><button type="button" class="btn" data-lib="newx">Cancel</button><button type="button" class="btn primary" data-lib="create">Create</button></div></section>`;
   const L=libSorted().filter(k=>libKind(k)===libTab);
-  if(!L.length&&!libNew)return h+`<div class="empty"><h3>No ${libWord(libTab)} packages yet</h3><p>Make one for each home you build more than once, then add its PDFs.</p>${assetsApi?`<button class="btn primary" data-lib="new">+ New home package</button>`:""}</div></div>`;
-  for(const k of L){const fs=libFiles(k);
-    h+=`<section class="panel setp libpk"><div class="libh"><input class="libn" id="libn-${k.id}" data-keep="libn-${k.id}" data-libname="${k.id}" value="${esc(k.name||"")}" aria-label="Package name">
-      <select data-libhome="${k.id}" aria-label="Doublewide or site built">${LIB_KINDS.map(([v,l])=>`<option value="${v}" ${v===libKind(k)?"selected":""}>${l}</option>`).join("")}</select>
-      <select data-libcat="${k.id}" aria-label="Category">${DOC_CATS.map(c=>`<option ${c===(k.cat||"Plans")?"selected":""}>${c}</option>`).join("")}</select>
-      <span class="dim">${fs.length} file${fs.length===1?"":"s"}</span>
-      ${libDel===k.id?`<button type="button" class="btn sm danger" data-lib="delyes|${k.id}">Delete package</button><button type="button" class="linkbtn plain" data-lib="delno">Keep</button>`:`<button type="button" class="linkbtn" data-lib="del|${k.id}">Delete</button>`}</div>
-     <ul class="doclist libfiles">${fs.map(([fid,f])=>`<li><span class="thumb ico">${/pdf/.test(f.type||"")?"PDF":"IMG"}</span><div class="dmain"><a href="/_blob/${esc(f.asset)}" target="_blank" rel="noopener">${esc(f.name)}</a><small>${esc(sizeTxt(f.size))}</small></div><button type="button" class="linkbtn" data-lib="rmfile|${k.id}|${fid}">Remove</button></li>`).join("")}</ul>
-     ${assetsApi?`<label class="btn sm libadd">${libBusy===k.id?"Uploading…":"+ Add files"}<input type="file" class="vh" multiple accept="${DOC_TYPES.join(",")}" data-libfiles="${k.id}" ${libBusy?"disabled":""}></label>`:""}
-     <small class="dim libnote">Removing a file or deleting the package doesn't touch homes it was already added to.</small></section>`}
+  if(!L.length&&!libNew)return h+`<div class="empty"><h3>No ${libWord(libTab)} layouts yet</h3><p>Add one for each home you build more than once.</p><button class="btn primary" data-lib="new">+ New layout</button></div></div>`;
+  for(const k of L){const fs=libFiles(k),ev=libElevs(k),on=libOpen===k.id;
+    h+=`<section class="panel setp libpk"><button type="button" class="librow" data-lib="open|${k.id}" aria-expanded="${on}"><span><b>${esc(k.name||"")}</b><small>${esc([libFacts(k),libKind(k)==="site"?(k.found?foundName(k.found):"Slab or crawl space"):"",ev.length>1?ev.length+" elevations":"",fs.length+" file"+(fs.length===1?"":"s")].filter(Boolean).join(" · "))}</small></span><i aria-hidden="true">${on?"▴":"▾"}</i></button>${on?libEditHTML(k,fs,ev):""}</section>`}
   return h+`</div>`}
+function libEditHTML(k,fs,ev){
+  const id=k.id,site=libKind(k)==="site",o=k.opts||{},sel=(f,cur,opts)=>`<select data-libf="${id}|${f}">${opts.map(([v,l])=>`<option value="${v}" ${v===(cur||"")?"selected":""}>${esc(l)}</option>`).join("")}</select>`,
+    num=(f,l,v,ph)=>`<label class="f">${l}<input id="lib-${f.replace(/\W/g,"")}-${id}" data-keep="lib-${f}-${id}" data-libf="${id}|${f}" inputmode="decimal" value="${esc(v||"")}" placeholder="${ph}"></label>`,
+    porch=[["","Ask each time"],...optOf("porch").choices],split=!k.found&&!o.porch;
+  const forOpts=f=>{const fd=site||f.fd?FOUND:[],c=[["|","Every home"],...fd.map(([v,l])=>[v+"|",l+" only"]),...ev.map(([x,e])=>["|"+x,e.name+" only"]),...ev.flatMap(([x,e])=>fd.map(([v,l])=>[v+"|"+x,l+" + "+e.name]))],cur=(f.fd||"")+"|"+(f.ev||"");
+    return c.length<2?"":`<select data-libfor="${id}|${f.id}" aria-label="Which homes get ${esc(f.name)}">${c.map(([v,l])=>`<option value="${v}" ${v===cur?"selected":""}>${esc(l)}</option>`).join("")}</select>`};
+  return`<div class="libed">
+   <div class="libg"><label class="f libwide">Name<input id="lib-name-${id}" data-keep="lib-name-${id}" data-libf="${id}|name" value="${esc(k.name||"")}"></label><label class="f">Home type${sel("home",libKind(k),LIB_KINDS)}</label>${num("sqft","Sq ft",k.sqft,"1452")}${num("beds","Beds",k.beds,"3")}${num("baths","Baths",k.baths,"2")}</div>
+   ${site?`<h4>Foundation and elevations</h4><div class="libg"><label class="f libwide">Foundation${sel("found",k.found,[["","Slab or crawl space"],["slab","Slab only"],["crawl","Crawl space only"]])}</label></div>
+    ${ev.length?`<ul class="libev">${ev.map(([x,e])=>`<li><input id="lib-ev-${x}" data-keep="lib-ev-${x}" data-libev="${id}|${x}|name" value="${esc(e.name)}" aria-label="Elevation name"><label>Porches<select data-libev="${id}|${x}|porch"><option value="">Same as layout</option>${optOf("porch").choices.map(([v,l])=>`<option value="${v}" ${v===e.porch?"selected":""}>${l}</option>`).join("")}</select></label><button type="button" class="linkbtn" data-lib="rmev|${id}|${x}" aria-label="Remove ${esc(e.name)}">Remove</button></li>`).join("")}</ul>`:""}
+    <button type="button" class="btn sm" data-lib="addev|${id}">+ Add elevation</button>`:""}
+   <h4>Setup answers</h4><p class="dim small" style="margin:0 0 8px">Filled in on every new home with this layout. Leave blank to be asked.</p>
+   <div class="libg">${num("opts.days","Days to complete",o.days,"Ask each time")}${site?(k.found||o.porch?`<label class="f">Porches${sel("opts.porch",o.porch,porch)}</label>`:FOUND.map(([v,l])=>`<label class="f">Porches on ${l.toLowerCase()}${sel("opts.porch_"+v,o["porch_"+v],porch)}</label>`).join("")):""}</div>
+   ${site?`<div class="seg libx" role="group" aria-label="Extras">${optOf("extras").choices.map(([v,l])=>`<label><input type="checkbox" data-libx="${id}|${v}" ${(o.extras||[]).includes(v)?"checked":""}><span>${esc(l)}</span></label>`).join("")}</div>`:""}
+   <h4>Files</h4>${fs.length?`<ul class="doclist libfiles">${fs.map(([fid,f])=>`<li><span class="thumb ico">${/pdf/.test(f.type||"")?"PDF":"IMG"}</span><div class="dmain"><a href="/_blob/${esc(f.asset)}" target="_blank" rel="noopener">${esc(f.name)}</a><small>${esc(sizeTxt(f.size))}</small></div>${forOpts({...f,id:fid})}<button type="button" class="linkbtn" data-lib="rmfile|${id}|${fid}">Remove</button></li>`).join("")}</ul>`:""}
+   ${assetsApi?`<label class="btn sm libadd">${libBusy===id?"Uploading…":"+ Add files"}<input type="file" class="vh" multiple accept="${DOC_TYPES.join(",")}" data-libfiles="${id}" ${libBusy?"disabled":""}></label>`:`<p class="dim small">Connecting to file storage…</p>`}
+   <div class="libfoot"><small class="dim">Changes here don't touch homes already using this layout.</small><button type="button" class="linkbtn plain" data-lib="copy|${id}">Make a copy</button>${libDel===id?`<button type="button" class="btn sm danger" data-lib="delyes|${id}">Delete layout</button><button type="button" class="linkbtn plain" data-lib="delno">Keep</button>`:`<button type="button" class="linkbtn" data-lib="del|${id}">Delete</button>`}</div></div>`}
 async function libUpload(pk,files){
   libBusy=pk;render();let n=0;
-  for(const f of files){try{const r=await assetsApi.upload(f,{type:f.type||"application/pdf"});await lstore.patch(pk,{files:{["f"+uid()]:{name:f.name.replace(/\.[^.]+$/,""),asset:r.id,type:r.contentType,size:r.sizeBytes,order:Date.now()+n}}});n++}
+  for(const f of files){try{const r=await assetsApi.upload(f,{type:f.type||"application/pdf"});await lstore.patch(pk,{files:{["f"+uid()]:{name:f.name.replace(/\.[^.]+$/,""),asset:r.id,type:r.contentType,size:r.sizeBytes,fd:"",ev:"",order:Date.now()+n}}});n++}
     catch(e){console.error(e);toast(`Couldn't upload ${f.name}`)}}
   libBusy=null;render();if(n)toast(`Added ${n} file${n===1?"":"s"}`)}
 document.addEventListener("click",e=>{
-  const l=e.target.closest("[data-lib]");if(!l)return;const[a,id,fid]=l.dataset.lib.split("|");
+  const l=e.target.closest("[data-lib]");if(!l)return;const[a,id,fid]=l.dataset.lib.split("|"),k=library.find(x=>x.id===id);
   if(a==="new"){libNew=true;render();setTimeout(()=>{const i=$("#libName");if(i)i.focus()},30)}
   else if(a==="newx"){libNew=false;render()}
-  else if(a==="create"){const name=($("#libName").value||"").trim();if(!name){toast("Give the package a name");return}
-    lstore.add({name,home:libTab,cat:$("#libCat").value,files:{},by:me||"",on:TODAY,order:Date.now()}).then(()=>{libNew=false;render();toast("Package created. Add its files.")}).catch(report)}
+  else if(a==="open"){libOpen=libOpen===id?null:id;libDel=null;render()}
+  else if(a==="create"){const name=($("#libName").value||"").trim();if(!name){toast("Give the layout a name");return}
+    lstore.add({name,home:libTab,cat:"Plans",files:{},by:me||"",on:TODAY,order:Date.now()}).then(nid=>{libNew=false;libOpen=nid;render()}).catch(report)}
+  else if(a==="copy"&&k){const{id:_,...d}=JSON.parse(JSON.stringify(k));lstore.add({...d,name:k.name+" copy",by:me||"",on:TODAY,order:Date.now()}).then(nid=>{libOpen=nid;render();toast("Copied. Give it its own name.")}).catch(report)}
+  else if(a==="addev"&&k){const ev=libElevs(k),used=ev.map(([,x])=>x.name),n="ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("").map(c=>"Elevation "+c).find(x=>!used.includes(x))||"New elevation";
+    lstore.patch(id,{elevs:{["e"+uid()]:{name:n,porch:"",order:Date.now()}}}).catch(report)}
+  else if(a==="rmev"&&k){const n=libFiles(k).filter(([,f])=>f.ev===fid).length;if(n){toast(`${n} file${n===1?" is":"s are"} only for this elevation. Change or remove ${n===1?"it":"them"} first.`);return}lstore.patch(id,{elevs:{[fid]:null}}).catch(report)}
   else if(a==="del"){libDel=id;render()}else if(a==="delno"){libDel=null;render()}
-  else if(a==="delyes"){libDel=null;lstore.del(id).then(()=>toast("Package deleted")).catch(report)}
+  else if(a==="delyes"){libDel=libOpen=null;lstore.del(id).then(()=>toast("Layout deleted")).catch(report)}
   else if(a==="rmfile"){lstore.patch(id,{files:{[fid]:null}}).catch(report)}});
-document.addEventListener("change",e=>{const t=e.target;
-  if(t.dataset.libfiles&&t.files&&t.files.length){libUpload(t.dataset.libfiles,[...t.files]);t.value=""}
-  else if(t.dataset.libname){const v=t.value.trim();if(v)lstore.patch(t.dataset.libname,{name:v}).catch(report);else render()}
-  else if(t.dataset.libhome){const v=t.value;lstore.patch(t.dataset.libhome,{home:v}).then(()=>toast("Moved to "+LIB_KINDS.find(x=>x[0]===v)[1])).catch(report)}
-  else if(t.dataset.libcat)lstore.patch(t.dataset.libcat,{cat:t.value}).catch(report)});
-// picker used in the new-home wizard and on a home's Docs tab
-// Doublewide and Site built tabs; the tab starts on this home's type
-function libPickHTML(sel,ctx,type){
-  if(ctx==="wiz"&&libPickTab.of!==wiz){libPickTab.of=wiz;delete libPickTab.wiz} // a new home starts on its own type
-  const tab=libPickTab[ctx]||(type==="mfg"||type==="site"?type:"mfg"),L=libSorted().filter(k=>libKind(k)===tab);
-  return`<div class="libpick"><b>${ctx==="wiz"?"Or choose a home package":"Choose a home package"}</b>${libTabs(ctx,tab,sel)}
-   ${L.length?`<div class="libopts">${L.map(k=>{const n=libFiles(k).length,on=sel.includes(k.id);return`<button type="button" class="libopt ${on?"on":""}" data-libpick="${ctx}|${k.id}" aria-pressed="${on}"><span class="ck" aria-hidden="true">${on?"✓":""}</span><span><b>${esc(k.name)}</b><small>${esc(k.cat||"Plans")} · ${n} file${n===1?"":"s"}</small></span></button>`}).join("")}</div>`
-    :`<p class="dim" style="margin:0">No ${libWord(tab)} packages yet. Add them from Menu, then Document library.</p>`}</div>`}
-let libSel=null,docPlus=false;
+document.addEventListener("change",e=>{const t=e.target,D=t.dataset;
+  if(D.libfiles&&t.files&&t.files.length){libUpload(D.libfiles,[...t.files]);t.value=""}
+  else if(D.libf){const[id,f]=D.libf.split("|");let v=t.value.trim();
+    if(f==="name"){if(!v)return render()}
+    else if(f==="sqft"||f==="beds"||f==="baths"||f==="opts.days"){const n=parseFloat(v.replace(/,/g,""));v=n>0?(f==="baths"?Math.round(n*2)/2:Math.round(n)):""}
+    const p=f.startsWith("opts.")?{opts:{[f.slice(5)]:v}}:{[f]:v};
+    // one foundation = one porch answer; either foundation = one for each
+    if(f==="found"){const o=(library.find(x=>x.id===id)||{}).opts||{};p.opts=v?{porch:o.porch||o["porch_"+v]||""}:{porch:"",porch_slab:o.porch_slab||o.porch||"",porch_crawl:o.porch_crawl||o.porch||""}}
+    lstore.patch(id,p).then(()=>{if(f==="home"){libTab=v;render()}}).catch(report)}
+  else if(D.libev){const[id,x,f]=D.libev.split("|"),v=t.value.trim();if(f==="name"&&!v)return render();lstore.patch(id,{elevs:{[x]:{[f]:v}}}).catch(report)}
+  else if(D.libfor){const[id,f]=D.libfor.split("|"),[fd,ev]=t.value.split("|");lstore.patch(id,{files:{[f]:{fd,ev}}}).catch(report)}
+  else if(D.libx){const[id,v]=D.libx.split("|"),k=library.find(x=>x.id===id),s=new Set((k&&k.opts||{}).extras||[]);t.checked?s.add(v):s.delete(v);lstore.patch(id,{opts:{extras:[...s]}}).catch(report)}});
+
+/* Picking a layout, in the new-home steps ("wiz") and on a home ("home"). p = {tab,id,found,ev} */
+function layPickHTML(p,ctx,sub,jid,lockFound){
+  const L=libSorted().filter(k=>libKind(k)===p.tab),k=library.find(x=>x.id===p.id),ev=k?libElevs(k):[];
+  const seg=(f,cur,list,l)=>`<div class="layq"><b>${l}</b><div class="seg">${list.map(([v,n])=>`<button type="button" class="segb ${v===cur?"on":""}" aria-pressed="${v===cur}" data-layp="${ctx}|${f}|${v}">${esc(n)}</button>`).join("")}</div></div>`;
+  const near=k&&ev.length?ev.map(([x,e])=>[e.name,layNear(k.id,x,sub,jid)]).filter(([,n])=>n.length):[];
+  return`<div class="libpick">${libTabs(ctx,p.tab)}
+   ${L.length?`<div class="libopts">${L.map(x=>{const on=x.id===p.id;return`<button type="button" class="libopt ${on?"on":""}" data-layp="${ctx}|id|${x.id}" aria-pressed="${on}"><span class="ck" aria-hidden="true">${on?"✓":""}</span><span><b>${esc(x.name)}</b><small>${esc(libFacts(x)||libFiles(x).length+" file"+(libFiles(x).length===1?"":"s"))}</small></span></button>`}).join("")}</div>`:`<p class="dim" style="margin:0">No ${libWord(p.tab)} layouts yet. Add them from Menu, then Home library.</p>`}
+   ${k&&libKind(k)==="site"&&!k.found&&!lockFound?seg("found",p.found,FOUND,"Foundation"):""}
+   ${ev.length>1?seg("ev",p.ev,ev.map(([x,e])=>[x,e.name]),"Elevation"):""}
+   ${near.length?`<small class="dim">In ${esc(sub)} already: ${near.map(([n,h])=>`${esc(n)} at ${esc(h.join(", "))}`).join("; ")}</small>`:""}</div>`}
+function laySet(p,f,v){
+  if(f==="tab"){p.tab=v;p.id="";p.ev="";p.found=""}
+  else if(f==="id"){p.id=p.id===v?"":v;const k=library.find(x=>x.id===p.id),ev=k?libElevs(k):[];p.ev=ev.length===1?ev[0][0]:"";if(!k||libKind(k)!=="site")p.found="";else if(k.found)p.found=k.found}
+  else p[f]=v}
+document.addEventListener("click",e=>{const b=e.target.closest("[data-layp]");if(!b)return;e.preventDefault();const[ctx,f,v]=b.dataset.layp.split("|");
+  if(ctx==="wiz"){if(!wiz)return;if(f==="found")wiz.man.delete("foundation");wiz.err="";laySet(wiz.lay,f,v);renderWiz()}else if(LAYD){LAYD.err="";laySet(LAYD,f,v);layPaint()}
+  const n=document.querySelector(`[data-layp="${ctx}|${f}|${v}"]`);if(n)n.focus({preventScroll:true})});
+// New-home steps: answers the layout knows are filled in and not asked. Anything answered by hand wins.
+function layWiz(){const w=wiz,o=w.data.opts,k=library.find(x=>x.id===w.lay.id);
+  for(const x of w.auto||[])if(!w.man.has(x)){if(x==="days")o.days=TPL.days;else delete o[x]}
+  w.auto=new Set();if(!k)return;
+  const kind=libKind(k);if(kind==="site"&&w.lay.found&&!w.man.has("foundation")){o.foundation=w.lay.found;w.auto.add("foundation")}
+  o.homeType=kind;w.auto.add("homeType");w.man.delete("homeType");if(k.found)w.man.delete("foundation");
+  for(const[x,v]of Object.entries(layPreset(k,o.foundation,w.lay.ev)))if(!w.man.has(x)){o[x]=v;w.auto.add(x)}}
+const layMissing=()=>{const k=wiz&&library.find(x=>x.id===wiz.lay.id);return k&&libElevs(k).length>1&&!wiz.lay.ev?"Pick an elevation":""};
+
+/* On a home that's already set up */
+let LAYD=null;
+function layDlg(jid){const j=jobs.find(x=>x.id===jid);if(!j)return;const l=layOf(j)||{},k=library.find(x=>x.id===l.id),type=optVal(j,"homeType");
+  LAYD={jid,tab:k?libKind(k):type==="site"||type==="mfg"?type:"mfg",id:k?k.id:"",ev:k&&l.ev&&(k.elevs||{})[l.ev]?l.ev:"",found:optVal(j,"foundation")||"",busy:false,err:""};
+  let d=document.getElementById("layDlg");if(!d){d=document.createElement("dialog");d.id="layDlg";document.body.appendChild(d)}
+  layPaint();if(!d.open)d.showModal()}
+function layPlan(){const p=LAYD,j=jobs.find(x=>x.id===p.jid),k=library.find(x=>x.id===p.id);if(!j||!k)return null;
+  const has=new Set(docList(j).map(([,d])=>d.asset).filter(Boolean)),fd=optVal(j,"foundation")||p.found,pre=layPreset(k,fd,p.ev),fill={};if(fd&&libKind(k)==="site"&&!pre.foundation)pre.foundation=fd;
+  for(const[x,v]of Object.entries(pre)){const cur=optVal(j,x);if(cur===""||(Array.isArray(cur)&&!cur.length&&x!=="extras"))fill[x]=v}
+  const type=optVal(j,"homeType"),jf=optVal(j,"foundation");
+  return{j,k,fd,fill,files:layFiles(k,fd,p.ev).filter(f=>!has.has(f.asset)).length,
+    bad:type&&type!==libKind(k)?`This home is set up as ${type==="mfg"?"manufactured":"site built"}. Change that in Edit home first.`:k.found&&jf&&jf!==k.found?`This layout is ${foundName(k.found).toLowerCase()} only, but the home is set up as ${foundName(jf).toLowerCase()}. Change that in Edit home first.`:"",
+    need:libKind(k)==="site"&&!fd?"Pick slab or crawl space.":libElevs(k).length>1&&!p.ev?"Pick an elevation.":""}}
+function layPaint(){const d=document.getElementById("layDlg"),j=jobs.find(x=>x.id===LAYD.jid);if(!d||!j)return;const q=layPlan(),fd=optVal(j,"foundation");
+  const fills=q?Object.keys(q.fill).filter(x=>x!=="homeType"&&x!=="foundation").map(x=>`${optOf(x).short.toLowerCase()}: ${optLabel({opts:q.fill},x)}`):[];
+  d.innerHTML=`<form class="dlg" method="dialog"><h3>${layOf(j)?"Change layout":"Choose a layout"}</h3>${layPickHTML(LAYD,"home",j.subdivision||"",j.id,!!fd)}
+   ${q?`<p class="${q.bad?"cerr":"dim"}" style="margin:0" role="status">${q.bad?esc(q.bad):[fd&&libKind(q.k)==="site"?esc(foundName(fd))+", from this home's setup.":"",q.files?`Adds ${q.files} file${q.files===1?"":"s"} to Docs.`:"No new files to add.",fills.length?`Fills in ${esc(fills.join("; "))}.`:"",layOf(j)&&q.k.id!==j.layout.id?"Files from the old layout stay on the home.":""].filter(Boolean).join(" ")}</p>`:""}
+   <p class="cerr" role="alert">${esc(LAYD.err||"")}</p>
+   <div class="acts"><button type="button" class="btn" data-laygo="x">Cancel</button><button type="button" class="btn primary" data-laygo="save" ${!q||q.bad||LAYD.busy?"disabled":""}>${LAYD.busy?"Saving…":"Use this layout"}</button></div></form>`}
+async function layAddMissing(jid){const j=jobs.find(x=>x.id===jid),l=j&&layOf(j);if(!l)return;const n=await libApply(jid,l.id,optVal(j,"foundation"),l.ev);toast(`Added ${n} file${n===1?"":"s"}`)}
+document.addEventListener("click",e=>{const o=e.target.closest("[data-layopen]");if(o){layDlg(o.dataset.layopen);return}
+  const m=e.target.closest("[data-laymiss]");if(m){m.disabled=true;layAddMissing(m.dataset.laymiss).catch(report);return}
+  const b=e.target.closest("[data-laygo]");if(!b)return;const d=document.getElementById("layDlg");if(b.dataset.laygo==="x"){d.close();return}
+  const q=layPlan();if(!q||q.bad)return;if(q.need){LAYD.err=q.need;layPaint();return}
+  LAYD.busy=true;LAYD.err="";layPaint();
+  (async()=>{try{await store.patch(q.j.id,{layout:layRec(q.k,LAYD.ev),...(Object.keys(q.fill).length?{opts:q.fill}:{})});const n=await libApply(q.j.id,q.k.id,q.fd,LAYD.ev);d.close();render();toast(`${q.k.name} added${n?` with ${n} file${n===1?"":"s"}`:""}`)}
+    catch(err){LAYD.busy=false;LAYD.err="Couldn't save: "+((err&&err.message)||err);layPaint()}})()});
+// Docs tab: what this home was built from, and any of the layout's files it doesn't have
+function layLineHTML(j){const l=layOf(j);if(!l)return library.length?`<div class="layline"><span class="dim">No layout picked</span><button type="button" class="btn sm" data-layopen="${j.id}">Choose a layout</button></div>`:"";
+  const k=library.find(x=>x.id===l.id),has=new Set(docList(j).map(([,d])=>d.asset).filter(Boolean)),n=k?layFiles(k,optVal(j,"foundation"),l.ev).filter(f=>!has.has(f.asset)).length:0;
+  return`<div class="layline"><span>Layout: <b>${esc(layTxt(j,true))}</b></span>${n?`<button type="button" class="btn sm" data-laymiss="${j.id}">Add ${n} missing file${n===1?"":"s"}</button>`:""}<button type="button" class="linkbtn plain" data-layopen="${j.id}">Change</button></div>`}
+let docPlus=false;
 
 /* ===== Document viewer: opens files right in the tracker (no new tab, works on phones) ===== */
 async function viewDoc(href,name,type){
@@ -3397,16 +3489,15 @@ function sizeTxt(n){return!n?"":n>1048576?(n/1048576).toFixed(1)+" MB":Math.max(
 let docLinkOpen=false;
 function docsHTML(j){
   const list=docList(j);
-  if(pendingFor!==j.id){pendingDocs=[];pendingFor=j.id;libSel=null;docPlus=false}
-  let h=`<section class="panel docadd">
+  if(pendingFor!==j.id){pendingDocs=[];pendingFor=j.id;docPlus=false}
+  let h=layLineHTML(j)+`<section class="panel docadd">
   ${assetsApi?dropzoneHTML()+(pendingDocs.length?`<div class="docrow" style="justify-content:flex-end"><button type="button" class="btn" data-act="pqclear">Clear</button><button type="button" class="btn primary" data-act="pqupload" ${uploading?"disabled":""}>${uploading?"Uploading…":`Upload ${pendingDocs.length} file${pendingDocs.length===1?"":"s"}`}</button></div>`:""):""}
-  ${libSel!==null?libPickHTML(libSel,"home",optVal(j,"homeType"))+`<div class="docrow" style="justify-content:flex-end"><button type="button" class="btn" data-act="libx">Cancel</button>${libSel.length?`<button type="button" class="btn primary" data-libadd="${j.id}">Add ${libSel.length} package${libSel.length===1?"":"s"} to this home</button>`:""}</div>`:""}
   ${docLinkOpen?`<div class="docrow">
    <label class="f">Category for links<select id="docCat" data-docf="cat">${DOC_CATS.map(c=>`<option ${c===docDraft.cat?"selected":""}>${c}</option>`).join("")}</select></label>
    <label class="f grow">Or add a link<input id="docUrl" data-docf="url" placeholder="https://drive.google.com/…" value="${esc(docDraft.url)}"></label>
    <label class="f grow">Name<input id="docName" data-docf="name" placeholder="Building permit" value="${esc(docDraft.name)}"></label>
    <button type="button" class="btn" data-act="adddoclink">Add link</button><button type="button" class="btn" data-act="doclinkx">Cancel</button>
-  </div>`:libSel===null?`<div class="docplus"><button type="button" class="btn sm" data-act="docplus" aria-haspopup="menu" aria-expanded="${docPlus}">+ Add</button>${docPlus?`<div class="docmenu" role="menu"><button type="button" role="menuitem" data-act="libo">Add from library</button><button type="button" role="menuitem" data-act="doclinko">Add a link</button></div>`:""}</div>`:""}
+  </div>`:`<div class="docplus"><button type="button" class="btn sm" data-act="docplus" aria-haspopup="menu" aria-expanded="${docPlus}">+ Add</button>${docPlus?`<div class="docmenu" role="menu"><button type="button" role="menuitem" data-act="libo">Files from a layout</button><button type="button" role="menuitem" data-act="doclinko">Add a link</button></div>`:""}</div>`}
   ${assetsApi?"":`<p class="dim small" style="margin:0">Uploading files needs edit access to this page. You can still add links to files stored elsewhere.</p>`}</section>`;
   if(!list.length)return h+`<div class="empty"><h3>No documents yet</h3><p>Upload permits, plans, contracts and site photos for ${esc(j.name)}, or link to files in Google Drive or Dropbox.</p></div>`;
   for(const cat of DOC_CATS){
@@ -3910,7 +4001,9 @@ function closeDrawer(){drawerFor=null;const d=$("#drawer");d.classList.remove("o
 /* ===== Home dialog ===== */
 /* New home: step-by-step setup, one question per page. Edit home: one form with every answer. */
 let wiz=null;
-function wizSteps(){return["basics",...OPTIONS.filter(o=>!o.setup&&asked(wiz.data,o)).map(o=>o.id),...(assetsApi?["files"]:[]),"review"]}
+// a layout answers its own questions; extras are still shown (some depend on the lot), already checked
+const layHides=id=>id!=="extras"&&!!wiz.auto&&wiz.auto.has(id)&&!wiz.show.has(id);
+function wizSteps(){return["basics",...(library.length?["layout"]:[]),...OPTIONS.filter(o=>!o.setup&&asked(wiz.data,o)&&!layHides(o.id)).map(o=>o.id),...(assetsApi?["files"]:[]),"review"]}
 function readOpt(o,fd){if(o.multi)return fd.getAll("opt-"+o.id);
   if(o.type==="place"){const g=k=>(fd.get("opt-area-"+k)||"").trim();
     return{street:g("street"),city:g("city"),state:g("state").toUpperCase(),zip:g("zip"),county:normCounty(g("county")),inCity:fd.get("opt-area-incity")==="1"}}
@@ -3952,23 +4045,29 @@ function renderWiz(){
   }else if(cur==="review"){
     h+=`<h3>Check and add</h3><p class="dim" style="margin:0">These answers decide which tasks load. You can change any of them later from Edit home.</p>
     <dl class="kv"><dt>Home</dt><dd><b>${esc(d.name)}</b> <button type="button" class="linkbtn plain" data-wgo="0">Change</button></dd>
-    ${steps.slice(1,-1).map((id,k)=>{if(id==="files")return`<dt>Files</dt><dd>${[pendingDocs.length?pendingDocs.length+" to upload":"",...(d.libPicks||[]).map(x=>{const k=library.find(y=>y.id===x);return k?k.name+" (library)":""})].filter(Boolean).join(", ")||"None"} <button type="button" class="linkbtn plain" data-wgo="${k+1}">Change</button></dd>`;
+    ${steps.slice(1,-1).flatMap((id,k)=>id==="layout"?[[id,k],...OPTIONS.filter(o=>asked(d,o)&&layHides(o.id)).map(o=>[o.id,-1])]:[[id,k]]).map(([id,k])=>{const lay=library.find(x=>x.id===wiz.lay.id),nf=lay?layFiles(lay,d.opts.foundation,wiz.lay.ev).length:0;
+      if(id==="layout")return`<dt>Layout</dt><dd>${lay?esc(layTxt({layout:layRec(lay,wiz.lay.ev)})):"None"} <button type="button" class="linkbtn plain" data-wgo="${k+1}">Change</button></dd>`;
+      if(id==="files")return`<dt>Files</dt><dd>${[pendingDocs.length?pendingDocs.length+" to upload":"",nf?nf+" from the layout":""].filter(Boolean).join(", ")||"None"} <button type="button" class="linkbtn plain" data-wgo="${k+1}">Change</button></dd>`;
+      if(k<0)return`<dt>${esc(optOf(id).short)}</dt><dd>${esc(optLabel(d,id))} <button type="button" class="linkbtn plain" data-wshow="${id}">Change</button></dd>`;
       const o=OPTIONS.find(x=>x.id===id);return`<dt>${esc(o.short)}</dt><dd>${esc(optLabel(d,id))} <button type="button" class="linkbtn plain" data-wgo="${k+1}">Change</button></dd>`}).join("")}</dl>`;
+  }else if(cur==="layout"){
+    h+=`<h3>Which layout?</h3><p class="dim" style="margin:0">Fills in what we already know about it. Skip this if it's a one-off home.</p>${layPickHTML(wiz.lay,"wiz",d.subdivision,"",false)}<p class="cerr" role="alert">${esc(wiz.err||"")}</p>`;
   }else if(cur==="files"){
-    h+=`<h3>Upload files</h3><p class="dim" style="margin:0">Optional. Add plans, permits or contracts now, or skip this and add them later from the Docs tab.</p>${dropzoneHTML()}${libPickHTML(d.libPicks||[],"wiz",(d.opts||{}).homeType||d.homeType)}`;
+    h+=`<h3>Upload files</h3><p class="dim" style="margin:0">Optional. Add plans, permits or contracts now, or skip this and add them later from the Docs tab.</p>${dropzoneHTML()}`;
   }else{
     const o=OPTIONS.find(x=>x.id===cur);
     h+=`<fieldset class="wq"><legend><h3>${esc(o.q)}</h3></legend>${o.hint?`<p class="dim" style="margin:0 0 8px">${esc(o.hint)}</p>`:""}${optInputs(o,optVal(d,o.id),"cards")}</fieldset>`;
   }
   h+=`<div class="acts">${wiz.i>0?`<button type="button" class="btn" data-act="wback" style="margin-right:auto">Back</button>`:`<button type="button" class="btn" data-act="cancel" style="margin-right:auto">Cancel</button>`}
-   <button class="btn primary">${cur==="review"?(pendingDocs.length?`Add home and upload ${pendingDocs.length} file${pendingDocs.length===1?"":"s"}`:"Add home"):cur==="files"&&!pendingDocs.length&&!(d.libPicks||[]).length?"Skip":"Next"}</button></div>`;
+   <button class="btn primary">${cur==="review"?(pendingDocs.length?`Add home and upload ${pendingDocs.length} file${pendingDocs.length===1?"":"s"}`:"Add home"):cur==="files"&&!pendingDocs.length||cur==="layout"&&!wiz.lay.id?"Skip":"Next"}</button></div>`;
   $("#jobForm").innerHTML=h;
   const first=$("#jobForm").querySelector("input:checked,input,select");if(first)setTimeout(()=>first.focus(),30);
 }
 function wizCollect(){
   const fd=new FormData($("#jobForm")),cur=wizSteps()[wiz.i],d=wiz.data;
   if(cur==="basics"){["name","subdivision","pm","super","closing","permit"].forEach(k=>{d[k]=(fd.get(k)||"").trim()})}
-  else if(cur!=="review"&&cur!=="files"){const o=OPTIONS.find(x=>x.id===cur);d.opts[cur]=readOpt(o,fd)}
+  else if(cur!=="review"&&cur!=="files"&&cur!=="layout"){const o=OPTIONS.find(x=>x.id===cur);d.opts[cur]=readOpt(o,fd);wiz.man.add(cur);if(cur==="homeType"&&wiz.lay.id&&libKind(library.find(x=>x.id===wiz.lay.id)||{})!==d.opts.homeType){wiz.lay={tab:d.opts.homeType,id:"",ev:"",found:""};toast("That layout is the other type of home, so it was taken off")}if(cur==="foundation"&&wiz.lay.id)wiz.lay.found=d.opts.foundation}
+  layWiz()
 }
 function syncEditWhen(){
   const form=$("#jobForm"),fd=new FormData(form),cur={};
@@ -3978,7 +4077,7 @@ function syncEditWhen(){
 }
 function jobDialog(edit){
   if(!edit){
-    wiz={i:0,data:{name:"",subdivision:"",pm:me&&roleOf(me)==="Project manager"?me:"",super:isSup(me)?me:"",start:TODAY,opts:{days:TPL.days}}};pendingDocs=[];pendingFor="wiz";
+    wiz={i:0,lay:{tab:"mfg",id:"",ev:"",found:""},man:new Set(),auto:new Set(),show:new Set(),data:{name:"",subdivision:"",pm:me&&roleOf(me)==="Project manager"?me:"",super:isSup(me)?me:"",start:TODAY,opts:{days:TPL.days}}};pendingDocs=[];pendingFor="wiz";
     $("#jobForm").dataset.edit="";renderWiz();$("#jobDlg").showModal();return;
   }
   wiz=null;
@@ -4006,17 +4105,16 @@ function jobDialog(edit){
 $("#jobForm").addEventListener("submit",async e=>{
   e.preventDefault();const edit=e.target.dataset.edit;
   if(!edit&&wiz){
-    const cur=wizSteps()[wiz.i];wizCollect();
-    if(cur!=="review"){const steps=wizSteps();wiz.i=Math.min(steps.indexOf(cur)+1,steps.length-1);renderWiz();return}
+    const cur=wizSteps()[wiz.i];wizCollect();wiz.err=cur==="layout"?layMissing():"";if(wiz.err){renderWiz();return}
+    if(cur!=="review"){const steps=wizSteps();const at=steps.indexOf(cur);wiz.i=Math.min((at<0?wiz.i-1:at)+1,steps.length-1);renderWiz();return}
     const d=wiz.data;if(!d.name){wiz.i=0;renderWiz();return}
     // drop answers to questions this home no longer asks (e.g. switched to manufactured)
     OPTIONS.forEach(o=>{if(!asked(d,o))delete d.opts[o.id]});
-    const fromPipe=wiz.fromPipe;$("#jobDlg").close();wiz=null;
-    const picks=d.libPicks||[];delete d.libPicks;
+    const fromPipe=wiz.fromPipe,lay={...wiz.lay},lk=library.find(x=>x.id===lay.id);if(lk)d.layout=layRec(lk,lay.ev);$("#jobDlg").close();wiz=null;
     try{// In the hub, a pipeline lot keeps its ID when the build starts: the same job moves from under contract to active.
       const rec={...d,created:TODAY,tpl:tplStr,state:{},custom:{}};
       const id=fromPipe&&window.jtHub&&window.jtHub.promote?await window.jtHub.promote(fromPipe,rec):await store.addJob(rec);
-      for(const pk of picks)await libApply(id,pk).catch(report);view={mode:"job",jobId:id,tab:pendingDocs.length?"docs":"overview"};pendingFor=id;render();toast(fromPipe?"Build started. Home added and taken off the pipeline":"Home added");
+      if(lk)await libApply(id,lk.id,d.opts.foundation,lay.ev).catch(report);view={mode:"job",jobId:id,tab:pendingDocs.length?"docs":"overview"};pendingFor=id;render();toast(fromPipe?"Build started. Home added and taken off the pipeline":"Home added");
       if(fromPipe){const pp=pipeline.find(q=>q.id===fromPipe);const pd=pp&&pp.docs?Object.fromEntries(Object.entries(pp.docs).filter(([,v])=>v)):null;
         if(pd&&Object.keys(pd).length)await store.patch(id,{docs:pd}).catch(report);
         if(pp&&pp.utils){const pu=Object.fromEntries(Object.entries(pp.utils).filter(([,v])=>v));if(Object.keys(pu).length)await store.patch(id,{utils:pu}).catch(report)}
@@ -4035,7 +4133,7 @@ $("#jobForm").addEventListener("submit",async e=>{
 });
 $("#jobForm").addEventListener("change",e=>{
   if(e.target.name&&e.target.name.startsWith("opt-")){
-    if(wiz&&e.target.type==="radio")setTimeout(()=>{if(wiz)$("#jobForm").requestSubmit()},180); // one tap answers and moves on
+    if(wiz&&e.target.type==="radio"){const w=wiz,at=wiz.i;setTimeout(()=>{if(wiz===w&&wiz.i===at)$("#jobForm").requestSubmit()},180)} // one tap answers and moves on
     else if(!wiz)syncEditWhen();
   }
 });
@@ -4043,6 +4141,7 @@ $("#jobForm").addEventListener("click",e=>{
   const a=e.target.dataset.act;
   if(e.target.dataset.preset){const i=document.getElementById(e.target.dataset.for);if(i){i.value=e.target.dataset.preset;i.focus()}return}
   if(a==="wback"&&wiz){wizCollect();wiz.i=Math.max(0,wiz.i-1);renderWiz();return}
+  if(e.target.dataset.wshow&&wiz){const id=e.target.dataset.wshow;wiz.show.add(id);wiz.i=wizSteps().indexOf(id);renderWiz();return}
   if(e.target.dataset.wgo!==undefined&&wiz){wiz.i=+e.target.dataset.wgo;renderWiz();return}
   if(a==="cancel"){$("#jobDlg").close();if(wiz){wiz=null;pendingDocs=[]}}
   if(a==="archjob"){const j=jobs.find(x=>x.id===view.jobId);if(j){$("#jobDlg").close();j.archived?restoreJob(j):archiveJob(j)}return}
@@ -4283,8 +4382,6 @@ document.addEventListener("click",e=>{
   const icy=e.target.closest("[data-icycle]");if(icy){cycleInspX(icy.dataset.icycle);return}
   const efb=e.target.closest("[data-efinal]");if(efb){const j=jobs.find(x=>x.id===efb.dataset.efinal);if(j)efDlg(j);return}
   const ib=e.target.closest("[data-isched]");if(ib){cycleInsp(ib.dataset.isched);return}
-  const lp=e.target.closest("[data-libpick]");if(lp){const[ctx,id]=lp.dataset.libpick.split("|"),arr=ctx==="wiz"?(wiz.data.libPicks=wiz.data.libPicks||[]):libSel,i=arr.indexOf(id);i<0?arr.push(id):arr.splice(i,1);ctx==="wiz"?renderWiz():render();return}
-  const la=e.target.closest("[data-libadd]");if(la){const ids=[...libSel];libSel=null;Promise.all(ids.map(x=>libApply(la.dataset.libadd,x))).then(r=>toast(`Added ${r.reduce((a,b)=>a+b,0)} file${r.reduce((a,b)=>a+b,0)===1?"":"s"} from the library`)).catch(report);render();return}
   const tpa=e.target.closest("[data-tpa]");if(tpa){tplAction(tpa.dataset.tpa);return}
   const stb=e.target.closest("[data-settab]");if(stb){setTab=stb.dataset.settab;lsSet("jt_settab",setTab);render();return}
   const tup=e.target.closest("[data-tplup]");if(tup){store.patch(tup.dataset.tplup,{tpl:tplStr}).then(()=>{$("#jobDlg").close();toast("This home now uses the current template")}).catch(report);return}
@@ -4343,8 +4440,7 @@ document.addEventListener("click",e=>{
     else if(a==="tdmore"){showAllTodos=!showAllTodos;render()}
     else if(a==="adddoclink")addDocLink();
     else if(a==="docplus"){docPlus=!docPlus;render()}
-    else if(a==="libo"){docPlus=false;libSel=[];delete libPickTab.home;render()}
-    else if(a==="libx"){libSel=null;render()}
+    else if(a==="libo"){docPlus=false;render();layDlg(view.jobId)}
     else if(a==="doclinko"){docPlus=false;docLinkOpen=true;render();setTimeout(()=>{const i=$("#docUrl");if(i)i.focus()},0)}
     else if(a==="doclinkx"){docLinkOpen=false;render()}
     else if(a==="pqupload")uploadPending(view.jobId);

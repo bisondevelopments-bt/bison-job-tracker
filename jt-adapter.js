@@ -154,6 +154,20 @@
     return `<button type="button" data-btpo="1" class="${on ? "on" : ""}" title="Purchase orders${poNeed ? " (" + poNeed + " waiting for approval)" : ""}">Purchase orders<span class="count">${poNeed || ""}</span></button>`;
   };
   document.addEventListener("click", (e) => { const b = e.target.closest("[data-btpo]"); if (!b) return; e.stopImmediatePropagation(); const pm = viewAsPM(); if (typeof window.jtPoList === "function") window.jtPoList(pm ? pm.id : null, pm ? pm.name : ""); }, true);
+  // Budgets sits under Purchase orders and opens BuildTrack's Budgets. PMs and the owner (Allen) only: an admin sees it
+  // when the "who you are" picker is on a PM or the owner. A PM gets the short PM menu there, with a way back here.
+  const BT_BUDGETS = "https://bisondevelopments-bt.github.io/Construction-invoice-processor/?view=budget";
+  function asOwner() {
+    if (hub.role !== "admin" || !hub.me) return false;
+    let n = ""; try { n = typeof me === "string" ? me : ""; } catch (_) {}
+    return n ? [...T.people.values()].some((p) => p.name === n && p.master_permanent) : !!hub.me.master_permanent;
+  }
+  window.jtBudgetNav = function () {
+    let show = false; try { show = !!viewAsPM() || asOwner(); } catch (_) {}
+    return show ? `<button type="button" data-btbud="1" title="Build a budget and put it on a home (opens BuildTrack)">Budgets</button>` : "";
+  };
+  document.addEventListener("click", (e) => { const b = e.target.closest("[data-btbud]"); if (!b) return; e.stopImmediatePropagation();
+    const pm = hub.role === "admin" ? viewAsPM() : null; location.href = BT_BUDGETS + (pm ? "&as=" + encodeURIComponent(pm.id) : ""); }, true);
   // Change orders sits under Contacts in the sidebar: PMs and Operations (field supervisors start theirs from a home's + Add).
   window.jtCoNav = function () {
     if (!(hub.role === "admin" || hub.role === "project_manager")) return "";

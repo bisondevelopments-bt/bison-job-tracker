@@ -3011,7 +3011,7 @@ function liHTML(k){
    ${site&&!k.found||ev.length>1?`<div class="liv"><span class="dim small">Showing</span>${site&&!k.found?seg("found",fd,FOUND):""}${ev.length>1?seg("ev",e,ev.map(([x,v])=>[x,v.name])):""}</div>`:""}
    <div class="libox">${grp("Purchase orders",L.filter(i=>i.kind==="po"))}${grp("Other costs",L.filter(i=>i.kind==="cost"))}${grp("Depends on the lot",L.filter(i=>i.kind==="lot"))}
     ${L.length?`<div class="litot"><b>Total</b><span class="dim small">${[k.sqft&&tot?coMoney(tot/k.sqft)+" per sq ft":"",lots?lots+" still need"+(lots===1?"s":"")+" a number on each lot":""].filter(Boolean).join(" · ")}</span><b>${coMoney(tot)}</b></div>`:`<p class="dim" style="margin:0;padding:12px">Nothing here yet. Start with the lumber package, or bring in a budget.</p>`}</div>
-   <div class="docrow" style="align-items:center"><button type="button" class="btn sm" data-li="new|po">+ Purchase order</button><button type="button" class="btn sm" data-li="new|cost">+ Other cost</button>
+   <div class="docrow" style="align-items:center"><button type="button" class="btn sm" data-li="new|po">+ Purchase order</button><button type="button" class="btn sm" data-li="new|cost">+ Other cost</button>${L.some(i=>i.kind==="po")?`<button type="button" class="btn sm" data-li="print|">Print order sheets</button>`:""}
     <select data-lib-bud aria-label="Bring in a budget"><option value="">Bring in a budget…</option>${LI.buds.length?`<optgroup label="Saved budgets">${LI.buds.map(b=>`<option value="b|${b.id}">${esc(b.name)}</option>`).join("")}</optgroup>`:""}<optgroup label="A home's budget">${[...jobs].filter(j=>!["admin","tools","warranty"].includes(j.id)).sort((a,b)=>(a.name||"").localeCompare(b.name||"",undefined,{numeric:true})).map(j=>`<option value="h|${esc(j.id)}">${esc(j.name)}</option>`).join("")}</optgroup></select></div>`}
 let LIF=null;
 function liOpen(k,i,kind){LIF={k,id:i?i.id:null,kind:i?i.kind:kind,name:i?i.name:"",vendor:i&&i.vendor||"",po_kind:i?i.po_kind:"material",cost_code_id:i&&i.cost_code_id||"",lines:lnIn(i&&i.lines),was:i?i.lines:[],amount:i&&+i.amount?String(i.amount):"",notes:i&&i.notes||"",fd:i?i.fd:"",ev:i?i.ev:"",replaces:i&&i.replaces||"",msg:"",note:"",busy:false,del:false};liPaint()}
@@ -3088,7 +3088,7 @@ async function liBring(k,v){const sb=window.jtSupabase,[t,id]=v.split("|");let L
   const{error}=await sb.from("bt_layout_items").insert(add.map(([c,a],n)=>({layout_id:k.id,kind:"cost",name:LI.codes.find(x=>x.id===c).name,cost_code_id:c,amount:lnR(a),price_on:TODAY,sort:Date.now()+n})));if(error)throw error;
   await liLoad(k.id);toast(`Added ${add.length} cost${add.length===1?"":"s"}`)}
 document.addEventListener("click",e=>{const b=e.target.closest("[data-li]");if(!b)return;const[a,v]=b.dataset.li.split("|"),k=library.find(x=>x.id===LI.lid);if(!k)return;
-  if(a==="found"){LI.found=v;render()}else if(a==="ev"){LI.ev=v;render()}else if(a==="new")liOpen(k,null,v);else if(a==="edit"){const i=LI.rows.find(x=>x.id===v);if(i)liOpen(k,i)}});
+  if(a==="print")liPrint(k);else if(a==="found"){LI.found=v;render()}else if(a==="ev"){LI.ev=v;render()}else if(a==="new")liOpen(k,null,v);else if(a==="edit"){const i=LI.rows.find(x=>x.id===v);if(i)liOpen(k,i)}});
 document.addEventListener("change",e=>{const t=e.target;if(t.dataset.libBud===undefined||!t.value)return;const v=t.value,k=library.find(x=>x.id===LI.lid);t.value="";if(k)liBring(k,v).catch(report)});
 // a copied layout gets its own copy of the prices; a deleted one takes them with it
 async function liCopy(from,to){const sb=window.jtSupabase;if(!sb||!budCan())return;const{data,error}=await sb.from("bt_layout_items").select("*").eq("layout_id",from);if(error)throw error;if(!(data||[]).length)return;
@@ -3108,6 +3108,18 @@ async function poToLayout(o){const sb=window.jtSupabase,{data:i,error}=await sb.
   if(!confirm(`Update "${i.name}" on ${k?k.name:"the layout"}?\n\n${d.slice(0,15).join("\n")}${d.length>15?`\n...and ${d.length-15} more`:""}\n\nTotal ${coMoney(i.amount)} to ${coMoney(o.amount)}. New homes will use this list. Homes already set up don't change.`))return"";
   const r=await sb.from("bt_layout_items").update({lines:o.lines||[],amount:+o.amount||0,price_on:TODAY,...(!i.vendor&&o.vendor!=="To be filled in"?{vendor:o.vendor}:{})}).eq("id",i.id);if(r.error)throw r.error;if(LI.lid===i.layout_id)LI.lid=null;
   return`${i.name} is updated on ${k?k.name:"the layout"} for the next home.`}
+
+/* Printable order sheets, for a home's packet or a supplier. Prices are off to start with: packets go to the field. */
+function poPrint(title,sub,list){const w=window.open("","_blank");if(!w){toast("Allow pop-ups to print");return}
+  const n=v=>(+v).toLocaleString("en-US",{maximumFractionDigits:2}),code=id=>{const c=(((POV.ref||{}).codes)||[]).find(x=>x.id===id);return c?c.code+" "+c.name:""};
+  const page=o=>`<section><header><div><b>Bison Developments</b><h1>${esc(o.name)}</h1><p>${esc([title,sub].filter(Boolean).join(" · "))}</p></div><div class="r">${o.num?`<b>PO ${esc(o.num)}</b>`:""}${o.draft?`<p>Draft, not ordered yet</p>`:""}<p>${esc(fmt(TODAY))}</p></div></header>
+    <p class="m"><span><b>Supplier:</b> ${esc(o.vendor||"")||"____________________"}</span>${code(o.cc)?`<span><b>Cost code:</b> ${esc(code(o.cc))}</span>`:""}</p>
+    <table><thead><tr><th class="c">✓</th><th>Item</th><th class="n">Qty</th><th>Unit</th><th class="n p">Price</th><th class="n p">Total</th></tr></thead><tbody>${(o.lines||[]).map(l=>`<tr><td class="c"><i></i></td><td>${esc(l.description)}</td><td class="n">${+l.qty?n(l.qty):""}</td><td>${esc(l.unit||"")}</td><td class="n p">${+l.price?coMoney(l.price):""}</td><td class="n p">${+l.amount?coMoney(l.amount):""}</td></tr>`).join("")}</tbody>
+    <tfoot class="p"><tr><td colspan="5" class="n"><b>Total</b></td><td class="n"><b>${+o.amount?coMoney(o.amount):""}</b></td></tr></tfoot></table>${o.notes?`<p><b>Notes:</b> ${esc(o.notes)}</p>`:""}</section>`;
+  w.document.write(`<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${esc(title)} order sheets</title><style>body{font:14px/1.4 Arial,sans-serif;color:#1D2733;margin:0;padding:24px}.bar{display:flex;gap:16px;align-items:center;margin:0 0 20px;padding:12px;background:#f1f3f5;border-radius:8px}.bar button{font:inherit;font-weight:700;padding:9px 18px;border:0;border-radius:6px;background:#F5B700;color:#1D2733;cursor:pointer}section{max-width:760px;margin:0 auto 40px}header{display:flex;justify-content:space-between;gap:20px;border-bottom:3px solid #F5B700;padding-bottom:8px}h1{font-size:24px;margin:2px 0}p{margin:4px 0}.r{text-align:right}.m{display:flex;gap:28px;margin:12px 0}table{width:100%;border-collapse:collapse;margin:8px 0}th{text-align:left;font-size:12px;border-bottom:1px solid #1D2733;padding:5px 6px}td{border-bottom:1px solid #d5dade;padding:5px 6px}.n{text-align:right;white-space:nowrap}.c{width:22px;text-align:center}.c i{display:inline-block;width:12px;height:12px;border:1px solid #1D2733}body:not(.pr) .p{display:none}tr{break-inside:avoid}thead{display:table-header-group}@media print{body{padding:0}.bar{display:none}section{margin:0;max-width:none;break-after:page}section:last-child{break-after:auto}}</style></head><body><div class="bar"><button onclick="print()">Print or save as PDF</button><label><input type="checkbox" onchange="document.body.classList.toggle('pr',this.checked)"> Show prices</label></div>${list.map(page).join("")}</body></html>`);w.document.close()}
+const poSheet=o=>({name:o.reason||"Purchase order",num:o.po_number,draft:o.status==="draft",vendor:o.vendor==="To be filled in"?"":o.vendor,cc:o.cost_code_id,lines:o.lines,amount:o.amount,notes:o.notes});
+function liPrint(k){const site=libKind(k)==="site",ev=libElevs(k),fd=site?k.found||LI.found:"",e=ev.some(([x])=>x===LI.ev)?LI.ev:"",L=liPick(LI.rows||[],fd,e).filter(i=>i.kind==="po");if(!L.length){toast("No purchase orders to print yet");return}
+  poPrint(k.name,[foundName(fd),e&&k.elevs[e].name].filter(Boolean).join(", "),L.map(i=>({name:i.name,vendor:i.vendor,cc:i.cost_code_id,lines:i.lines,amount:i.amount,notes:i.notes})))}
 let docPlus=false;
 
 /* ===== Document viewer: opens files right in the tracker (no new tab, works on phones) ===== */
@@ -5909,7 +5921,7 @@ function posHTML(){
     <div class="panel" style="padding:12px"><div class="dim small">Homes with POs</div><b style="font-size:24px">${homes.length}</b></div></div>`;
   const body=POV.rows===null?`<p class="dim">Loading…</p>`:`${tiles}
     <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:10px;flex-wrap:wrap;margin-bottom:12px"><div class="cfilter" style="display:flex;gap:6px;flex-wrap:wrap">${F.filter(([k])=>!["requested","draft"].includes(k)||L[k].length).map(([k,l])=>`<button type="button" class="${k===f?"on":""}" data-posf="${k}">${l} <b style="margin-left:4px">${L[k].length}</b></button>`).join("")}</div>
-      <select data-poshome style="width:auto;min-width:200px"><option value="">All homes</option>${homes.map(h=>`<option value="${esc(h.id)}"${h.id===POV.home?" selected":""}>${esc(h.name)}</option>`).join("")}</select></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">${POV.home&&list.length?`<button type="button" class="btn" data-pos="printall">Print these ${list.length}</button>`:""}<select data-poshome style="width:auto;min-width:200px"><option value="">All homes</option>${homes.map(h=>`<option value="${esc(h.id)}"${h.id===POV.home?" selected":""}>${esc(h.name)}</option>`).join("")}</select></div></div>
     ${POV.sel?posDetailHTML(POV.sel,code):""}
     ${list.length?`<section class="panel" style="padding:0;overflow:auto"><table style="width:100%;border-collapse:collapse;font-size:14px;min-width:640px"><thead><tr style="background:var(--panel2);border-bottom:1px solid var(--line)">${th("PO #")}${th("Home")}${th("Vendor")}${th("Cost code")}${th("PO amount",1)}${th("Status")}</tr></thead>
       <tbody>${list.map(o=>`<tr style="border-bottom:1px solid var(--line);cursor:pointer;${POV.sel&&POV.sel.id===o.id?"background:var(--yellow-soft)":""}" data-poso="${o.id}"><td style="padding:10px 12px;white-space:nowrap"><b>${esc(o.po_number)}</b><small class="dim" style="display:block">${o.kind==="labor"?"Labor":"Material"}</small></td>
@@ -5934,6 +5946,7 @@ function posDetailHTML(o,code){
       ${o.status==="open"&&ap?`<button class="btn" data-posact="closed">Close PO</button>`:""}
       ${["open","requested","draft"].includes(o.status)&&ap?`<button class="btn" style="color:var(--red)" data-posact="void">Void</button>`:""}
       ${(o.status==="closed"||o.status==="void")&&ap?`<button class="btn" data-posact="open">Reopen</button>`:""}
+      <button class="btn" data-posact="print">Print</button>
       <button class="btn" data-posact="x" aria-label="Close details">×</button></div></div>
     <table style="width:100%;border-collapse:collapse;margin-top:10px;min-width:0"><tbody>${(o.lines||[]).map(l=>`<tr style="border-bottom:1px solid var(--line)"><td style="padding:6px 0;background:none">${esc(l.description)}${lnQty(l)?` <span class="dim small">${esc(lnQty(l))}</span>`:""}</td><td style="padding:6px 0;text-align:right;background:none">${+l.amount?coMoney(l.amount):""}</td></tr>`).join("")}
       <tr><td style="padding:8px 0;background:none"><b>Total</b></td><td style="padding:8px 0;text-align:right;background:none"><b>${+o.amount?coMoney(o.amount):"No amount yet"}</b></td></tr></tbody></table>
@@ -5945,10 +5958,12 @@ document.addEventListener("click",async e=>{
   const rq=e.target.closest("[data-poreq]");if(rq){e.stopPropagation();document.querySelectorAll(".addmenu").forEach(x=>x.hidden=true);poFormOpen({job_id:rq.dataset.poreq});return}
   if(view.mode!=="pos")return;const t=e.target.closest("[data-pos],[data-posf],[data-poso],[data-posact]");if(!t||t.closest("dialog"))return;
   if(t.dataset.pos==="new"){poFormOpen({job_id:POV.home||""});return}
+  if(t.dataset.pos==="printall"){const h=(POV.rows||[]).filter(o=>o.job_id===POV.home&&(POV.filter==="all"?o.status!=="void":o.status===POV.filter)).sort((a,b)=>String(a.po_number).localeCompare(String(b.po_number)));if(h.length)poPrint(coHomeName(POV.home),"",h.map(poSheet));return}
   if(t.dataset.posf){POV.filter=t.dataset.posf;POV.sel=null;render();return}
   if(t.dataset.poso){const o=POV.rows.find(x=>x.id===t.dataset.poso);POV.sel=POV.sel&&POV.sel.id===o.id?null:o;POV.msg="";render();return}
   const o=POV.sel,a=t.dataset.posact;if(!o||!a)return;const sb=window.jtSupabase;
   if(a==="x"){POV.sel=null;render();return}
+  if(a==="print"){poPrint(coHomeName(o.job_id),"",[poSheet(o)]);return}
   if(a==="edit"){poFormOpen(o);return}
   if(a==="tolayout"){try{const m=await poToLayout(o);if(m){POV.msg=m;render()}}catch(err){POV.msg="!"+((err&&err.message)||err);render()}return}
   if(a==="approve"&&(!o.vendor||o.vendor==="To be filled in")){POV.msg="!Add the supplier first, then approve it.";render();return}

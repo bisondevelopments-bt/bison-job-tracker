@@ -795,7 +795,7 @@ const TOOLS: Tool[] = [
   {
     name: "list_purchase_orders", title: "List purchase orders",
     description: "Purchase orders (POs), the same ones BuildTrack uses: number, home, vendor, what it's for, lines, amount, status (requested = waiting for the PM or Operations to approve; open; closed; void), who asked and who's buying. Field supervisors can't see POs (they carry prices).",
-    inputSchema: { type: "object", properties: { home: str("Optional: only this home."), status: { type: "string", enum: ["requested", "open", "closed", "void", "all"], description: "Default: requested and open." }, search: str("Optional words in the PO number, vendor or reason.") } },
+    inputSchema: { type: "object", properties: { home: str("Optional: only this home."), status: { type: "string", enum: ["draft", "requested", "open", "closed", "void", "all"], description: "Default: requested and open. draft = filled in from the home library, not ordered yet." }, search: str("Optional words in the PO number, vendor or reason.") } },
     run: async (a, { me }) => asPerson(me, async (tx) => {
       const { jobs, people } = await loadAll(tx);
       const j = a.home ? findHome(jobs, a.home) : null;
@@ -809,7 +809,7 @@ const TOOLS: Tool[] = [
       const list = rows.filter((o: Row) => !q || `${o.po_number} ${o.vendor} ${o.reason}`.toLowerCase().includes(q)).map((o: Row) => ({
         po: o.po_number, home: (jobs.find((x: Row) => x.id === o.job_id) || {}).name, status: o.status, kind: o.kind, vendor: o.vendor, reason: o.reason || undefined,
         cost_code: o.cc_code ? `${o.cc_code} ${o.cc_name}` : undefined, amount: Number(o.amount) ? Number(o.amount) : "no amount yet",
-        lines: (o.lines || []).map((l: Row) => ({ description: l.description, amount: Number(l.amount) || undefined })), notes: o.notes || undefined,
+        lines: (o.lines || []).map((l: Row) => ({ description: l.description, qty: Number(l.qty) || undefined, unit: l.unit || undefined, price: Number(l.price) || undefined, amount: Number(l.amount) || undefined })), notes: o.notes || undefined,
         requested_by: pn(o.requested_by), buying: pn(o.assigned_to), approved_by: pn(o.approved_by), created: String(o.created_at).slice(0, 10) }));
       return { count: list.length, purchase_orders: list };
     }),
@@ -870,7 +870,7 @@ const TOOLS: Tool[] = [
       if (a.buyer) { const v = String(a.buyer).toLowerCase(); if (v === "nobody") f.assigned_to = null; else { const p = people.find((x: Row) => String(x.name).toLowerCase() === v || String(x.name).toLowerCase().startsWith(v)); if (!p) fail(`No one named ${a.buyer} on the team.`); f.assigned_to = p!.id; } }
       if (a.cost_code) { const m = await tx`select id from public.bt_cost_codes where code = ${String(a.cost_code)} or lower(name) = lower(${String(a.cost_code)}) limit 2`; if (m.length !== 1) fail(`Which cost code? Use its number.`); f.cost_code_id = m[0].id; }
       const act = String(a.action);
-      if (act === "approve") { if (o.status !== "requested") fail(`${o.po_number} isn't waiting for approval (it's ${o.status}).`); if (!(f.vendor || (o.vendor && o.vendor !== "To be filled in"))) fail("Give the vendor when approving."); f.status = "open"; f.approved_by = me.id; f.approved_at = new Date().toISOString(); }
+      if (act === "approve") { if (o.status !== "requested" && o.status !== "draft") fail(`${o.po_number} isn't waiting for approval (it's ${o.status}).`); if (!(f.vendor || (o.vendor && o.vendor !== "To be filled in"))) fail("Give the vendor when approving."); f.status = "open"; f.approved_by = me.id; f.approved_at = new Date().toISOString(); }
       else if (act === "close") f.status = "closed"; else if (act === "void") f.status = "void"; else if (act === "reopen") f.status = "open";
       else if (act !== "edit") fail("Unknown action.");
       if (!Object.keys(f).length) fail("Nothing to change.");

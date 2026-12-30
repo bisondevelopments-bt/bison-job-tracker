@@ -18,6 +18,6 @@ psql -q -d $DB -f "$HERE/walkthrough.sql" >/dev/null 2>&1 || true
 psql -d $DB -c "select n, case when ok then 'PASS' else 'FAIL' end as result, step from _results order by n"
 fails=$(psql -At -d $DB -c "select count(*) from _results where not ok")
 total=$(psql -At -d $DB -c "select count(*) from _results")
-[ "$total" -ge 32 ] || { echo "Only $total steps ran (expected 32)"; exit 1; }
+[ "$total" -ge 38 ] || { echo "Only $total steps ran (expected 38)"; exit 1; }
 [ "$fails" = 0 ] || { echo "$fails step(s) failed"; exit 1; }
 echo "All $total steps passed"

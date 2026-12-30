@@ -87,3 +87,21 @@ update lg_docs set data=data||'{"close":"2027-02-02"}' where coll='deals' and id
 select _t('13d saving again moves the closing and makes no second home', (select count(*) from jobs where street='0 ZZ Falls Rd' and closing_date='2027-02-02')=1 and (select count(*) from jobs where street='0 ZZ Falls Rd')=1);
 insert into lg_docs(coll,id,data) values('deals','zed-loop-lots-9-10','{"address":"Zed Loop Lots 9, 10","status":"contract"}');
 select _t('13e a home typed in by hand is matched, not doubled', (select count(*) from jobs where name ilike 'zed loop%')=1);
+-- 14. Removing the deal takes the home off the Job Tracker; bringing it back returns the same home; a bought one stays
+update lg_docs set data=data||'{"removed":true}' where coll='deals' and id='0-zz-falls-rd-baxter-tn-38544';
+select _t('14a removed deal takes its home off the Pipeline', (select stage from jobs where street='0 ZZ Falls Rd')='archived' and (select count(*) from notifications where source='New deal' and job_id=(select id from jobs where street='0 ZZ Falls Rd'))=0);
+update lg_docs set data=(data-'removed') where coll='deals' and id='0-zz-falls-rd-baxter-tn-38544';
+select _t('14b deal back on, same home back', (select string_agg(stage,',') from jobs where street='0 ZZ Falls Rd')='under_contract' and (select count(*) from jsonb_object_keys((select data->'todos' from jt_job_details where job_id=(select id from jobs where street='0 ZZ Falls Rd'))))=4);
+update lg_docs set data=data||'{"status":"closed"}' where coll='deals' and id='0-zz-falls-rd-baxter-tn-38544';
+update lg_docs set data=data||'{"removed":true}' where coll='deals' and id='0-zz-falls-rd-baxter-tn-38544';
+select _t('14c a bought lot stays', (select stage from jobs where street='0 ZZ Falls Rd')='under_contract');
+update jobs set stage='active' where name='Zed Loop (1)';
+delete from lg_docs where coll='deals' and id='zed-loop-lots-9-10';
+select _t('14d a home already being built stays', (select stage from jobs where name='Zed Loop (1)')='active');
+insert into lg_docs(coll,id,data) values('deals','0-yy-ln-baxter-tn-38544','{"address":"0 YY Ln, Baxter, TN 38544","status":"contract"}');
+delete from jobs where street='0 YY Ln';
+update lg_docs set data=data||'{"price":1}' where coll='deals' and id='0-yy-ln-baxter-tn-38544';
+select _t('14e removed in the Job Tracker, it stays gone', (select count(*) from jobs where street='0 YY Ln')=0);
+insert into lg_docs(coll,id,data) values('deals','0-xx-ln-baxter-tn-38544','{"address":"0 XX Ln, Baxter, TN 38544","status":"contract"}');
+delete from lg_docs where coll='deals' and id='0-xx-ln-baxter-tn-38544';
+select _t('14f deleted deal takes its home off', (select stage from jobs where street='0 XX Ln')='archived');

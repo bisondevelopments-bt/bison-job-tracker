@@ -73,3 +73,17 @@ select _t('12 activity log has all three apps', (select count(distinct app) from
           (select string_agg(distinct app||':'||tbl||':'||action, ', ') from activity_log where row_id='zz-test-1-test-rd' or row_id=current_setting('e2e.job')));
 reset role;
 select n, case when ok then 'PASS' else 'FAIL' end r, step, left(coalesce(info,''),160) info from _results order by n;
+-- 13. A deal added straight to the Lot Pipeline (no lot button) lands in the Job Tracker's Pipeline by itself, once
+reset role;
+insert into jobs(stage,name) values('under_contract','Zed Loop (1)');
+set role authenticated;
+select _as('a0000000-0000-0000-0000-000000000001');
+insert into lg_docs(coll,id,data) values('deals','0-zz-falls-rd-baxter-tn-38544','{"address":"0 ZZ Falls Rd, Baxter, TN 38544","status":"offer","close":"2027-01-19"}');
+select _t('13a an offer is not a home yet', (select count(*) from jobs where street='0 ZZ Falls Rd')=0);
+update lg_docs set data=data||'{"status":"contract","price":30000,"since":"2026-12-30","contract":{"parcel":"Putnam County; Lot 1"}}' where coll='deals' and id='0-zz-falls-rd-baxter-tn-38544';
+select _t('13b under contract makes the home', (select count(*) from jobs where street='0 ZZ Falls Rd' and stage='under_contract' and city='Baxter' and county='Putnam' and contract_date='2026-12-30' and closing_date='2027-01-19')=1);
+select _t('13c with the starting to-dos and no price', (select (select count(*) from jsonb_object_keys(data->'todos'))=4 and data::text !~ '30000' from jt_job_details where job_id=(select id from jobs where street='0 ZZ Falls Rd')));
+update lg_docs set data=data||'{"close":"2027-02-02"}' where coll='deals' and id='0-zz-falls-rd-baxter-tn-38544';
+select _t('13d saving again moves the closing and makes no second home', (select count(*) from jobs where street='0 ZZ Falls Rd' and closing_date='2027-02-02')=1 and (select count(*) from jobs where street='0 ZZ Falls Rd')=1);
+insert into lg_docs(coll,id,data) values('deals','zed-loop-lots-9-10','{"address":"Zed Loop Lots 9, 10","status":"contract"}');
+select _t('13e a home typed in by hand is matched, not doubled', (select count(*) from jobs where name ilike 'zed loop%')=1);

@@ -4987,7 +4987,9 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
    (cost notices never reach field supervisors). "Got it" clears a notice for this person only. */
 const NOTIF={ready:false,rows:[],reads:new Map()};
 const NROLE={admin:"Operations",project_manager:"PMs",field_supervisor:"Field supervisors",accounting:"Accounting",everyone:"Everyone"};
-function notifMine(n){const h=window.jtHub;if(!h||!h.me)return false;const r=n.to_roles||[],p=n.to_people||[];
+// Daily report runs aren't things to do: insurance dates are in Contacts, late and missing items are on Home. Only an urgent one shows.
+const NREPORTS=/^(coi check|morning job check)$/i;let nAll=false;
+function notifMine(n){const h=window.jtHub;if(!h||!h.me)return false;if(!n.urgent&&NREPORTS.test((n.source||"").trim()))return false;const r=n.to_roles||[],p=n.to_people||[];
   return(!n.cost||["admin","project_manager","accounting"].includes(h.role))&&(r.includes("everyone")||r.includes(h.role)||p.includes(h.me.id))}
 function notifAgo(t){const d=(Date.now()-new Date(t).getTime())/60000;if(d<1)return"just now";if(d<60)return Math.round(d)+" min ago";if(d<24*60)return Math.round(d/60)+" hr ago";
   const x=new Date(t);return x.toLocaleDateString(undefined,{month:"short",day:"numeric"})+(d<7*24*60?" "+x.toLocaleTimeString(undefined,{hour:"numeric",minute:"2-digit"}):"")}
@@ -5007,7 +5009,7 @@ function notifBoxHTML(){
   const open=mine.filter(n=>!NOTIF.reads.has(n.id)).sort((a,b)=>(b.urgent-a.urgent)||b.created_at.localeCompare(a.created_at));
   const earlier=mine.filter(n=>NOTIF.reads.has(n.id)&&new Date(NOTIF.reads.get(n.id)).getTime()>cut).sort((a,b)=>NOTIF.reads.get(b.id).localeCompare(NOTIF.reads.get(a.id)));
   return`<section class="nbox" id="nbox" aria-label="Notifications"><div class="nhead"><h3>Notifications</h3>${open.length?`<span class="ncount" aria-label="${open.length} new">${open.length} new</span>`:`<span class="nnone">Nothing new</span>`}</div>
-    ${open.length?`<ul class="nlist">${open.map(n=>notifItem(n,null)).join("")}</ul>`:""}
+    ${open.length?`<ul class="nlist">${(nAll?open:open.filter((n,i)=>i<3||n.urgent)).map(n=>notifItem(n,null)).join("")}</ul>${(k=>k>0?`<button type="button" class="linkbtn" data-nall="1">${nAll?"Show fewer":`Show ${k} more`}</button>`:"")(open.filter((n,i)=>i>=3&&!n.urgent).length)}`:""}
     ${earlier.length?`<details class="nearlier"><summary>Earlier (${earlier.length})</summary><ul class="nlist">${earlier.map(n=>notifItem(n,NOTIF.reads.get(n.id))).join("")}</ul></details>`:""}</section>`}
 // near the top: right under the greeting/date (Home) or the title row (Ops queue)
 function notifPlace(m){const h=notifBoxHTML();if(!h)return;const t=m.querySelector(".top");if(!t)return;
@@ -5020,7 +5022,8 @@ async function notifLoad(){const sb=window.jtSupabase;if(!sb)return;
   const [a,b]=await Promise.all([sb.from("notifications").select("*").gte("created_at",since).order("created_at",{ascending:false}).limit(300),sb.from("notification_reads").select("notification_id,cleared_at")]);
   if(a.error||b.error)return;
   NOTIF.rows=a.data||[];NOTIF.reads=new Map((b.data||[]).map(r=>[r.notification_id,r.cleared_at]));NOTIF.ready=true;notifPaint()}
-document.addEventListener("click",async e=>{const g=e.target.closest&&e.target.closest("[data-ngot]");if(!g)return;e.stopPropagation();
+document.addEventListener("click",async e=>{if(e.target.closest&&e.target.closest("[data-nall]")){nAll=!nAll;notifPaint();return}
+  const g=e.target.closest&&e.target.closest("[data-ngot]");if(!g)return;e.stopPropagation();
   const id=g.dataset.ngot,sb=window.jtSupabase;if(!sb)return;NOTIF.reads.set(id,new Date().toISOString());notifPaint();
   const{error}=await sb.from("notification_reads").insert({notification_id:id,cleared_at:NOTIF.reads.get(id)});
   if(error&&!/duplicate/i.test(error.message)){NOTIF.reads.delete(id);notifPaint();toast("Couldn't clear that notice. Try again.")}});

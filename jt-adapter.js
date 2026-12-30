@@ -177,7 +177,7 @@
     let on = false; try { on = view.mode === "cos"; } catch (_) {}
     return `<button type="button" data-btco="1" class="${on ? "on" : ""}" title="${pm ? "Change orders waiting on the PM's signature" : "Change orders waiting on a signature"}">Change orders<span class="count">${coCount || ""}</span></button>`;
   };
-  // "Send a receipt": PMs and field people open their own receipt link (debit-card receipts → BuildTrack's queue).
+  // "Send a receipt": PMs, field people and the owner (Allen) open their own receipt link (debit-card receipts → BuildTrack's queue).
   // An admin with the picker set to one of them opens that person's link, to see what they see.
   const BT_RECEIPT = "https://bisondevelopments-bt.github.io/Construction-invoice-processor/receipt.html?t=";
   function receiptPerson() {
@@ -185,6 +185,7 @@
     if (hub.role === "project_manager" || hub.role === "field_supervisor") return hub.me;
     if (hub.role !== "admin") return null;
     let n = ""; try { n = typeof me === "string" ? me : ""; } catch (_) {}
+    if (asOwner()) return n ? [...T.people.values()].find((p) => p.name === n && p.master_permanent) : hub.me;
     if (!n) return null;
     let t = null; try { t = (typeof team !== "undefined" ? team : []).find((x) => x.name === n); } catch (_) {}
     if (!t || !field(t.role || "Project manager")) return null;
